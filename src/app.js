@@ -331,6 +331,7 @@
   function pColor(p, pmax) { return lerpCol(PCOL, Math.log(Math.max(p, 1e4) / 1e5) / Math.log(Math.max(pmax, 2e5) / 1e5)); }
   function tColor(T) { return lerpCol(['#3a86ff', '#2a6f97', '#7a6f4f', '#f2793a', '#d6304a'], (T - (K0 - 40)) / 160); }
 
+  function pColorDeferred(p) { return { deferred: true, p: p }; }
   function at(arr, i) { return arr[Math.max(0, Math.min(arr.length - 1, i))]; }
 
   function paintDiagram() {
@@ -364,8 +365,12 @@
         if (L.type === 'valve') o.lift = L.liftAt(t);
         if (L.type === 'burst') o.burst = !!L.burst && (net.events.filter(function (e) { return e.comp === c.id; })[0] || { t: 1e9 }).t <= t;
         if (L.type === 'regulator' || L.type === 'relief') o.text += ' · ' + Math.round(100 * L.liftOf(pa, pb, t)) + '% open';
+        if (L.type === 'line') o.color = pColorDeferred(0.5 * (pa + pb));
       }
       live.comps[c.id] = o;
+    });
+    Object.keys(live.comps).forEach(function (id) {
+      var o = live.comps[id]; if (o.color && o.color.deferred) o.color = pColor(o.color.p, pmax);
     });
     S.design.pipes.forEach(function (p) {
       var li = net.pipeLink[p.id]; if (li === undefined) return;
@@ -688,9 +693,8 @@
     if (!net || S.idx < 0 || !sel) { dl.innerHTML = '<dt>Run a test to see values.</dt><dd></dd>'; return; }
     var i = S.idx, H = net.history, g = net.gas, t = H.t[i], rows = [];
     function row(k, v) { rows.push('<dt>' + k + '</dt><dd>' + v + '</dd>'); }
-    if (sel.kind === 'pipe') {
-      var li = net.pipeLink[sel.id]; if (li === undefined) { dl.innerHTML = '<dt>Not part of the last test.</dt><dd></dd>'; return; }
-      var L = net.links[li], Fv = at(H.F[li], i), pa = at(H.p[L.a], i), pb = at(H.p[L.b], i);
+    function pipeRows(L, li) {
+      var Fv = at(H.F[li], i), pa = at(H.p[L.a], i), pb = at(H.p[L.b], i);
       var up = Fv >= 0 ? L.a : L.b, pu = at(H.p[up], i), Tu = at(H.T[up], i), rho = g.density(pu, Tu);
       var st = g.state(Tu, rho), V = Math.abs(Fv) / (rho * L.area), mu = g.viscosity(Tu);
       var Re = Math.abs(Fv) / L.area * L.pipe.D / mu, f = F.frictionFactor(Re, L.pipe.eps / L.pipe.D);
@@ -698,9 +702,13 @@
       row('Pressure drop', fmt(Math.abs(pa - pb) / 1e5) + ' bar');
       row('Inlet velocity', fmt(V) + ' m/s');
       row('Inlet Mach number', fmt(V / st.c, 3));
-      row('Reynolds number', Re > 0 ? Math.round(Re).toLocaleString() + (Re < 2000 ? ' (laminar)' : Re < 4000 ? ' (transition)' : ' (turbulent)') : '–');
-      row('Friction factor f', Re > 0 ? fmt(f, 4) : '–');
-      row('fL/D', Re > 0 ? fmt(f * L.pipe.L / L.pipe.D) : '–');
+      row('Reynolds number', Re > 0 ? Math.round(Re).toLocaleString() + (Re < 2000 ? ' (laminar)' : Re < 4000 ? ' (transition)' : ' (turbulent)') : '\u2013');
+      row('Friction factor f', Re > 0 ? fmt(f, 4) : '\u2013');
+      row('fL/D', Re > 0 ? fmt(f * L.pipe.L / L.pipe.D) : '\u2013');
+    }
+    if (sel.kind === 'pipe') {
+      var li = net.pipeLink[sel.id]; if (li === undefined) { dl.innerHTML = '<dt>Not part of the last test.</dt><dd></dd>'; return; }
+      pipeRows(net.links[li], li);
     } else {
       var c = editor.comp(sel.id), cn = net.compNodes[sel.id];
       if (!cn) { dl.innerHTML = '<dt>Not part of the last test.</dt><dd></dd>'; return; }
@@ -719,6 +727,13 @@
         else row('Net inflow', fmt(M.toDisplay('mdot', seriesAt(sel.id, 'mdot', i))) + ' g/s');
       } else {
         var li2 = net.compLink[sel.id], L2 = net.links[li2], Fd = at(H.F[li2], i);
+        if (L2.type === 'line') {
+          row('Inlet', fmt(at(H.p[L2.a], i) / 1e5) + ' bar · ' + fmt(at(H.T[L2.a], i) - K0, 1) + ' \u00b0C');
+          row('Outlet', fmt(at(H.p[L2.b], i) / 1e5) + ' bar · ' + fmt(at(H.T[L2.b], i) - K0, 1) + ' \u00b0C');
+          pipeRows(L2, li2);
+          dl.innerHTML = rows.join('');
+          return;
+        }
         var pin = at(H.p[L2.a], i), pout = at(H.p[L2.b], i), Tin = at(H.T[L2.a], i), Tout = at(H.T[L2.b], i);
         row('Inlet', fmt(pin / 1e5) + ' bar · ' + fmt(Tin - K0, 1) + ' °C');
         row('Outlet', fmt(pout / 1e5) + ' bar · ' + fmt(Tout - K0, 1) + ' °C');

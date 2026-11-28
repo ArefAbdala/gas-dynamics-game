@@ -39,6 +39,10 @@
       parts.fill = el('rect', { x: -27, y: 42, width: 54, height: 0, class: 'tank-fill', 'clip-path': 'url(#' + clip + ')' }, g);
     },
     junction: function (g) { el('circle', { r: 8, class: 'sym-node' }, g); },
+    line: function (g, c, parts) {
+      parts.run = el('path', { d: 'M-60,0 L60,0', class: 'sym-run' }, g);
+      el('path', { d: 'M-52,-7 L-52,7 M52,-7 L52,7', class: 'sym-line' }, g);
+    },
     orifice: function (g) {
       el('path', { d: 'M-25,0 L25,0', class: 'sym-pipe' }, g);
       el('path', { d: 'M-3,-18 L-3,-4 M-3,4 L-3,18 M3,-18 L3,-4 M3,4 L3,18', class: 'sym-plate' }, g);
@@ -235,10 +239,18 @@
 
   Editor.prototype.isSel = function (kind, id) { return this.selected && this.selected.kind === kind && this.selected.id === id; };
 
+  // Selecting only toggles classes: rebuilding the SVG here would remove the element
+  // under the finger, and mobile browsers then drop the rest of that touch (no pan).
   Editor.prototype.select = function (sel) {
     this.selected = sel;
-    this.render();
+    this.markSelection();
     if (this.opts.onSelect) this.opts.onSelect(sel);
+  };
+  Editor.prototype.markSelection = function () {
+    var self = this, P = this.parts;
+    if (!P) return;
+    Object.keys(P.comps).forEach(function (id) { P.comps[id].g.classList.toggle('sel', self.isSel('comp', id)); });
+    Object.keys(P.pipes).forEach(function (id) { P.pipes[id].g.classList.toggle('sel', self.isSel('pipe', id)); });
   };
 
   // live = {comps: {id: {text, fillFrac, fillColor, lift, burst}}, pipes: {id: {color, speed}}}
@@ -257,6 +269,7 @@
         parts.fill.setAttribute('height', 84 * f);
         if (v && v.fillColor) parts.fill.style.fill = v.fillColor; else parts.fill.style.fill = '';
       }
+      if (parts.run) parts.run.style.stroke = v && v.color ? v.color : '';
       if (parts.act) parts.act.classList.toggle('open', !!(v && v.lift > 0.5));
       if (parts.disc) parts.disc.classList.toggle('broken', !!(v && v.burst));
     });
@@ -308,6 +321,7 @@
       }
     }
     this.design.components.push(c);
+    this.render();
     this.changed();
     this.select({ kind: 'comp', id: c.id });
     return c;
@@ -326,6 +340,7 @@
       if (!p || p.locked) return;
       d.pipes = d.pipes.filter(function (x) { return x.id !== s.id; });
     }
+    this.render();
     this.changed();
     this.select(null);
   };
@@ -345,7 +360,11 @@
     if (a.c === b.c) return false;
     if (this.portUsed(a.c, a.p) || this.portUsed(b.c, b.p)) return false;
     var p = { id: this.newId('p'), a: a, b: b, params: Comp.defaults('pipe') };
+    // a connector onto a placed pipe run is a short stub of the same bore
+    var run = [this.comp(a.c), this.comp(b.c)].filter(function (c) { return c && c.type === 'line'; })[0];
+    if (run) { p.params.L = 0.1; p.params.D = run.params.D; p.params.eps = run.params.eps; p.params.K = 0; }
     this.design.pipes.push(p);
+    this.render();
     this.changed();
     this.select({ kind: 'pipe', id: p.id });
     return true;
@@ -382,17 +401,22 @@
         return;
       }
       var cg = t.closest('[data-comp]'), pg = t.closest('[data-pipe]');
+      var pan = { kind: 'pan', sx: ev.clientX, sy: ev.clientY, vx: self.view.x, vy: self.view.y, moved: false, keepSel: true };
       if (cg) {
         var c = self.comp(cg.getAttribute('data-comp'));
-        if (self.pending) { self.pending = null; }
-        if (!self.isSel('comp', c.id)) self.select({ kind: 'comp', id: c.id });
-        drag = { kind: 'move', id: c.id, ox: w.x - c.x, oy: w.y - c.y, sx: ev.clientX, sy: ev.clientY, moved: false, locked: c.locked || self.readOnly };
+        var wasSel = self.isSel('comp', c.id);
+        if (self.pending) { self.pending = null; self.render(); }
+        if (!wasSel) self.select({ kind: 'comp', id: c.id });
+        // A finger on a part that is not yet selected (or cannot move) pans the view;
+        // drag a selected part to move it. The mouse moves any unlocked part directly.
+        if (c.locked || self.readOnly || (ev.pointerType === 'touch' && !wasSel)) { drag = pan; return; }
+        drag = { kind: 'move', id: c.id, ox: w.x - c.x, oy: w.y - c.y, sx: ev.clientX, sy: ev.clientY, moved: false };
         return;
       }
       if (pg) {
-        self.pending = null;
+        if (self.pending) { self.pending = null; self.render(); }
         self.select({ kind: 'pipe', id: pg.getAttribute('data-pipe') });
-        drag = null;
+        drag = pan;
         return;
       }
       drag = { kind: 'pan', sx: ev.clientX, sy: ev.clientY, vx: self.view.x, vy: self.view.y, moved: false };
@@ -417,7 +441,7 @@
         self.view.x = drag.vx - (ev.clientX - drag.sx) / self.view.k;
         self.view.y = drag.vy - (ev.clientY - drag.sy) / self.view.k;
         self.applyView();
-      } else if (drag.kind === 'move' && drag.moved && !drag.locked) {
+      } else if (drag.kind === 'move' && drag.moved) {
         var w = self.toWorld(ev.clientX, ev.clientY), c = self.comp(drag.id);
         var nx = snap(w.x - drag.ox), ny = snap(w.y - drag.oy);
         if (nx !== c.x || ny !== c.y) {
@@ -462,8 +486,8 @@
         }
       } else if (d.kind === 'move' && d.dirty) {
         self.changed();
-      } else if (d.kind === 'pan' && !d.moved) {
-        if (self.pending) { self.pending = null; }
+      } else if (d.kind === 'pan' && !d.moved && !d.keepSel) {
+        if (self.pending) { self.pending = null; self.render(); }
         self.select(null);
       }
     }

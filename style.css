@@ -77,8 +77,8 @@ h1 { margin: 0; font-size: 20px; }
   padding: 6px 12px; border-radius: 9px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 80%; text-align: center; }
 .toast.show { opacity: 1; }
 .selbar { position: absolute; left: 10px; top: 10px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
-  max-width: calc(100% - 70px); background: #0f1520ee; border: 1px solid var(--accent); border-radius: 10px; padding: 5px 6px 5px 10px; z-index: 3; }
-.selbar span { font-size: 13px; font-weight: 600; margin-right: 4px; }
+  max-width: calc(100% - 70px); flex-wrap: nowrap; background: #0f1520ee; border: 1px solid var(--accent); border-radius: 10px; padding: 5px 6px 5px 10px; z-index: 3; }
+.selbar span { font-size: 13px; font-weight: 600; margin-right: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1 1 auto; }
 .selbar button { min-height: 34px; padding: 4px 10px; font-size: 13px; }
 .scrub { position: absolute; left: 10px; right: 60px; bottom: 8px; display: flex; gap: 10px; align-items: center;
   background: #0f1520dd; border: 1px solid var(--line); border-radius: 10px; padding: 4px 10px; }
@@ -99,6 +99,7 @@ h1 { margin: 0; font-size: 20px; }
 .sym-body { fill: #1d2738; stroke: var(--sym); stroke-width: 2; stroke-linejoin: round; }
 .sym-line { fill: none; stroke: var(--sym); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .sym-pipe { stroke: var(--pipe); stroke-width: 4; }
+.sym-run { stroke: var(--pipe); stroke-width: 7; stroke-linecap: round; }
 .sym-plate { stroke: var(--sym); stroke-width: 3; fill: none; stroke-linecap: round; }
 .sym-plate.broken { stroke: var(--bad); stroke-dasharray: 4 4; }
 .sym-ring { fill: none; stroke: var(--sym); stroke-width: 1.5; stroke-dasharray: 3 3; }
@@ -195,3 +196,5 @@ body.sandbox .mission-only, body:not(.sandbox) .sandbox-only { display: none !im
   #chart { height: 150px; }
   .chart-card .legend { max-height: 44px; overflow-y: auto; }
 }
+.selbar button { white-space: nowrap; }
+@media (max-width: 480px) { .selbar span { display: none; } }

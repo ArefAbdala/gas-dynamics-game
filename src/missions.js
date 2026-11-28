@@ -22,7 +22,7 @@
         'Check the pressure ratio across your restriction in the inspector. Below the critical ratio (about 0.53 for air) it is choked, and the flow scales with its area.',
         'The pipes have pressure losses of their own. If you are a little low, a slightly larger bore or a shorter, fatter pipe helps.'
       ],
-      parts: ['orifice', 'valve', 'junction'],
+      parts: ['line', 'orifice', 'valve', 'junction'],
       budget: 40, par: 20,
       components: [
         { id: 'shop', type: 'supply', name: 'Shop air', x: 140, y: 240, locked: true, params: { p: 8, T: 20 } },
@@ -47,7 +47,7 @@
         'Choking needs the downstream pressure to stay below roughly 0.53 times the upstream pressure. Work out how high the receiver gets in 45 s.',
         'The flow scales with the effective area CₑA. Use the first run to calibrate, then scale the area by the ratio of the flow you want to the flow you got.'
       ],
-      parts: ['orifice', 'valve', 'junction', 'check'],
+      parts: ['line', 'orifice', 'valve', 'junction', 'check'],
       budget: 50, par: 25,
       components: [
         { id: 'header', type: 'supply', name: 'N₂ header', x: 140, y: 240, locked: true, params: { p: 12, T: 20 } },
@@ -73,7 +73,7 @@
         'The walls can only shed heat at a limited rate. Trade fill speed against temperature.',
         'The pressure that counts is the one at the end, after some cooling.'
       ],
-      parts: ['orifice', 'valve', 'regulator', 'check', 'junction'],
+      parts: ['line', 'orifice', 'valve', 'regulator', 'check', 'junction'],
       budget: 80, par: 30,
       components: [
         { id: 'bank', type: 'supply', name: 'Gas bank', x: 140, y: 240, locked: true, params: { p: 200, T: 20 } },
@@ -100,7 +100,7 @@
         'The regulator’s outlet sits a little below its set pressure when it is passing flow. A larger regulator needs to open less for the same flow.',
         'Helium has a much higher speed of sound than air, so for the same area and pressure it passes less mass but far more volume.'
       ],
-      parts: ['orifice', 'valve', 'regulator', 'check', 'junction', 'relief'],
+      parts: ['line', 'orifice', 'valve', 'regulator', 'check', 'junction', 'relief'],
       budget: 180, par: 120,
       components: [
         { id: 'btl', type: 'tank', name: 'He bottle', x: 140, y: 240, locked: true, params: { V: 40, p0: 300, T0: 20, mawp: 330, heat: 'natural' } },
@@ -128,7 +128,7 @@
         'A relief valve is fully open only at 10 % above its set pressure. Set it so that full lift happens below the vessel rating, but high enough that it stays shut during normal running.',
         'The relief must pass at least the failed-open flow at that pressure. Its line losses count too.'
       ],
-      parts: ['relief', 'burst', 'orifice', 'valve', 'check', 'junction', 'vent'],
+      parts: ['line', 'relief', 'burst', 'orifice', 'valve', 'check', 'junction', 'vent'],
       budget: 120, par: 75,
       components: [
         { id: 'sup', type: 'supply', name: '40 bar supply', x: 100, y: 240, locked: true, params: { p: 40, T: 20 } },
@@ -188,7 +188,7 @@
         'Slowing the fill does not get you there in three minutes. What else could keep the tank cool?',
         'The dispenser is at 450 bar, above the tank rating, so the fill has to be stopped or limited somehow.'
       ],
-      parts: ['orifice', 'valve', 'regulator', 'check', 'cooler', 'junction'],
+      parts: ['line', 'orifice', 'valve', 'regulator', 'check', 'cooler', 'junction'],
       budget: 260, par: 215,
       components: [
         { id: 'disp', type: 'supply', name: 'Dispenser', x: 120, y: 240, locked: true, params: { p: 450, T: 20 } },
