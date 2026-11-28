@@ -251,7 +251,7 @@ details.eqbox h4 { margin: 14px 0 6px; font-size: 13px; color: var(--muted); tex
 .eq { border-top: 1px solid var(--line); padding-top: 8px; min-width: 0; }
 .eq-title { font-weight: 600; font-size: 13px; margin-bottom: 2px; }
 .tex { overflow-x: auto; overflow-y: hidden; max-width: 100%; font-size: 13px; padding: 2px 0; -webkit-overflow-scrolling: touch; }
-.tex:not(:has(.katex)) { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; white-space: pre-wrap; word-break: break-all; color: var(--muted); }
+.tex:not(:has(.katex)) { white-space: pre-line; font-size: 14px; line-height: 1.5; color: var(--text); overflow-wrap: anywhere; }
 .tex .katex-display { margin: .3em 0; text-align: left; }
 .tex .katex-display > .katex { text-align: left; }
 .tex.sub { color: var(--accent); font-size: 12px; }

@@ -9,6 +9,7 @@ const { Network } = require('../src/network.js');
 const M = require('../src/missions.js');
 const C = require('../src/components.js');
 const S = require('../src/solutions.js');
+const R = require('../src/reference.js');
 
 function run(m, d) {
   const net = new Network(d);
@@ -34,7 +35,11 @@ for (const m of M.MISSIONS) {
     for (const s of w.steps) {
       assert.ok(s.title && s.text, 'step has a title and text');
       assert.ok(!/NaN|undefined|Infinity/.test(s.text + (s.tex || '')), `${s.title}: no broken numbers`);
-      if (s.tex) katex.renderToString(s.tex, { throwOnError: true, displayMode: true });
+      if (s.tex) {
+        katex.renderToString(s.tex, { throwOnError: true, displayMode: true });
+        const txt = R.tex.toText(s.tex);
+        assert.ok(txt && !/[\\{}&]/.test(txt), `${s.title} plain text: ${txt}`);
+      }
     }
   });
 

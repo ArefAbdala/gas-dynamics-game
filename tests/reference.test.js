@@ -12,7 +12,12 @@ const Gas = require('../src/gas.js');
 const { Network } = require('../src/network.js');
 
 const TYPES = Object.keys(C.CATALOG).concat(['pipe']);
-const render = tex => katex.renderToString(tex, { throwOnError: true, displayMode: true });
+// Each equation must typeset, and read cleanly as plain text if KaTeX cannot load.
+const render = tex => {
+  katex.renderToString(tex, { throwOnError: true, displayMode: true });
+  const txt = R.tex.toText(tex);
+  assert.ok(txt && !/[\\{}&]|\^\{|_\{/.test(txt), `plain text of ${tex}: ${txt}`);
+};
 // the number just before "\ \mathrm{lbm/s}" at the end of a substituted line
 const lbmsOf = sub => Number(/=([-\d.]+)(?:\\times10\^\{(-?\d+)\})?\\ \\mathrm\{lbm\/s\}/.exec(sub).slice(1, 3).map((x, i) => i ? (x ? 'e' + x : '') : x).join(''));
 

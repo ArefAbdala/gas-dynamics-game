@@ -804,17 +804,21 @@
   }
 
   /* ---------------- equations & sources ---------------- */
-  // KaTeX is vendored and loaded the first time an equation is shown. Until it loads
-  // (or if it cannot), each equation shows as its TeX source.
+  // KaTeX is vendored and loaded the first time an equation is shown; if the vendored
+  // copy cannot be fetched, the same version is tried from a CDN. Until one loads (or if
+  // neither can), each equation shows as plain readable text, never as TeX source.
+  var KATEX_FROM = ['vendor/katex/', 'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/'];
   var katexState = window.katex ? 'ready' : 'idle';
-  function loadKatex() {
-    if (katexState !== 'idle') return;
+  function loadKatex(k) {
+    k = k || 0;
+    if (k === 0 && katexState !== 'idle') return;
+    if (k >= KATEX_FROM.length) { katexState = 'failed'; return; }
     katexState = 'loading';
-    var css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'vendor/katex/katex.min.css';
-    document.head.appendChild(css);
-    var js = document.createElement('script'); js.src = 'vendor/katex/katex.min.js';
+    var css = document.createElement('link'); css.rel = 'stylesheet'; css.href = KATEX_FROM[k] + 'katex.min.css';
+    var js = document.createElement('script'); js.src = KATEX_FROM[k] + 'katex.min.js';
     js.onload = function () { katexState = 'ready'; document.querySelectorAll('[data-tex]').forEach(typeset); };
-    js.onerror = function () { katexState = 'failed'; };
+    js.onerror = function () { css.remove(); js.remove(); loadKatex(k + 1); };
+    document.head.appendChild(css);
     document.head.appendChild(js);
   }
   function typeset(el) {
@@ -822,7 +826,7 @@
     if (katexState === 'ready' && window.katex) {
       try { window.katex.render(src, el, { throwOnError: false, displayMode: true, output: 'htmlAndMathml' }); return; } catch (e) { /* fall through */ }
     }
-    el.textContent = src;
+    el.textContent = R.tex.toText(src);
     if (katexState === 'idle') loadKatex();
   }
   function texEl(src, cls) { var d = h('div', { class: 'tex ' + (cls || ''), 'data-tex': src }); typeset(d); return d; }
