@@ -418,6 +418,10 @@
           o.text = fmt(psia(p), 0) + ' psia · ' + fmt(degR(T), 0) + ' °R';
           o.fillFrac = p / mawp; o.fillColor = tColor(T);
           o.alarm = p > mawp;
+        } else if (c.type === 'rack') {
+          var nk = net.nodes[cn.main], m0 = g.density(H.p[cn.main][0], H.T[cn.main][0]) * nk.V;
+          o.text = fmt(g.density(p, T) * nk.V / U.rhoStd(g.id) / U.FT3, 0) + ' scf · ' + fmt(psia(p), 0) + ' psia';
+          o.fillFrac = g.density(p, T) * nk.V / m0; o.fillColor = tColor(T);
         } else if (c.type === 'vent') {
           o.text = qTxt(seriesAt(c.id, 'mdot', i), 1);
         } else if (c.type === 'supply') {
@@ -661,6 +665,7 @@
     switch (c.type) {
       case 'supply': return num(P.p) + ' psia';
       case 'tank': return num(P.V) + ' L';
+      case 'rack': return num(P.n) + ' × K bottle';
       case 'orifice': case 'valve': case 'check': return 'Ø ' + num(P.d) + ' mm';
       case 'regulator': return 'set ' + num(P.set) + ' psia';
       case 'relief': return num(P.set) + ' psia, Ø ' + num(P.d) + ' mm';
@@ -1101,6 +1106,24 @@
         row('Design pressure', fmt(psia(L.pDesign), 0) + ' psig (' + fmt(psia(L.pDesign + net.pamb), 0) + ' psia)' + (pg > L.pDesign ? ' <span class="badge hot">exceeded</span>' : ''));
       }
     }
+    function scf(kg) { return fmt(kg / U.rhoStd(g.id) / U.FT3) + ' scf (' + fmt(kg / U.LBM) + ' lbm)'; }
+    function rackRows(c, nd, k, p, T, r, st) {
+      var m = r * nd.V, m0 = g.density(H.p[k][0], H.T[k][0]) * nd.V, rv = net.reserve(c.id, i);
+      row('Bottles', nd.bottles + ' × ' + fmt(nd.V / nd.bottles / U.FT3, 2) + ' ft³ = ' + fmt(nd.V / U.FT3, 2) + ' ft³ water volume');
+      row('Gas at start', scf(m0));
+      row('Gas left', scf(m) + ', Z ' + fmt(st.Z, 3));
+      row('Used so far', scf(m0 - m));
+      if (rv && rv.pNeed !== null) {
+        var who = editor.comp(rv.by), name = who ? editor.displayName(who) : rv.by;
+        row('Still usable', scf(Math.max(0, rv.usable)) + (rv.usable <= 0 ? ' <span class="badge hot">exhausted</span>' : ''));
+        row('Needed at the rack', pTxt(rv.pNeed, 1) + ' (set by ' + esc(name) + ')');
+      }
+      net.events.filter(function (e) { return (e.kind === 'wideopen' || e.kind === 'unchoke') && e.t <= t; }).forEach(function (e) {
+        var who = editor.comp(e.comp), nm = who ? editor.displayName(who) : e.comp;
+        var j = 0; while (j < H.t.length - 1 && H.t[j] < e.t) j++;
+        row(e.kind === 'wideopen' ? 'Regulator wide open' : 'Unchoked', esc(nm) + ' at ' + e.t.toFixed(1) + ' s, rack at ' + pTxt(H.p[k][j], 0));
+      });
+    }
     var sc = sel.kind === 'comp' && editor.comp(sel.id);
     if (sc && C.isSensor(sc.type)) {
       var sv = M.probeSeries(net, { id: sc.id, qty: qtyOf(sc) });
@@ -1130,7 +1153,8 @@
           row('Peak so far', pTxt(Math.max.apply(null, H.p[cn.main].slice(0, i + 1)), 1));
           row('Rating (MAWP)', pTxt(n.mawp, 0) + (p > n.mawp ? ' <span class="badge hot">exceeded</span>' : ''));
         }
-        if (c.type !== 'tank' && c.type !== 'junction') row(c.type === 'supply' ? 'Flow out' : 'Flow in', qTxt(seriesAt(sel.id, 'mdot', i)));
+        if (c.type === 'rack') rackRows(c, n, cn.main, p, T, r, s);
+        if (c.type !== 'tank' && c.type !== 'junction') row(c.type === 'supply' || c.type === 'rack' ? 'Flow out' : 'Flow in', qTxt(seriesAt(sel.id, 'mdot', i)));
         else row('Net inflow', qTxt(seriesAt(sel.id, 'mdot', i)));
       } else {
         var li2 = net.compLink[sel.id], L2 = net.links[li2], Fd = at(H.F[li2], i);
@@ -1152,6 +1176,9 @@
         row('Critical ratio', fmt(rc, 3));
         if (L2.type === 'valve') row('Opening', Math.round(100 * L2.liftAt(t)) + ' %');
         if (L2.type === 'regulator' || L2.type === 'relief' || L2.type === 'check') row('Opening', Math.round(100 * L2.liftOf(pin, pout, t)) + ' %');
+        net.events.filter(function (e) { return e.comp === sel.id && (e.kind === 'wideopen' || e.kind === 'unchoke') && e.t <= t; }).forEach(function (e) {
+          row(e.kind === 'wideopen' ? 'Went wide open' : 'Unchoked', 'at ' + e.t.toFixed(1) + ' s, inlet ' + pTxt(e.p, 0));
+        });
         if (L2.type === 'burst') {
           var ev = net.events.filter(function (e) { return e.comp === sel.id; })[0];
           row('Disc', ev && ev.t <= t ? 'ruptured at ' + ev.t.toFixed(2) + ' s' : 'intact');

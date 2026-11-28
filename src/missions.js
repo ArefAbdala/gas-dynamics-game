@@ -8,11 +8,14 @@
  *   reach  value reaches min (or falls to max) no later than `by`
  *   limit  value never goes above max (or below min) during the whole test
  *   final  value at the end of the test is >= min (and/or <= max)
+ *   choked a restriction (probe.id) stays choked for from <= t <= to
+ *   rated  a B31-rated pipe stays within its design pressure
  */
 (function (root) {
   'use strict';
 
   var U = (typeof module !== 'undefined' && module.exports) ? require('./units.js') : root.GSUnits;
+  var Flow = (typeof module !== 'undefined' && module.exports) ? require('./flow.js') : root.GSFlow;
 
   var MISSIONS = [
     {
@@ -102,18 +105,18 @@
       }
     },
     {
-      id: 'pressurant', title: 'Pressurant', gas: 'he', duration: 90,
-      brief: 'A thruster test needs helium at 300 ± 15 psia at its inlet for a 90 s burn. All you have is a 4500 psia, 40 L bottle that will blow down as you use it.',
-      concept: 'A pressure regulator throttles a high, falling supply down to a steady outlet pressure. It works like a spring-loaded orifice: it only opens further when the outlet pressure drops, so a real regulator "droops" below its set point as the flow rises. Size it so the droop at your flow stays small, and set it with the droop in mind.',
+      id: 'pressurant', title: 'Pressurant', gas: 'he', duration: 270,
+      brief: 'A thruster test needs helium at 300 ± 15 psia at its injector inlet for a 270 s burn. The helium comes from a rack of K bottles filled to 2265 psig (2279.7 psia) at 70 °F. Size the rack and its regulator. Every bottle costs money, and a rack that runs short makes the regulator drop out before the burn ends.',
+      concept: 'A pressure regulator throttles a high, falling supply down to a steady outlet pressure, and droops a little below its set point as the flow rises. A rack of bottles is a finite supply: its gas mass is m = ρ(p, T)·V, with the density from the real-gas equation of state, and its pressure falls as that mass leaves. Not all of it is usable. Once the rack can no longer push the demand through the regulator wide open, the regulator goes full open and its outlet follows the falling rack down. Everything below that pressure stays in the bottles. Blowing down also cools the gas, and cold gas is denser, so even more is left behind than the room-temperature numbers suggest.',
       hints: [
-        'Run once with a straight pipe and watch PT-1 track the bottle pressure as it empties. Add your own transducer on the bottle to compare.',
-        'The regulator’s outlet sits a little below its set pressure when it is passing flow. A larger regulator needs to open less for the same flow.',
-        'Helium has a much higher speed of sound than air, so for the same area and pressure it passes less mass but far more volume.'
+        'Run it with the 2 bottles you start with, then select the rack: it shows the scf left, the scf still usable, and when the regulator went wide open.',
+        'Usable gas is what lies above the rack pressure the regulator needs: roughly its outlet pressure plus the drop it needs to pass the flow wide open, plus the feed line loss. Count the burn\'s gas in scf and compare it with the usable scf per bottle.',
+        'The rack gets very cold as it blows down, so leave a margin. A larger regulator needs less pressure drop at full open, which strands a little less gas.'
       ],
       parts: ['line', 'orifice', 'valve', 'regulator', 'check', 'junction', 'relief'],
-      budget: 180, par: 120,
+      budget: 260, par: 215,
       components: [
-        { id: 'btl', type: 'tank', name: 'He bottle', x: 140, y: 240, locked: true, params: { V: 40, p0: 4500, T0: 528, mawp: 5000, heat: 'natural' } },
+        { id: 'btl', type: 'rack', name: 'He K-bottle rack', x: 140, y: 240, locked: true, paid: true, editable: ['n'], params: { n: 2, Vw: 1.55, p0: 2279.7, T0: 529.67, heat: 'natural' } },
         { id: 'thr', type: 'orifice', name: 'Thruster injector', x: 620, y: 240, locked: true, params: { d: 2.5, Cd: 0.8 } },
         { id: 'amb', type: 'vent', name: 'Exhaust', x: 780, y: 240, locked: true, params: { p: 14.696 } },
         { id: 'PT-1', type: 'pt', name: 'PT-1', x: 560, y: 130, locked: true, at: { c: 'thr', p: 'in' }, params: {} }
@@ -122,12 +125,13 @@
         { id: 'tail', a: { c: 'thr', p: 'out' }, b: { c: 'amb', p: 'in' }, locked: true, params: { L: 0.3, D: 12 } }
       ],
       objectives: [
-        { type: 'band', label: 'PT-1 (injector inlet) 285 to 315 psia from 3 s to 90 s', probe: { id: 'PT-1', qty: 'p' }, min: 285, max: 315, from: 3, to: 90 }
+        { type: 'band', label: 'PT-1 (injector inlet) 285 to 315 psia from 3 s to 270 s', probe: { id: 'PT-1', qty: 'p' }, min: 285, max: 315, from: 3, to: 270 }
       ],
       solution: {
         components: [{ id: 'r1', type: 'regulator', x: 380, y: 240, params: { set: 307, d: 4, droop: 5 } }],
-        pipes: [{ id: 'p1', a: { c: 'btl', p: 'e' }, b: { c: 'r1', p: 'in' }, params: { L: 1, D: 6 } },
-          { id: 'p2', a: { c: 'r1', p: 'out' }, b: { c: 'thr', p: 'in' }, params: { L: 1, D: 8 } }]
+        pipes: [{ id: 'p1', a: { c: 'btl', p: 'out' }, b: { c: 'r1', p: 'in' }, params: { L: 1, D: 6 } },
+          { id: 'p2', a: { c: 'r1', p: 'out' }, b: { c: 'thr', p: 'in' }, params: { L: 1, D: 8 } }],
+        edits: { btl: { n: 3 } }
       }
     },
     {
@@ -303,6 +307,38 @@
           { id: 'p2', a: { c: 'bd', p: 'out' }, b: { c: 'v1', p: 'in' }, params: { L: 0.5, D: 25 } }],
         edits: { reg: { set: 189 } }
       }
+    },
+    {
+      id: 'purge-cart', title: 'Purge Cart', gas: 'n2', duration: 900,
+      brief: 'An electronics enclosure on the pad must be purged with 45 ± 2 scfm of nitrogen for 15 minutes, while its vent valve holds it at 15 psig (29.7 psia). The nitrogen comes from a rack of K bottles at 2265 psig (2279.7 psia) through a sonic nozzle, which must stay choked the whole time so the purge flow never follows the enclosure pressure. Fit a regulator, size the nozzle, and decide how many bottles to bring: each one costs money.',
+      concept: 'A choked (sonic) nozzle passes a mass flow set only by its upstream pressure and temperature, so a regulator ahead of it turns a falling bottle pressure into a constant flow. One K bottle at 2265 psig and 70 °F holds about 235 scf of nitrogen, from m = ρ(p, T)·V with the real-gas density. You cannot use all of it. The nozzle stays choked only while its inlet is above p_back / r*, about 1.9 times the enclosure pressure. The regulator holds its outlet only while the rack can still push the flow through it wide open. Below the higher of those two pressures the gas is stranded. A lower set point strands less gas but leaves less margin on the choke. The rack also cools as it blows down, and cold gas is denser, so more stays behind.',
+      hints: [
+        'Work out the gas the purge needs: scfm times minutes. Then select the rack to read its starting scf. Is the total enough? Is the usable part enough?',
+        'Select the nozzle during a run: its pressure ratio must stay below the critical ratio, about 0.53 for nitrogen. The enclosure plus the purge line set its outlet pressure.',
+        'After a run the rack shows when the regulator went wide open and when the nozzle unchoked, and at what rack pressure. That pressure, at the rack\'s cold end temperature, is what you strand in the bottles.'
+      ],
+      parts: ['line', 'regulator', 'orifice', 'valve', 'check', 'junction'],
+      budget: 280, par: 240,
+      components: [
+        { id: 'rack', type: 'rack', name: 'N₂ K-bottle rack', x: 120, y: 240, locked: true, paid: true, editable: ['n'], params: { n: 2, Vw: 1.55, p0: 2279.7, T0: 529.67, heat: 'natural' } },
+        { id: 'noz', type: 'orifice', name: 'Sonic nozzle', x: 500, y: 240, locked: true, editable: ['d'], params: { d: 4, Cd: 0.62 } },
+        { id: 'enc', type: 'vent', name: 'Enclosure (15 psig)', x: 800, y: 240, locked: true, params: { p: 29.7 } },
+        { id: 'FM-1', type: 'fm', name: 'FM-1', x: 500, y: 110, locked: true, at: { c: 'noz' }, params: {} },
+        { id: 'PT-1', type: 'pt', name: 'PT-1', x: 400, y: 110, locked: true, at: { c: 'noz', p: 'in' }, params: {} }
+      ],
+      pipes: [
+        { id: 'purge', a: { c: 'noz', p: 'out' }, b: { c: 'enc', p: 'in' }, locked: true, params: { L: 10, D: 12 } }
+      ],
+      objectives: [
+        { type: 'band', label: 'FM-1 (purge flow) 43 to 47 scfm from 10 s to 900 s', probe: { id: 'FM-1', qty: 'mdot' }, min: 43, max: 47, from: 10, to: 900 },
+        { type: 'choked', label: 'Sonic nozzle stays choked from 10 s to 900 s', probe: { id: 'noz' }, from: 10, to: 900 }
+      ],
+      solution: {
+        components: [{ id: 'r1', type: 'regulator', x: 310, y: 240, params: { set: 120, d: 6, droop: 5 } }],
+        pipes: [{ id: 'p1', a: { c: 'rack', p: 'out' }, b: { c: 'r1', p: 'in' }, params: { L: 2, D: 6 } },
+          { id: 'p2', a: { c: 'r1', p: 'out' }, b: { c: 'noz', p: 'in' }, params: { L: 1, D: 10 } }],
+        edits: { rack: { n: 4 }, noz: { d: 5.1 } }
+      }
     }
   ];
 
@@ -400,6 +436,7 @@
       if (final) { r.pass = true; r.status = 'pass'; }
       return r;
     }
+    if (obj.type === 'choked') return evalChoked(obj, net, final, r);
     var t = net.history.t, v = probeSeries(net, obj.probe), u = UNITS[obj.probe.qty];
     if (!v) { r.status = 'fail'; r.detail = 'Probe not found'; return r; }
     var tNow = t[t.length - 1];
@@ -454,6 +491,26 @@
     return r;
   }
 
+  // A restriction stays choked: forward flow with p_out / p_in at or below the critical
+  // ratio of the gas at its inlet, at every sample in the window.
+  function evalChoked(obj, net, final, r) {
+    var li = net.compLink[obj.probe.id], L = li === undefined ? null : net.links[li];
+    if (!L) { r.status = 'fail'; r.detail = 'Part not found'; return r; }
+    var H = net.history, t = H.t, worst = -Infinity, rcAt = null, bad = null;
+    for (var i = 0; i < t.length; i++) {
+      if (t[i] < obj.from - 1e-9 || t[i] > obj.to + 1e-9) continue;
+      var pa = H.p[L.a][i], pb = H.p[L.b][i], F = H.F[li][i];
+      var rc = Flow.criticalRatio(Flow.kappaEff(net.gas, pa, H.T[L.a][i])), ratio = F > 0 && pa > pb ? pb / pa : 1;
+      if (ratio - rc > worst) { worst = ratio - rc; rcAt = { r: ratio, rc: rc }; }
+      if (bad === null && ratio > rc) bad = t[i];
+    }
+    if (!rcAt) { r.detail = 'Window starts at ' + obj.from + ' s'; return r; }
+    r.detail = 'Highest pressure ratio ' + rcAt.r.toFixed(3) + ' (critical ' + rcAt.rc.toFixed(3) + ')';
+    if (bad !== null) { r.status = 'fail'; r.detail += ', unchoked at ' + bad.toFixed(1) + ' s'; return r; }
+    if (t[t.length - 1] >= obj.to - 1e-9 || final) { r.pass = true; r.status = 'pass'; }
+    return r;
+  }
+
   function sameParams(a, b) {
     return Object.keys(a).concat(Object.keys(b)).every(function (k) { return a[k] === b[k]; });
   }
@@ -461,7 +518,7 @@
   // Build cost of a design: player-placed parts only (locked mission parts are free).
   function designCost(design, Comp) {
     var c = 0;
-    design.components.forEach(function (x) { if (!x.locked) c += Comp.cost(x.type, Object.assign(Comp.defaults(x.type), x.params)); });
+    design.components.forEach(function (x) { if (!x.locked || x.paid) c += Comp.cost(x.type, Object.assign(Comp.defaults(x.type), x.params)); });
     design.pipes.forEach(function (x) {
       if (x.existing && x.orig && sameParams(x.params, x.orig)) return;
       if (!x.locked || (x.editable && x.editable.length)) c += Comp.cost('pipe', Object.assign(Comp.defaults('pipe'), x.params));

@@ -75,6 +75,11 @@
         var V = P.V / 1000, Dt = Math.cbrt(4 * V / (3 * Math.PI));
         compNodes[c.id] = { main: addNode({ fixed: false, comp: c.id, V: V, p: P.p0 * PSI, T: rk(P.T0),
           hA: P.heat === 'natural' ? H_NATURAL * 3.5 * Math.PI * Dt * Dt : 0, mawp: P.mawp * PSI, tank: true }) };
+      } else if (c.type === 'rack') {
+        // the bottles are manifolded together: one lumped volume of n water volumes
+        var nb = Math.max(1, Math.round(P.n));
+        compNodes[c.id] = { main: addNode({ fixed: false, comp: c.id, V: nb * P.Vw * U.FT3, p: P.p0 * PSI, T: rk(P.T0),
+          hA: P.heat === 'natural' ? H_NATURAL * nb * Comp.bottleArea() : 0, rack: true, bottles: nb }) };
       } else if (c.type === 'junction') {
         compNodes[c.id] = { main: addNode({ fixed: false, comp: c.id, V: V_TEE, p: self.pamb, T: self.Tamb, hA: 0 }) };
       } else {
@@ -144,6 +149,7 @@
         CdA = 0.8 * area(P.d);
         var set = P.set * PSI, droop = P.droop / 100 * set, failAt = P.failOpenAt;
         L.events = failAt !== undefined ? [failAt] : [];
+        L.CdA = CdA; L.setP = set; L.droopF = P.droop / 100;
         L.flow = function (pa, pb, A, B, t) {
           if (pa <= pb) return 0;
           var x = (failAt !== undefined && t >= failAt) ? 1 : soft01((set - pb) / droop);
@@ -198,6 +204,7 @@
     });
     this.links.forEach(function (L) {
       L.F = 0; L.burst = L.burstDp ? false : L.burst;
+      L.regulating = false; L.regSince = null; L.wideOpen = false; L.chokedSince = null; L.armed = false; L.unchoked = false;
       if (L.pDesign !== undefined) L.pMax = Math.max(nodes[L.a].p, nodes[L.b].p);
     });
     this.t = 0;
@@ -462,6 +469,7 @@
         self.events.push({ t: self.t, comp: n.comp, kind: 'overpressure', msg: 'Pressure exceeded the vessel rating' });
       }
     });
+    this.trackDropout();
     // rated pipes: track the higher end pressure against the B31 design pressure (gauge)
     this.links.forEach(function (L) {
       if (L.pDesign === undefined) return;
@@ -472,6 +480,117 @@
         self.events.push({ t: self.t, comp: L.id, kind: 'overpressure', msg: 'Pressure exceeded the pipe design pressure' });
       }
     });
+  };
+
+  // Where a finite supply stops being useful downstream. A regulator that had been
+  // throttling and then goes wide open can no longer hold its set pressure: its inlet has
+  // fallen too low. An orifice or valve that had been choked for a while and then unchokes
+  // no longer sets the flow on its own: the downstream pressure now matters. Each is
+  // recorded once, with the inlet pressure at that moment. (Start-up does not count: a
+  // regulator is wide open while it charges its outlet line, and a port starts unchoked.)
+  Network.prototype.trackDropout = function () {
+    var nodes = this.nodes, self = this, t = this.t, g = this.gas;
+    this.links.forEach(function (L) {
+      if (L.kind !== 'device') return;
+      var A = nodes[L.a], B = nodes[L.b], fwd = L.F > 1e-9 && A.p > B.p;
+      if (L.type === 'regulator') {
+        var failed = L.events.length && t >= L.events[0];
+        if (!fwd || failed || L.wideOpen) return;
+        var x = L.liftOf(A.p, B.p, t);
+        if (x < 0.95) { if (L.regSince === null) L.regSince = t; if (t - L.regSince >= 0.5) L.regulating = true; }
+        else L.regSince = null;
+        if (L.regulating && x >= 0.995) {
+          L.wideOpen = true;
+          self.events.push({ t: t, comp: L.id, kind: 'wideopen', p: A.p,
+            msg: 'Regulator went wide open: its inlet can no longer hold the set pressure' });
+        }
+        return;
+      }
+      if (L.type !== 'orifice' && L.type !== 'valve') return;
+      if (L.unchoked || (L.liftAt && L.liftAt(t) <= 0)) return;
+      var rc = fwd ? Flow.criticalRatio(Flow.kappaEff(g, A.p, A.T)) : 1, r = fwd ? B.p / A.p : 1;
+      if (fwd && r <= rc) {
+        if (L.chokedSince === null) L.chokedSince = t;
+        if (t - L.chokedSince >= 0.5) L.armed = true;
+      } else {
+        L.chokedSince = null;
+        if (L.armed && r > rc + 0.005) {
+          L.unchoked = true;
+          self.events.push({ t: t, comp: L.id, kind: 'unchoke', p: A.p,
+            msg: 'Unchoked: the flow now depends on the downstream pressure' });
+        }
+      }
+    });
+  };
+
+  /* ---------- finite supplies: inventory and usable gas ---------- */
+
+  // The devices that decide how far a rack can blow down: the first regulator, orifice or
+  // open valve on each path out of it, reached through pipes, tees, check valves and
+  // exchangers. A tank on the way ends the path (it is a buffer of its own).
+  Network.prototype.governors = function (id) {
+    var cn = this.compNodes[id]; if (!cn || cn.main === undefined) return [];
+    var nodes = this.nodes, links = this.links, inc = this.inc, seen = {}, out = [], queue = [cn.main];
+    seen[cn.main] = true;
+    while (queue.length) {
+      var k = queue.shift();
+      inc[k].forEach(function (e) {
+        var L = links[e[0]], other = L.a === k ? L.b : L.a;
+        if (L.kind === 'device' && (L.type === 'regulator' || L.type === 'orifice' || L.type === 'valve')) {
+          if (L.a === k && out.indexOf(L) < 0) out.push(L);
+          return;
+        }
+        if (L.kind === 'device' && L.type !== 'line' && L.type !== 'check' && L.type !== 'cooler') return;
+        if (L.kind === 'device' && L.a !== k) return; // devices are crossed in their flow direction only
+        if (seen[other] || nodes[other].fixed || nodes[other].tank || nodes[other].rack) return;
+        seen[other] = true; queue.push(other);
+      });
+    }
+    return out;
+  };
+
+  // Inlet pressure a governor needs at its present flow:
+  //   regulator: to pass that flow wide open with its outlet still at set x (1 - droop)
+  //   orifice / valve: to stay choked against its present outlet pressure, p_out / r*
+  Network.prototype.needIn = function (L, pa, pb, Ta, mdot, t) {
+    var g = this.gas;
+    if (L.type === 'regulator') {
+      if (L.events.length && t >= L.events[0]) return null; // a scripted failure is not a supply limit
+      var pOut = L.setP * (1 - L.droopF);
+      if (!(mdot > 0)) return pOut;
+      var flow = function (pin) {
+        var rho = g.density(pin, Ta), props = { zrt: pin / rho, kappa: Flow.kappaEff(g, pin, Ta), mu: 0 };
+        return L.CdA * Flow.orificeFlux(pin, pOut, props, props);
+      };
+      var lo = pOut, hi = Math.max(2 * pOut, pa);
+      for (var j = 0; j < 40 && flow(hi) < mdot; j++) hi *= 2;
+      for (var it = 0; it < 60; it++) { var mid = 0.5 * (lo + hi); if (flow(mid) < mdot) lo = mid; else hi = mid; }
+      return hi;
+    }
+    if (L.liftAt && L.liftAt(t) <= 0) return null;
+    if (!(mdot > 0)) return null;
+    return pb / Flow.criticalRatio(Flow.kappaEff(g, pa, Ta));
+  };
+
+  // Gas in a rack at sample i (default: now), in SI: total mass, the mass still usable
+  // and the rack pressure below which the downstream stops being supplied. Usable gas is
+  // what lies above that pressure at the rack's present temperature; the line loss
+  // between the rack and the governor is added to the governor's own need.
+  Network.prototype.reserve = function (id, i) {
+    var cn = this.compNodes[id]; if (!cn || cn.main === undefined) return null;
+    var H = this.history, k = cn.main, n = this.nodes[k], g = this.gas;
+    var last = H.t.length - 1; if (i === undefined || i > last) i = last;
+    var p = H.p[k][i], T = H.T[k][i], t = H.t[i], m = g.density(p, T) * n.V;
+    var need = null, by = null;
+    this.governors(id).forEach(function (L) {
+      var pa = H.p[L.a][i], pb = H.p[L.b][i], Ta = H.T[L.a][i], F = H.F[L.index][i];
+      var q = this.needIn(L, pa, pb, Ta, F, t);
+      if (q === null) return;
+      q += Math.max(0, p - pa);
+      if (need === null || q > need) { need = q; by = L; }
+    }, this);
+    var usable = need === null ? m : need >= p ? 0 : m - g.density(need, T) * n.V;
+    return { m: m, usable: usable, pNeed: need, by: by ? by.id : null, byType: by ? by.type : null, p: p, T: T, V: n.V, bottles: n.bottles };
   };
 
   /* ---------- queries for the UI and missions ---------- */
@@ -494,7 +613,7 @@
       if (li !== undefined) return H.F[li];
       if (cn && cn.main !== undefined) {
         // boundary or volume: net flow out of a supply, into a vent, into a tank
-        var k = cn.main, sgn = this.compById[id].type === 'supply' ? -1 : 1;
+        var k = cn.main, sgn = this.compById[id].type === 'supply' || this.compById[id].type === 'rack' ? -1 : 1; // supplies and racks report flow out
         return H.t.map(function (_, s) {
           var v = 0; self.inc[k].forEach(function (e) { v += e[1] * H.F[e[0]][s]; });
           return sgn * v;
