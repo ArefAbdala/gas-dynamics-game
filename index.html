@@ -4,110 +4,98 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0b0f17">
-  <title>Mach Lab</title>
-  <meta name="description" content="A compressible-flow puzzle game powered by a real quasi-1D Euler solver.">
+  <title>Manifold</title>
+  <meta name="description" content="Build pressurized gas systems from tanks, pipes, orifices, valves and regulators, then test them with a real-gas transient solver.">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="top">
     <div class="brand">
-      <span class="logo" aria-hidden="true">M</span>
+      <span class="logo" aria-hidden="true">
+        <svg viewBox="0 0 40 40" width="40" height="40"><path d="M6 20h9M25 20h9M15 12l10 16M15 28l10-16" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" fill="none"/></svg>
+      </span>
       <div>
-        <h1>Mach Lab</h1>
-        <p class="tag">Compressible-flow puzzles · live quasi-1D Euler solver</p>
+        <h1>Manifold</h1>
+        <p class="tag">Pressurized gas system lab · real-gas transient solver</p>
       </div>
     </div>
     <div class="total" id="total" aria-live="polite"></div>
   </header>
 
-  <nav class="levels" id="levels" aria-label="Levels"></nav>
+  <nav class="missions" id="missions" aria-label="Missions"></nav>
 
-  <main class="layout">
-    <section class="stage">
-      <div class="level-head">
-        <h2 id="levelTitle"></h2>
-        <p id="levelBrief"></p>
+  <main class="app">
+    <section class="workspace">
+      <div class="toolbar" role="toolbar" aria-label="Test controls">
+        <button id="runBtn" class="primary">▶ Run test</button>
+        <button id="stopBtn" disabled>■ Stop</button>
+        <label class="inline">Speed
+          <select id="speed">
+            <option value="1">1×</option>
+            <option value="5">5×</option>
+            <option value="20" selected>20×</option>
+            <option value="0">Max</option>
+          </select>
+        </label>
+        <label class="inline sandbox-only">Gas
+          <select id="gasSel"></select>
+        </label>
+        <span class="chip gas-chip mission-only" id="gasChip"></span>
+        <label class="inline sandbox-only">Duration
+          <input id="duration" type="number" min="1" max="3600" step="1" inputmode="decimal"> s
+        </label>
+        <span class="clock" id="clock">t = 0.0 s</span>
+        <span class="cost" id="cost"></span>
       </div>
 
-      <div class="card viz" id="vizCard">
-        <canvas id="flow" aria-label="Flow visualisation"></canvas>
-        <div class="viz-bar">
-          <div class="colorbar">
-            <span id="cbMin"></span>
-            <span class="cb" id="cbGrad"></span>
-            <span id="cbMax"></span>
-            <span class="cb-label" id="cbLabel"></span>
-          </div>
-          <label class="inline">Colour by
-            <select id="colorBy">
-              <option value="M">Mach</option>
-              <option value="p">Pressure</option>
-              <option value="rho">Density</option>
-              <option value="T">Temperature</option>
-            </select>
-          </label>
+      <div class="parts" id="palette" aria-label="Parts"></div>
+
+      <div class="canvas-wrap card">
+        <svg id="diagram" aria-label="Piping diagram"></svg>
+        <div class="canvas-tools">
+          <button id="zoomIn" title="Zoom in" aria-label="Zoom in">+</button>
+          <button id="zoomOut" title="Zoom out" aria-label="Zoom out">−</button>
+          <button id="fitBtn" title="Fit diagram" aria-label="Fit diagram">⤢</button>
+        </div>
+        <div class="toast" id="toast" role="status"></div>
+        <div class="scrub" id="scrubBar" hidden>
+          <input type="range" id="scrub" min="0" max="0" value="0" aria-label="Replay time">
+          <span id="scrubT"></span>
         </div>
       </div>
 
       <div class="card chart-card">
-        <canvas id="chart" aria-label="Flow profiles chart"></canvas>
-        <div class="chart-bar">
-          <div class="legend" id="legend"></div>
-          <label class="inline"><input type="checkbox" id="theory"> Theory overlay</label>
+        <div class="chart-tabs" role="tablist">
+          <button role="tab" data-q="p" aria-selected="true">Pressure</button>
+          <button role="tab" data-q="T" aria-selected="false">Temperature</button>
+          <button role="tab" data-q="mdot" aria-selected="false">Mass flow</button>
         </div>
+        <canvas id="chart" aria-label="Test results chart"></canvas>
+        <div class="legend" id="legend"></div>
       </div>
     </section>
 
-    <section class="panel">
-      <div class="card ctrl-card">
-        <h3>Controls</h3>
-        <div id="controls"></div>
-        <div class="row-buttons">
-          <button id="actionBtn" class="primary"></button>
-          <button id="restartBtn"></button>
-        </div>
+    <aside class="side">
+      <div class="side-tabs" role="tablist">
+        <button role="tab" data-tab="mission" aria-selected="true">Mission</button>
+        <button role="tab" data-tab="inspect" aria-selected="false">Inspector</button>
       </div>
-
-      <div class="card instr-card">
-        <h3>Instruments</h3>
-        <dl class="readouts" id="readouts"></dl>
-      </div>
-
-      <div class="card objective" id="objectiveCard">
-        <h3>Objective</h3>
-        <p class="status" id="status"></p>
-        <p class="score" id="scoreText"></p>
-        <div class="stars-live" id="starsLive" aria-hidden="true"></div>
-        <button id="submitBtn" class="primary wide">Submit run</button>
-      </div>
-
-      <details class="card hint">
-        <summary>Hint</summary>
-        <p id="hintText"></p>
-      </details>
-    </section>
+      <div class="panel" id="missionPanel"></div>
+      <div class="panel" id="inspectPanel" hidden></div>
+    </aside>
   </main>
 
   <footer class="foot">
-    Units are non-dimensional: reservoir p₀ = 1, T₀ = 1, gas constant R = 1, γ = 1.4.
-    Solver: finite volume, HLLC flux, MUSCL with van Albada limiter, SSP-RK2.
+    Peng-Robinson real-gas properties · compressible orifice and pipe-friction flow · implicit transient network solver.
+    Units: bar absolute, °C, g/s, mm, L, m.
   </footer>
 
-  <dialog id="result">
-    <form method="dialog" class="result-body">
-      <div class="big-stars" id="resStars"></div>
-      <h3 id="resTitle"></h3>
-      <p id="resText"></p>
-      <div class="row-buttons">
-        <button value="retry">Keep tuning</button>
-        <button value="next" id="resNext" class="primary">Next level →</button>
-      </div>
-    </form>
-  </dialog>
-
-  <script src="src/analytic.js"></script>
-  <script src="src/solver.js"></script>
-  <script src="src/levels.js"></script>
-  <script src="src/game.js"></script>
+  <script src="src/gas.js"></script>
+  <script src="src/flow.js"></script>
+  <script src="src/components.js"></script>
+  <script src="src/network.js"></script>
+  <script src="src/missions.js"></script>
+  <script src="src/editor.js"></script>
+  <script src="src/app.js"></script>
 </body>
 </html>

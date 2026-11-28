@@ -1,0 +1,481 @@
+/*
+ * Piping-diagram editor (SVG): place, move, rotate and connect components,
+ * pan and zoom, and show live simulation values on the diagram.
+ */
+(function (root) {
+  'use strict';
+
+  var Comp = root.GSComponents;
+  var NS = 'http://www.w3.org/2000/svg';
+  var GRID = 20;
+
+  function el(tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    if (attrs) for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function snap(v) { return Math.round(v / GRID) * GRID; }
+
+  /* ---------- symbols (local coordinates, flow left to right) ---------- */
+  function bowtie(g, w) {
+    el('path', { d: 'M' + (-w) + ',-11 L0,0 L' + (-w) + ',11 Z M' + w + ',-11 L0,0 L' + w + ',11 Z', class: 'sym-body' }, g);
+  }
+  var SYMBOL = {
+    supply: function (g) {
+      el('rect', { x: -30, y: -30, width: 60, height: 60, rx: 10, class: 'sym-body' }, g);
+      for (var i = -1; i <= 1; i++) el('rect', { x: -21 + (i + 1) * 13, y: -20, width: 10, height: 34, rx: 5, class: 'sym-line' }, g);
+      el('path', { d: 'M16,22 L26,22', class: 'sym-line' }, g);
+    },
+    vent: function (g) {
+      el('path', { d: 'M-25,-6 L-8,-6 L14,-20 L14,20 L-8,6 L-25,6 Z', class: 'sym-body' }, g);
+      el('path', { d: 'M18,-12 q5,4 0,8 M22,-4 q5,4 0,8 M18,4 q5,4 0,8', class: 'sym-line' }, g);
+    },
+    tank: function (g, c, parts) {
+      el('rect', { x: -30, y: -45, width: 60, height: 90, rx: 26, class: 'sym-body' }, g);
+      var clip = 'clip-' + c.id.replace(/[^\w-]/g, '_');
+      var cp = el('clipPath', { id: clip }, g);
+      el('rect', { x: -27, y: -42, width: 54, height: 84, rx: 23 }, cp);
+      parts.fill = el('rect', { x: -27, y: 42, width: 54, height: 0, class: 'tank-fill', 'clip-path': 'url(#' + clip + ')' }, g);
+    },
+    junction: function (g) { el('circle', { r: 8, class: 'sym-node' }, g); },
+    orifice: function (g) {
+      el('path', { d: 'M-25,0 L25,0', class: 'sym-pipe' }, g);
+      el('path', { d: 'M-3,-18 L-3,-4 M-3,4 L-3,18 M3,-18 L3,-4 M3,4 L3,18', class: 'sym-plate' }, g);
+    },
+    valve: function (g, c, parts) {
+      bowtie(g, 20);
+      el('path', { d: 'M0,0 L0,-16', class: 'sym-line' }, g);
+      parts.act = el('rect', { x: -9, y: -24, width: 18, height: 9, rx: 2, class: 'sym-act' }, g);
+    },
+    check: function (g) {
+      el('path', { d: 'M-25,0 L-14,0 M14,0 L25,0', class: 'sym-pipe' }, g);
+      el('path', { d: 'M-14,-13 L8,0 L-14,13 Z', class: 'sym-body' }, g);
+      el('path', { d: 'M10,-14 L10,14', class: 'sym-plate' }, g);
+    },
+    regulator: function (g) {
+      bowtie(g, 22);
+      el('path', { d: 'M0,0 L0,-14', class: 'sym-line' }, g);
+      el('path', { d: 'M-13,-14 A13,11 0 0 1 13,-14 Z', class: 'sym-body' }, g);
+      el('path', { d: 'M13,-18 L22,-18 L22,-6', class: 'sym-sense' }, g);
+    },
+    relief: function (g) {
+      el('path', { d: 'M-25,0 L-12,0', class: 'sym-pipe' }, g);
+      el('path', { d: 'M-12,-11 L0,0 L-12,11 Z M0,0 L12,-11 L12,11 Z', class: 'sym-body' }, g);
+      el('path', { d: 'M12,0 L25,0', class: 'sym-pipe' }, g);
+      el('path', { d: 'M0,0 L0,-6 L-6,-9 L6,-13 L-6,-17 L6,-21 L0,-24', class: 'sym-line' }, g);
+    },
+    burst: function (g, c, parts) {
+      el('path', { d: 'M-22,0 L-6,0 M6,0 L22,0', class: 'sym-pipe' }, g);
+      parts.disc = el('path', { d: 'M-2,-17 Q10,0 -2,17', class: 'sym-plate' }, g);
+      el('circle', { r: 19, class: 'sym-ring' }, g);
+    },
+    cooler: function (g) {
+      el('rect', { x: -22, y: -18, width: 44, height: 36, rx: 6, class: 'sym-body' }, g);
+      el('path', { d: 'M-28,0 L-22,0 M22,0 L28,0', class: 'sym-pipe' }, g);
+      el('path', { d: 'M-16,8 L-10,-8 L-4,8 L2,-8 L8,8 L14,-8', class: 'sym-line' }, g);
+    }
+  };
+
+  function symbolInto(g, type, c, parts) { SYMBOL[type](g, c || { id: 'icon' }, parts || {}); }
+
+  /* ---------- editor ---------- */
+
+  function Editor(svg, opts) {
+    this.svg = svg;
+    this.opts = opts || {};
+    this.design = null;
+    this.selected = null; // {kind:'comp'|'pipe', id}
+    this.view = { x: 0, y: 0, k: 1 };
+    this.readOnly = false;
+    this.live = null; // values to paint: {comps: {id: {...}}, pipes: {id: {...}}}
+    this.pending = null; // tap-to-connect start port
+    this.dashPhase = 0;
+    this.build();
+    this.bind();
+  }
+
+  Editor.prototype.build = function () {
+    var svg = this.svg;
+    svg.innerHTML = '';
+    var defs = el('defs', null, svg);
+    var pat = el('pattern', { id: 'grid', width: GRID, height: GRID, patternUnits: 'userSpaceOnUse' }, defs);
+    el('circle', { cx: 0, cy: 0, r: 1.1, class: 'grid-dot' }, pat);
+    var mk = el('marker', { id: 'arrow', viewBox: '0 0 10 10', refX: 5, refY: 5, markerWidth: 5, markerHeight: 5, orient: 'auto' }, defs);
+    el('path', { d: 'M0,0 L10,5 L0,10 z', class: 'arrowhead' }, mk);
+    this.world = el('g', { class: 'world' }, svg);
+    this.bg = el('rect', { x: -5000, y: -5000, width: 10000, height: 10000, fill: 'url(#grid)', class: 'bg' }, this.world);
+    this.gPipes = el('g', null, this.world);
+    this.gComps = el('g', null, this.world);
+    this.gOver = el('g', null, this.world);
+    this.rubber = el('path', { class: 'rubber', d: '' }, this.gOver);
+  };
+
+  Editor.prototype.setDesign = function (design, mission) {
+    this.design = design;
+    this.mission = mission;
+    this.selected = null;
+    this.pending = null;
+    this.render();
+    this.fit();
+  };
+
+  Editor.prototype.applyView = function () {
+    var v = this.view;
+    this.world.setAttribute('transform', 'translate(' + (-v.x * v.k) + ',' + (-v.y * v.k) + ') scale(' + v.k + ')');
+  };
+
+  Editor.prototype.fit = function () {
+    var r = this.svg.getBoundingClientRect();
+    if (!r.width || !this.design) return;
+    var xs = [], ys = [];
+    this.design.components.forEach(function (c) { xs.push(c.x - 50, c.x + 50); ys.push(c.y - 70, c.y + 70); });
+    if (!xs.length) { xs = [0, 800]; ys = [0, 480]; }
+    var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+    var w = Math.max(x1 - x0, 300), h = Math.max(y1 - y0, 200);
+    var k = Math.min(r.width / (w + 80), r.height / (h + 80), 1.6);
+    // On phones keep symbols legible; the rest of the diagram is a pan away.
+    k = Math.max(r.width < 600 ? 0.55 : 0.3, k);
+    this.view = { k: k, x: (x0 + x1) / 2 - r.width / (2 * k), y: (y0 + y1) / 2 - r.height / (2 * k) };
+    this.applyView();
+  };
+
+  Editor.prototype.zoomBy = function (f, cx, cy) {
+    var r = this.svg.getBoundingClientRect(), v = this.view;
+    if (cx === undefined) { cx = r.width / 2; cy = r.height / 2; }
+    var wx = v.x + cx / v.k, wy = v.y + cy / v.k;
+    v.k = Math.max(0.25, Math.min(3, v.k * f));
+    v.x = wx - cx / v.k; v.y = wy - cy / v.k;
+    this.applyView();
+  };
+
+  Editor.prototype.toWorld = function (clientX, clientY) {
+    var r = this.svg.getBoundingClientRect(), v = this.view;
+    return { x: v.x + (clientX - r.left) / v.k, y: v.y + (clientY - r.top) / v.k };
+  };
+
+  Editor.prototype.comp = function (id) {
+    var cs = this.design.components;
+    for (var i = 0; i < cs.length; i++) if (cs[i].id === id) return cs[i];
+    return null;
+  };
+  Editor.prototype.pipe = function (id) {
+    var ps = this.design.pipes;
+    for (var i = 0; i < ps.length; i++) if (ps[i].id === id) return ps[i];
+    return null;
+  };
+  Editor.prototype.portUsed = function (cid, port) {
+    return this.design.pipes.some(function (p) { return (p.a.c === cid && p.a.p === port) || (p.b.c === cid && p.b.p === port); });
+  };
+
+  Editor.prototype.pipePath = function (p) {
+    var A = this.comp(p.a.c), B = this.comp(p.b.c);
+    if (!A || !B) return '';
+    var a = Comp.portPos(A, p.a.p), b = Comp.portPos(B, p.b.p);
+    var da = Comp.portDir(A, p.a.p), db = Comp.portDir(B, p.b.p);
+    var s = 14, a1 = { x: a.x + da.x * s, y: a.y + da.y * s }, b1 = { x: b.x + db.x * s, y: b.y + db.y * s };
+    var pts = [a, a1];
+    if (Math.abs(da.x) > 0.5) {
+      var mx = (a1.x + b1.x) / 2;
+      if (Math.abs(db.x) > 0.5) pts.push({ x: mx, y: a1.y }, { x: mx, y: b1.y });
+      else pts.push({ x: b1.x, y: a1.y });
+    } else {
+      var my = (a1.y + b1.y) / 2;
+      if (Math.abs(db.y) > 0.5) pts.push({ x: a1.x, y: my }, { x: b1.x, y: my });
+      else pts.push({ x: a1.x, y: b1.y });
+    }
+    pts.push(b1, b);
+    return 'M' + pts.map(function (q) { return q.x.toFixed(1) + ',' + q.y.toFixed(1); }).join(' L');
+  };
+
+  Editor.prototype.displayName = function (c) {
+    return c.name || Comp.CATALOG[c.type].label;
+  };
+
+  Editor.prototype.render = function () {
+    var self = this, d = this.design;
+    this.gPipes.innerHTML = ''; this.gComps.innerHTML = '';
+    this.parts = { comps: {}, pipes: {} };
+    if (!d) return;
+    d.pipes.forEach(function (p) {
+      var g = el('g', { class: 'pipe' + (self.isSel('pipe', p.id) ? ' sel' : '') + (p.locked ? ' locked' : ''), 'data-pipe': p.id }, self.gPipes);
+      var path = self.pipePath(p);
+      var w = Math.max(2.5, Math.min(9, 1.5 + (p.params.D || 8) / 3));
+      el('path', { d: path, class: 'pipe-hit' }, g);
+      var body = el('path', { d: path, class: 'pipe-body', 'stroke-width': w }, g);
+      var flow = el('path', { d: path, class: 'pipe-flow', 'stroke-width': Math.max(1.2, w * 0.4) }, g);
+      self.parts.pipes[p.id] = { g: g, body: body, flow: flow };
+    });
+    d.components.forEach(function (c) {
+      var def = Comp.CATALOG[c.type];
+      var g = el('g', { class: 'comp comp-' + c.type + (self.isSel('comp', c.id) ? ' sel' : '') + (c.locked ? ' locked' : ''),
+        'data-comp': c.id, transform: 'translate(' + c.x + ',' + c.y + ')' }, self.gComps);
+      var inner = el('g', { transform: 'rotate(' + (c.rot || 0) + ')' }, g);
+      el('rect', { x: -def.w / 2 - 6, y: -def.h / 2 - 6, width: def.w + 12, height: def.h + 12, rx: 10, class: 'comp-hit' }, inner);
+      var parts = {};
+      SYMBOL[c.type](inner, c, parts);
+      if (c.type === 'check' || c.type === 'regulator' || c.type === 'orifice' || c.type === 'valve' || c.type === 'relief' || c.type === 'cooler' || c.type === 'burst') {
+        el('path', { d: 'M-8,' + (def.h / 2 + 2) + ' L8,' + (def.h / 2 + 2), class: 'dir-arrow', 'marker-end': 'url(#arrow)' }, inner);
+      }
+      Object.keys(def.ports).forEach(function (pn) {
+        var pos = def.ports[pn];
+        el('circle', { cx: pos[0], cy: pos[1], r: 6, class: 'port' + (self.portUsed(c.id, pn) ? ' used' : '') +
+          (self.pending && self.pending.c === c.id && self.pending.p === pn ? ' pending' : ''), 'data-port': pn, 'data-comp': c.id }, inner);
+      });
+      var ly = (Math.abs(Math.round(Math.sin((c.rot || 0) * Math.PI / 180))) ? def.w : def.h) / 2 + 16;
+      var label = el('text', { x: 0, y: ly, class: 'comp-label' }, g);
+      label.textContent = self.displayName(c);
+      var val = el('text', { x: 0, y: ly + 15, class: 'comp-value' }, g);
+      if (c.locked) { var lk = el('text', { x: def.w / 2 + 2, y: -def.h / 2 + 2, class: 'lock' }, g); lk.textContent = '🔒'; }
+      parts.g = g; parts.val = val;
+      self.parts.comps[c.id] = parts;
+    });
+    this.paintLive();
+  };
+
+  Editor.prototype.isSel = function (kind, id) { return this.selected && this.selected.kind === kind && this.selected.id === id; };
+
+  Editor.prototype.select = function (sel) {
+    this.selected = sel;
+    this.render();
+    if (this.opts.onSelect) this.opts.onSelect(sel);
+  };
+
+  // live = {comps: {id: {text, fillFrac, fillColor, lift, burst}}, pipes: {id: {color, speed}}}
+  Editor.prototype.setLive = function (live) { this.live = live; this.paintLive(); };
+
+  Editor.prototype.paintLive = function () {
+    var L = this.live, P = this.parts;
+    if (!P) return;
+    Object.keys(P.comps).forEach(function (id) {
+      var parts = P.comps[id], v = L && L.comps[id];
+      parts.val.textContent = v && v.text ? v.text : '';
+      parts.g.classList.toggle('alarm', !!(v && v.alarm));
+      if (parts.fill) {
+        var f = v && v.fillFrac !== undefined ? Math.max(0, Math.min(1, v.fillFrac)) : 0;
+        parts.fill.setAttribute('y', 42 - 84 * f);
+        parts.fill.setAttribute('height', 84 * f);
+        if (v && v.fillColor) parts.fill.style.fill = v.fillColor; else parts.fill.style.fill = '';
+      }
+      if (parts.act) parts.act.classList.toggle('open', !!(v && v.lift > 0.5));
+      if (parts.disc) parts.disc.classList.toggle('broken', !!(v && v.burst));
+    });
+    Object.keys(P.pipes).forEach(function (id) {
+      var parts = P.pipes[id], v = L && L.pipes[id];
+      parts.body.style.stroke = v && v.color ? v.color : '';
+      parts.flow.style.opacity = v && Math.abs(v.speed) > 1e-4 ? 1 : 0;
+      parts.flowSpeed = v ? v.speed : 0;
+    });
+  };
+
+  // advance the flow-dash animation (call each frame)
+  Editor.prototype.animate = function (dtSec) {
+    var P = this.parts;
+    if (!P) return;
+    Object.keys(P.pipes).forEach(function (id) {
+      var pp = P.pipes[id];
+      if (!pp.flowSpeed) return;
+      pp.phase = ((pp.phase || 0) - pp.flowSpeed * dtSec) % 1000;
+      pp.flow.style.strokeDashoffset = pp.phase;
+    });
+  };
+
+  /* ---------- editing operations ---------- */
+
+  Editor.prototype.newId = function (prefix) {
+    var used = {}, d = this.design;
+    d.components.forEach(function (c) { used[c.id] = 1; });
+    d.pipes.forEach(function (p) { used[p.id] = 1; });
+    var i = 1;
+    while (used[prefix + i]) i++;
+    return prefix + i;
+  };
+
+  Editor.prototype.addComponent = function (type, x, y) {
+    if (this.readOnly) return null;
+    var c = { id: this.newId(type.slice(0, 3)), type: type, x: snap(x), y: snap(y), rot: 0, params: Comp.defaults(type) };
+    // find the nearest free spot so new parts never land on top of each other
+    var cs = this.design.components, x0 = c.x, y0 = c.y;
+    function free(x, y) { return !cs.some(function (o) { return Math.abs(o.x - x) < 100 && Math.abs(o.y - y) < 120; }); }
+    search:
+    for (var ring = 0; ring < 8; ring++) {
+      for (var j = -ring; j <= ring; j++) {
+        for (var i = -ring; i <= ring; i++) {
+          if (Math.max(Math.abs(i), Math.abs(j)) !== ring) continue;
+          var x = snap(x0 + i * 120), y = snap(y0 + j * 140);
+          if (free(x, y)) { c.x = x; c.y = y; break search; }
+        }
+      }
+    }
+    this.design.components.push(c);
+    this.changed();
+    this.select({ kind: 'comp', id: c.id });
+    return c;
+  };
+
+  Editor.prototype.removeSelected = function () {
+    var s = this.selected, d = this.design;
+    if (!s || this.readOnly) return;
+    if (s.kind === 'comp') {
+      var c = this.comp(s.id);
+      if (!c || c.locked) return;
+      d.components = d.components.filter(function (x) { return x.id !== s.id; });
+      d.pipes = d.pipes.filter(function (p) { return p.a.c !== s.id && p.b.c !== s.id; });
+    } else {
+      var p = this.pipe(s.id);
+      if (!p || p.locked) return;
+      d.pipes = d.pipes.filter(function (x) { return x.id !== s.id; });
+    }
+    this.changed();
+    this.select(null);
+  };
+
+  Editor.prototype.rotateSelected = function () {
+    var s = this.selected;
+    if (!s || s.kind !== 'comp' || this.readOnly) return;
+    var c = this.comp(s.id);
+    if (!c || c.locked) return;
+    c.rot = ((c.rot || 0) + 90) % 360;
+    this.changed();
+    this.render();
+  };
+
+  Editor.prototype.connect = function (a, b) {
+    if (this.readOnly) return false;
+    if (a.c === b.c) return false;
+    if (this.portUsed(a.c, a.p) || this.portUsed(b.c, b.p)) return false;
+    var p = { id: this.newId('p'), a: a, b: b, params: Comp.defaults('pipe') };
+    this.design.pipes.push(p);
+    this.changed();
+    this.select({ kind: 'pipe', id: p.id });
+    return true;
+  };
+
+  Editor.prototype.changed = function () { if (this.opts.onChange) this.opts.onChange(); };
+
+  /* ---------- pointer handling ---------- */
+
+  Editor.prototype.bind = function () {
+    var self = this, svg = this.svg;
+    var pointers = {}, drag = null, pinch = null;
+
+    function portAt(x, y) {
+      var e = document.elementFromPoint(x, y);
+      if (e && e.classList && e.classList.contains('port')) return { c: e.getAttribute('data-comp'), p: e.getAttribute('data-port') };
+      return null;
+    }
+
+    svg.addEventListener('pointerdown', function (ev) {
+      pointers[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
+      var ids = Object.keys(pointers);
+      if (ids.length === 2) {
+        var a = pointers[ids[0]], b = pointers[ids[1]];
+        pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), k: self.view.k };
+        drag = null; self.rubber.setAttribute('d', '');
+        return;
+      }
+      svg.setPointerCapture(ev.pointerId);
+      var t = ev.target, w = self.toWorld(ev.clientX, ev.clientY);
+      if (t.classList.contains('port') && !self.readOnly) {
+        var port = { c: t.getAttribute('data-comp'), p: t.getAttribute('data-port') };
+        drag = { kind: 'wire', from: port, sx: ev.clientX, sy: ev.clientY, moved: false };
+        return;
+      }
+      var cg = t.closest('[data-comp]'), pg = t.closest('[data-pipe]');
+      if (cg) {
+        var c = self.comp(cg.getAttribute('data-comp'));
+        if (self.pending) { self.pending = null; }
+        if (!self.isSel('comp', c.id)) self.select({ kind: 'comp', id: c.id });
+        drag = { kind: 'move', id: c.id, ox: w.x - c.x, oy: w.y - c.y, sx: ev.clientX, sy: ev.clientY, moved: false, locked: c.locked || self.readOnly };
+        return;
+      }
+      if (pg) {
+        self.pending = null;
+        self.select({ kind: 'pipe', id: pg.getAttribute('data-pipe') });
+        drag = null;
+        return;
+      }
+      drag = { kind: 'pan', sx: ev.clientX, sy: ev.clientY, vx: self.view.x, vy: self.view.y, moved: false };
+    });
+
+    svg.addEventListener('pointermove', function (ev) {
+      if (pointers[ev.pointerId]) pointers[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
+      if (pinch) {
+        var ids = Object.keys(pointers);
+        if (ids.length < 2) return;
+        var a = pointers[ids[0]], b = pointers[ids[1]];
+        var r = svg.getBoundingClientRect();
+        var nd = Math.hypot(a.x - b.x, a.y - b.y);
+        var f = (pinch.k * nd / pinch.d) / self.view.k;
+        self.zoomBy(f, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top);
+        return;
+      }
+      if (!drag) return;
+      var dist = Math.hypot(ev.clientX - drag.sx, ev.clientY - drag.sy);
+      if (dist > 5) drag.moved = true;
+      if (drag.kind === 'pan' && drag.moved) {
+        self.view.x = drag.vx - (ev.clientX - drag.sx) / self.view.k;
+        self.view.y = drag.vy - (ev.clientY - drag.sy) / self.view.k;
+        self.applyView();
+      } else if (drag.kind === 'move' && drag.moved && !drag.locked) {
+        var w = self.toWorld(ev.clientX, ev.clientY), c = self.comp(drag.id);
+        var nx = snap(w.x - drag.ox), ny = snap(w.y - drag.oy);
+        if (nx !== c.x || ny !== c.y) {
+          c.x = nx; c.y = ny;
+          self.parts.comps[c.id].g.setAttribute('transform', 'translate(' + nx + ',' + ny + ')');
+          self.design.pipes.forEach(function (p) {
+            if (p.a.c === c.id || p.b.c === c.id) {
+              var pp = self.parts.pipes[p.id], d = self.pipePath(p);
+              pp.g.querySelectorAll('path').forEach(function (e) { e.setAttribute('d', d); });
+            }
+          });
+          drag.dirty = true;
+        }
+      } else if (drag.kind === 'wire' && drag.moved) {
+        var A = self.comp(drag.from.c), pa = Comp.portPos(A, drag.from.p), w2 = self.toWorld(ev.clientX, ev.clientY);
+        self.rubber.setAttribute('d', 'M' + pa.x + ',' + pa.y + ' L' + w2.x + ',' + w2.y);
+      }
+    });
+
+    function end(ev) {
+      delete pointers[ev.pointerId];
+      if (pinch) { if (Object.keys(pointers).length < 2) pinch = null; drag = null; return; }
+      if (!drag) return;
+      var d = drag; drag = null;
+      if (d.kind === 'wire') {
+        self.rubber.setAttribute('d', '');
+        if (d.moved) {
+          var target = portAt(ev.clientX, ev.clientY);
+          if (target) self.connect(d.from, target);
+        } else if (self.pending && !(self.pending.c === d.from.c && self.pending.p === d.from.p)) {
+          var from = self.pending; self.pending = null;
+          if (!self.connect(from, d.from)) self.render();
+        } else if (self.pending) {
+          self.pending = null; self.render();
+        } else if (!self.portUsed(d.from.c, d.from.p)) {
+          self.pending = d.from; self.render();
+          if (self.opts.onToast) self.opts.onToast('Now tap another free port to connect a pipe.');
+        } else {
+          // tap on a used port: select its pipe
+          var pp = self.design.pipes.filter(function (p) { return (p.a.c === d.from.c && p.a.p === d.from.p) || (p.b.c === d.from.c && p.b.p === d.from.p); })[0];
+          if (pp) self.select({ kind: 'pipe', id: pp.id });
+        }
+      } else if (d.kind === 'move' && d.dirty) {
+        self.changed();
+      } else if (d.kind === 'pan' && !d.moved) {
+        if (self.pending) { self.pending = null; }
+        self.select(null);
+      }
+    }
+    svg.addEventListener('pointerup', end);
+    svg.addEventListener('pointercancel', end);
+
+    svg.addEventListener('wheel', function (ev) {
+      ev.preventDefault();
+      var r = svg.getBoundingClientRect();
+      self.zoomBy(Math.exp(-ev.deltaY * 0.0015), ev.clientX - r.left, ev.clientY - r.top);
+    }, { passive: false });
+  };
+
+  root.GSEditor = { Editor: Editor, symbolInto: symbolInto, el: el };
+})(this);
