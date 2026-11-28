@@ -435,7 +435,8 @@
 
   var LABELS = { source: 'Checked against source', book: 'Standard value (cited)', game: 'Game assumption', input: 'Starting value for you to set' };
 
-  var api = { SRC: SRC, cite: cite, defaults: defaults, equations: equations, gasInfo: gasInfo, liveFor: liveFor, LABELS: LABELS, DEFAULTS: DEFAULTS, fmt: fmt };
+  var api = { SRC: SRC, cite: cite, defaults: defaults, equations: equations, gasInfo: gasInfo, liveFor: liveFor, LABELS: LABELS, DEFAULTS: DEFAULTS, fmt: fmt,
+    tex: { al: al, n: n, u: u, sg: sg } };
   if (isNode) module.exports = api;
   else root.GSRef = api;
 })(this);

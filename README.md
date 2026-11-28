@@ -18,6 +18,20 @@ gas flow in **scfm**, standard cubic feet per minute at **14.696 psia and 60 °F
 `src/units.js` converts at the edges, and designs saved in the older bar / °C units are
 converted when they load.
 
+## Suggested solutions
+
+Each mission's panel has a **Suggested solution** dropdown, hidden behind a button so it
+isn't a spoiler by accident. It walks through the reference design step by step with
+the sizing equations in psia, scfm and °R and the numbers plugged in (computed from the
+same gas model the solver uses), says what a test of it shows, and lists other options
+with the stars they earn, such as relaying the Class 3 section in Code Line (2 stars) or
+a relief valve in Pneumatic Test (2 stars). **Load this design** puts it on the diagram
+after a confirm. Reading the solution costs nothing, but runs of a loaded suggested design
+show their score without adding to your stars; reset to the starting diagram to play for
+stars again. `tests/solutions.test.js` checks that every reference design still earns 3
+stars, that each alternative scores what the text says, and that every figure the text
+quotes from a test run matches the solver.
+
 ## Equations & sources
 
 Every part's Inspector has an **Equations & sources** dropdown. It shows the equations the

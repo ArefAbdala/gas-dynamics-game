@@ -3,7 +3,7 @@
   'use strict';
 
   var G = window.GSGas, F = window.GSFlow, C = window.GSComponents, N = window.GSNetwork, M = window.GSMissions, E = window.GSEditor;
-  var U = window.GSUnits, R = window.GSRef;
+  var U = window.GSUnits, R = window.GSRef, SOL = window.GSSolutions;
   var STORE = 'manifold.progress.v1', DESIGN_STORE = 'manifold.design.v2.', OLD_DESIGN_STORE = 'manifold.design.v1.';
   var K0 = 273.15;
   // Display conversions: the solver works in SI, the player sees psia, degR and scfm.
@@ -98,6 +98,7 @@
     S.mission = m;
     S.design = restoreDesign(m);
     S.net = null; S.results = null; S.finished = false; S.idx = -1; S.hints = 0;
+    S.solShown = false; S.solOpen = false; S.solConfirm = false;
     document.body.classList.toggle('sandbox', !!m.sandbox);
     $('gasSel').value = S.design.gas;
     $('duration').value = S.design.duration || m.duration;
@@ -323,7 +324,8 @@
     if (!m.sandbox) {
       var cost = M.designCost(S.design, C), st = M.stars(m, S.results, cost);
       S.lastStars = st;
-      if (st > (progress[m.id] || 0)) { progress[m.id] = st; save(STORE, progress); }
+      // a loaded suggested design shows its score but does not add to the player's record
+      if (!S.design.assisted && st > (progress[m.id] || 0)) { progress[m.id] = st; save(STORE, progress); }
       renderNav();
     }
     showScrub();
@@ -610,6 +612,7 @@
       else if (st === 1) msg = 'All objectives met, but over budget. Can you do it with less?';
       else if (st === 2) msg = 'Within budget. Par is lower still.';
       else msg = 'Objectives met at or under par. Nicely engineered.';
+      if (S.design.assisted) msg = 'The suggested design scores ' + st + (st === 1 ? ' star' : ' stars') + ', but it does not count toward your record. Reset to the starting diagram to earn stars with your own design.';
       p.appendChild(h('div', { class: 'result ' + (allPass ? 'win' : 'lose') }, '<div class="stars">' + starsStr(st) + '</div><div>' + msg + '</div>'));
     }
     var d = h('details', { class: 'concept' });
@@ -627,6 +630,7 @@
       b.addEventListener('click', function () { S.hints++; renderMissionPanel(); });
       p.appendChild(b);
     }
+    renderSolution(p, m);
     var row2 = h('div', { class: 'row' });
     var rs = h('button', { class: 'danger' }, 'Reset to the starting diagram');
     rs.addEventListener('click', function () {
@@ -635,6 +639,65 @@
     });
     row2.appendChild(rs);
     p.appendChild(row2);
+  }
+
+  // Suggested solution: hidden behind a button so it is never a spoiler by accident.
+  // Reading it costs nothing; loading the design means runs of it are not recorded.
+  function renderSolution(p, m) {
+    var w = SOL && SOL.walkthrough(m);
+    if (!w) return;
+    var d = h('details', { class: 'eqbox solution', id: 'solDetails' });
+    if (S.solOpen) d.open = true;
+    d.appendChild(h('summary', null, 'Suggested solution'));
+    d.addEventListener('toggle', function () { S.solOpen = d.open; });
+    if (S.design.assisted) d.appendChild(h('p', { class: 'small lag' }, 'The suggested design is on the diagram. Its runs do not count toward your stars until you reset.'));
+    if (!S.solShown) {
+      d.appendChild(h('p', { class: 'small muted' }, 'This gives away the expected answer and the working behind it. Try the hints first if you would rather work it out.'));
+      var show = h('button', null, 'Show the suggested solution');
+      show.addEventListener('click', function () { S.solShown = true; S.solOpen = true; renderMissionPanel(); });
+      d.appendChild(show);
+      p.appendChild(d);
+      return;
+    }
+    d.appendChild(h('p', null, esc(w.summary)));
+    var wrap = h('div', { class: 'eqs' });
+    w.steps.forEach(function (st, i) {
+      var box = h('div', { class: 'eq' });
+      box.appendChild(h('div', { class: 'eq-title' }, (i + 1) + '. ' + esc(st.title)));
+      box.appendChild(h('p', { class: 'small' }, esc(st.text)));
+      if (st.tex) box.appendChild(texEl(st.tex));
+      wrap.appendChild(box);
+    });
+    d.appendChild(wrap);
+    d.appendChild(h('h4', null, 'What a test shows'));
+    d.appendChild(h('p', { class: 'small' }, esc(w.result)));
+    if (w.alternatives && w.alternatives.length) {
+      d.appendChild(h('h4', null, 'Other options'));
+      w.alternatives.forEach(function (a) {
+        d.appendChild(h('p', { class: 'small' }, '<b>' + esc(a.title) + '</b> <span class="m-stars" aria-label="' + a.stars + ' stars">' + starsStr(a.stars) + '</span><br>' + esc(a.text)));
+      });
+    }
+    var row = h('div', { class: 'row' });
+    if (!S.solConfirm) {
+      var ld = h('button', { class: 'primary' }, 'Load this design');
+      ld.addEventListener('click', function () { S.solConfirm = true; renderMissionPanel(); });
+      row.appendChild(ld);
+    } else {
+      d.appendChild(h('p', { class: 'small' }, 'This replaces your diagram. Runs of the suggested design show their score but do not count toward your stars. Reset to the starting diagram to play for stars again.'));
+      var yes = h('button', { class: 'primary' }, 'Replace my diagram');
+      yes.addEventListener('click', function () {
+        if (S.running) return;
+        S.solConfirm = false;
+        S.design = M.solvedDesign(m); S.design.assisted = true;
+        editor.setDesign(S.design, m); defaultTab(); designChanged();
+        toast('Suggested design loaded. Run a test to see it work.');
+      });
+      var no = h('button', null, 'Cancel');
+      no.addEventListener('click', function () { S.solConfirm = false; renderMissionPanel(); });
+      row.appendChild(yes); row.appendChild(no);
+    }
+    d.appendChild(row);
+    p.appendChild(d);
   }
 
   function renderObjectivesOnly() {
