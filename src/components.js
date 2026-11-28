@@ -12,19 +12,25 @@
   var isNode = typeof module !== 'undefined' && module.exports;
   var U = isNode ? require('./units.js') : root.GSUnits;
   var Flow = isNode ? require('./flow.js') : root.GSFlow;
+  var Gas = isNode ? require('./gas.js') : root.GSGas;
   var MM = 25.4, FT3_L = 28.316846592; // mm per inch, L per ft3
   var XT_DEF = 0.72; // IEC 60534-2-1 Table 2: globe, single port, contoured plug, flow-to-open
   // Bore (mm) of a C_d 0.8 port with the same choked flow as Cv at x_T 0.72: what costs scale with.
   function cvBoreMm(Cv) { return Math.sqrt(4 * Flow.cvToArea(Cv, XT_DEF) / (0.8 * Math.PI)) * 1000; }
 
-  // Relief valve capacity. ASME Section VIII marks a relief valve with its capacity in SCFM
-  // of air at 60 F and 14.7 psia, at 10 % overpressure. The game turns that rating into the
-  // effective flow area C_dA (m^2) that passes exactly that air flow, choked, from 1.1 x set
-  // at 60 F (ideal gas, kappa 1.4), and uses that area for every gas.
-  var R_AIR = 8.314462618 / 0.02897, T60 = 519.67 / 1.8;
+  // Relief valve capacity. Relief valves are rated by capacity in scfm of air at 10 %
+  // overpressure (ASME Section VIII; maker's catalogs state it for air). The game turns that
+  // rating into the effective flow area C_dA (m^2) that passes exactly that air flow, choked,
+  // from 1.1 x set at 60 F with the game's own real-gas air, and uses that area for every gas.
+  var reliefFluxCache = {};
   function reliefCdA(qr, set) {
-    var mdot = U.scfmToKgs(qr, 'air'), p1 = 1.1 * set * U.PSI;
-    return mdot / (p1 * Flow.psiStar(1.4) / Math.sqrt(R_AIR * T60));
+    var p1 = 1.1 * set * U.PSI, f = reliefFluxCache[p1];
+    if (f === undefined) {
+      var g = Gas.gas('air'), K = 519.67 / 1.8, rho = g.density(p1, K);
+      var st = { zrt: p1 / rho, kappa: Flow.kappaEff(g, p1, K), mu: 0 };
+      f = reliefFluxCache[p1] = Flow.orificeFlux(p1, 0.2 * p1, st, st); // choked: any outlet below r* p1
+    }
+    return U.scfmToKgs(qr, 'air') / f;
   }
   function reliefCapacity(CdA, set) { return CdA / reliefCdA(1, set); } // scfm of air for an area C_dA (m^2)
   function reliefBoreMm(qr, set) { return Math.sqrt(4 * reliefCdA(qr, set) / (0.8 * Math.PI)) * 1000; }

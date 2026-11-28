@@ -36,6 +36,7 @@
     comsol: { text: 'COMSOL CFD Module guide, Table 5-2, Sutherland constants (T₀ = 273 K): N₂ 1.663e-5 / 107 K, O₂ 1.919e-5 / 139 K, H₂ 8.411e-6 / 97 K, air 1.716e-5 / 111 K. Helium is not listed.', url: 'https://doc.comsol.com/6.3/doc/com.comsol.help.cfd/cfd_ug_fluidflow_high_mach.08.43.html' },
     incropera: { text: 'F. P. Incropera et al., "Fundamentals of Heat and Mass Transfer", 6th ed. (2007): typical h for free convection of gases 2-25 W/(m²·K) (as tabulated by F. Morrison, Michigan Tech).', url: 'https://pages.mtu.edu/~fmorriso/cm3120/typical_values_heat_transfer_coefficient.pdf' },
     kunkle: { text: 'Emerson (Kunkle), "Technical Reference for Safety and Relief Products": ASME Section VIII relief valves must keep the pressure from rising more than 10 percent or 3 psig, whichever is greater, above MAWP (p. 4); air, gas and vapor valves are capacity rated at 10 percent overpressure (p. 5), with catalog capacities given for air (p. 10).', url: 'https://emerson.com/documents/automation/product-brochure-technical-reference-for-safety-relief-products-kunkle-valve-en-en-5197464.pdf' },
+    swagelok: { text: 'Swagelok, "Check Valves" catalog MS-01-176: CH series poppet check valves come in nominal cracking pressures of 1/3, 1, 5, 10 and 25 psi (p. 3), with reseal pressures tabulated for each (p. 4).', url: 'https://www.swagelok.com/downloads/webcatalogs/en/ms-01-176.pdf' },
     fike: 'Fike Technical Bulletin TB8102, "Rupture Disc Sizing" (2000): coefficient-of-discharge method K_D = 0.62 for rupture disc devices; primary overpressure 10 % or 3 psi above MAWP, whichever is greater (ASME Section VIII Div. 1).',
     b318: { text: 'ASME B31.8 para. 841.1.1 (design formula), Table 841.1.6-1 (design factor F by location class), Table 841.1.7-1 (joint factor E), Table 841.1.8-1 (temperature factor T, 1.000 at 250 °F and below). See your B31.8 study notes.', url: 'https://arefabdala.github.io/ASME-B31/study/b31-8/' },
     api5l: { text: 'API Specification 5L, line pipe, PSL1 minimum yield strength: Grade B 35,000 psi, X42 42,000, X52 52,000, X60 60,000, X70 70,000 psi (as tabulated by Project Materials).', url: 'https://blog.projectmaterials.com/pipes/pipe-materials/api-5l-pipes/' },
@@ -112,7 +113,7 @@
     ],
     check: [
       { key: 'd', check: 'input', why: 'A starting value for you to size.' },
-      { key: 'crack', check: 'game', why: 'A typical cracking pressure for a small spring-loaded poppet check valve. Use your valve\'s data sheet.' },
+      { key: 'crack', check: 'source', src: ['swagelok'], why: 'The pressure difference, in psi, at which the poppet first opens. 5 psi is one of the standard springs of a small poppet check valve (others are 1/3, 1, 10 and 25 psi). The game has no reseal hysteresis: it shuts again at the same pressure difference. Use your valve\'s data sheet.' },
       { name: 'Discharge coefficient', value: 'C_d = 0.8 (fixed)', check: 'game', why: 'Same assumption as a valve port.' },
       { name: 'Opening band', value: 'full open at cracking + max(0.25 × cracking, 0.29 psi)', check: 'game', why: 'A spring needs some extra pressure difference to lift fully. The 0.29 psi floor (2 kPa) keeps very soft springs numerically stable.' },
       SMOOTH, PORT_VOL, CHOKE_EXP
@@ -370,8 +371,8 @@
     var eq = Comp.reliefEquivalent(P.qr, P.set), p1 = 1.1 * P.set;
     var w = U.scfmToKgs(P.qr, 'air') / U.LBM;
     var b = { title: 'Rated relieving capacity as a flow area',
-      tex: al('p_1&=1.10\\,p_{set}', '\\dot m_r&=\\frac{\\rho_{s,air}\\,Q_r}{60}', 'C_dA&=\\frac{\\dot m_r}{p_1\\,\\psi^*\\sqrt{g_c/(R_{air}T_s)}}', '&\\text{rating met while } p_{in}\\le p_1'),
-      note: 'Q_r is the rated capacity in scfm of air (14.696 psia, 60 °F), stamped at 10 % overpressure. C_dA is the area that passes exactly that much air choked from p_1 at 60 °F: R_air = 53.35 ft·lbf/(lbm·°R), ρ_s,air = 0.0764 lbm/ft³, ψ* = 0.6847 (κ = 1.4), g_c = 32.174. The same area is used for every gas. If more flows in than the valve can pass, its inlet climbs past p_1: the rating is exceeded.',
+      tex: al('p_1&=1.10\\,p_{set}', '\\dot m_r&=\\frac{\\rho_{s,air}\\,Q_r}{60}', 'C_dA&=\\frac{\\dot m_r}{p_1\\,\\psi^*\\sqrt{g_c/(Z R_{air}T_s)}}', '&\\text{rating met while } p_{in}\\le p_1'),
+      note: 'Q_r is the rated capacity in scfm of air (14.696 psia, 60 °F), stamped at 10 % overpressure. C_dA is the area that passes exactly that much air choked from p_1 at 60 °F, with Z and κ of air from the game's real-gas model (ψ* ≈ 0.685 at κ ≈ 1.4): R_air = 53.35 ft·lbf/(lbm·°R), ρ_s,air = 0.0764 lbm/ft³, g_c = 32.174. The same area is used for every gas. If more flows in than the valve can pass, its inlet climbs past p_1: the rating is exceeded.',
       src: [cite('kunkle'), cite('fike'), cite('shapiro')],
       sub: null };
     var lines = ['p_1&=1.1\\times' + n(P.set) + '=' + n(p1, 4) + u('psia'), '\\dot m_r&=' + n(w, 4) + u('lbm/s'),

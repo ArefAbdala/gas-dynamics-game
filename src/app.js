@@ -628,6 +628,10 @@
       else if (st === 1) msg = 'All objectives met. Bring the cost down to ' + m.budget + ' or less for a second star.';
       else if (st === 2) msg = 'Two stars. Bring the cost down to ' + m.par + ' or less for the third.';
       else msg = 'Three stars: every objective met for ' + m.par + ' or less. Nicely engineered.';
+      var over = S.net ? S.net.events.filter(function (e) { return e.kind === 'overrated'; }) : [];
+      if (over.length) msg += ' ' + over.map(function (e) {
+        return tagOf(e.comp) + (e.type === 'regulator' ? ' passed more than its rated flow' : ' could not pass the flow within its rated capacity') + ' at ' + e.t.toFixed(1) + ' s';
+      }).join('; ') + ': size it for the flow it has to pass.';
       if (S.design.assisted) msg = 'The suggested design scores ' + st + (st === 1 ? ' star' : ' stars') + ', but it does not count toward your record. Reset to the starting diagram to earn stars with your own design.';
       p.appendChild(h('div', { class: 'result ' + (allPass ? 'win' : 'lose') }, '<div class="stars">' + starsStr(st) + '</div><div>' + msg + '</div>'));
     }
@@ -852,6 +856,12 @@
       var Pv = Object.assign(C.defaults(type), item.params), eq = C.cvEquivalent(Pv.Cv, Pv.xT);
       p.appendChild(h('p', { class: 'small muted' }, 'Same choked flow as an orifice with C<sub>d</sub>A = ' + fmt(eq.CdA, 4) + ' in² (Ø ' + fmt(eq.d, 3) +
         ' in at C<sub>d</sub> 0.8), for air or nitrogen' + (type === 'regulator' ? ' at full open' : '') + '.'));
+    }
+    if (type === 'regulator') p.appendChild(h('p', { class: 'small muted' }, 'Rated flow is a data-sheet limit, not a flow limit: if the regulator passes more for 0.2 s while it is regulating, the mission fails.'));
+    if (type === 'relief') {
+      var Pr = Object.assign(C.defaults(type), item.params), re = C.reliefEquivalent(Pr.qr, Pr.set);
+      p.appendChild(h('p', { class: 'small muted' }, 'Rated in scfm of air at 10 % overpressure (' + fmt(1.1 * Pr.set, 1) + ' psia inlet, ASME VIII): a flow area C<sub>d</sub>A = ' + fmt(re.CdA, 4) +
+        ' in² (Ø ' + fmt(re.d, 3) + ' in at C<sub>d</sub> 0.8). If its inlet climbs above ' + fmt(1.1 * Pr.set, 1) + ' psia for 0.2 s, the flow is past its rating and the mission fails.'));
     }
     if (!isPipe && item.params.failOpenAt !== undefined) {
       p.appendChild(h('p', { class: 'small', style: 'color:var(--warn)' }, 'Scripted fault: this regulator fails wide open at ' + item.params.failOpenAt + ' s.'));
@@ -1184,6 +1194,19 @@
         if (L2.type === 'regulator' || L2.type === 'relief' || L2.type === 'check') row('Opening', Math.round(100 * L2.liftOf(pin, pout, t)) + ' %');
         net.events.filter(function (e) { return e.comp === sel.id && (e.kind === 'wideopen' || e.kind === 'unchoke') && e.t <= t; }).forEach(function (e) {
           row(e.kind === 'wideopen' ? 'Went wide open' : 'Unchoked', 'at ' + e.t.toFixed(1) + ' s, inlet ' + pTxt(e.p, 0));
+        });
+        // data-sheet ratings: a regulator's rated flow, a relief valve's capacity at 110 % of set
+        if (L2.type === 'regulator') {
+          var qNow = U.kgsToScfm(Math.max(0, Fd), g.id), failedNow = L2.events.length && t >= L2.events[0];
+          row('Rated flow', fmt(qNow, qNow >= 100 ? 0 : 1) + ' of ' + fmt(L2.qr, 0) + ' scfm' + (failedNow ? ' <span class="badge">failed open</span>' :
+            qNow > L2.qr ? ' <span class="badge hot">over rating</span>' : ' <span class="badge ok">' + Math.round(100 * qNow / L2.qr) + ' %</span>'));
+        }
+        if (L2.type === 'relief') {
+          var pLim = 1.1 * L2.setP;
+          row('Rated capacity', fmt(L2.qr, 0) + ' scfm air, inlet limit ' + pTxt(pLim, 1) + (pin > pLim ? ' <span class="badge hot">over capacity</span>' : ' <span class="badge ok">within</span>'));
+        }
+        net.events.filter(function (e) { return e.comp === sel.id && e.kind === 'overrated' && e.t <= t; }).forEach(function (e) {
+          row('Past its rating', 'at ' + e.t.toFixed(1) + ' s');
         });
         if (L2.type === 'burst') {
           var ev = net.events.filter(function (e) { return e.comp === sel.id; })[0];
