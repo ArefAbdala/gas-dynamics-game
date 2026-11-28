@@ -44,6 +44,19 @@
       el('rect', { x: -27, y: -42, width: 54, height: 84, rx: 23 }, cp);
       parts.fill = el('rect', { x: -27, y: 42, width: 54, height: 0, class: 'tank-fill', 'clip-path': 'url(#' + clip + ')' }, g);
     },
+    rack: function (g, c, parts) {
+      el('rect', { x: -38, y: -38, width: 70, height: 76, rx: 6, class: 'sym-body' }, g);
+      var clip = (parts.uid || '') + 'clip-' + c.id.replace(/[^\w-]/g, '_'), cp = el('clipPath', { id: clip }, g);
+      for (var i = 0; i < 3; i++) {
+        var x = -32 + 18 * i;
+        el('rect', { x: x, y: -26, width: 14, height: 58, rx: 6 }, cp);
+        el('rect', { x: x, y: -26, width: 14, height: 58, rx: 6, class: 'sym-line' }, g);
+        el('path', { d: 'M' + (x + 7) + ',-26 L' + (x + 7) + ',-32', class: 'sym-line' }, g);
+      }
+      el('path', { d: 'M-25,-32 L26,-32 L26,0 L40,0', class: 'sym-line' }, g);
+      parts.fill = el('rect', { x: -32, y: 32, width: 50, height: 0, class: 'tank-fill', 'clip-path': 'url(#' + clip + ')' }, g);
+      parts.fillBase = 32; parts.fillH = 58;
+    },
     junction: function (g) {
       el('path', { d: 'M-20,0 L20,0 M0,-20 L0,20', class: 'sym-pipe' }, g);
       el('circle', { r: 8, class: 'sym-node' }, g);
@@ -462,8 +475,9 @@
       parts.g.classList.toggle('alarm', !!(v && v.alarm));
       if (parts.fill) {
         var f = v && v.fillFrac !== undefined ? Math.max(0, Math.min(1, v.fillFrac)) : 0;
-        parts.fill.setAttribute('y', 42 - 84 * f);
-        parts.fill.setAttribute('height', 84 * f);
+        var base = parts.fillBase !== undefined ? parts.fillBase : 42, fh = parts.fillH || 84;
+        parts.fill.setAttribute('y', base - fh * f);
+        parts.fill.setAttribute('height', fh * f);
         if (v && v.fillColor) parts.fill.style.fill = v.fillColor; else parts.fill.style.fill = '';
       }
       if (parts.run) parts.run.style.stroke = v && v.color ? v.color : '';
