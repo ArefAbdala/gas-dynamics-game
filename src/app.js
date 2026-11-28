@@ -71,26 +71,12 @@
   }
 
   /* ---------------- design persistence ---------------- */
-  function signature(m) { return JSON.stringify([m.gas, m.components, m.pipes]); }
   function saveDesign() {
     if (!S.mission || !S.design) return;
-    save(DESIGN_STORE + S.mission.id, { sig: signature(S.mission), design: S.design });
+    save(DESIGN_STORE + S.mission.id, { sig: M.signature(S.mission), design: S.design });
   }
   function restoreDesign(m) {
-    var st = load(DESIGN_STORE + m.id, null);
-    if (!st) { // a design saved before the switch to psia, degR and scfm
-      var old = load(OLD_DESIGN_STORE + m.id, null);
-      if (old && old.design && old.design.components) {
-        U.migrateDesign(old.design);
-        st = { sig: null, design: old.design };
-      }
-    }
-    if (st && st.design) U.migrateDesign(st.design);
-    if (st && st.sig === signature(m) && st.design && st.design.components) return st.design;
-    if (st && st.design && st.design.components) return M.mergeDesign(m, st.design); // mission changed: keep the player's parts
-    var d = M.startingDesign(m);
-    if (m.sandbox) d.gas = 'n2';
-    return d;
+    return M.restoreDesign(m, load(DESIGN_STORE + m.id, null), load(OLD_DESIGN_STORE + m.id, null));
   }
 
   function loadMission(m) {

@@ -72,11 +72,35 @@
     return d;
   }
 
+  // A design saved in psia / degR without the units mark was, until this was fixed, run
+  // through migrateDesign again on reload, multiplying its pressures by 14.5 and turning
+  // 528 degR into 1442 degR. Every temperature a part accepts is 380 to 760 degR, and a
+  // converted one is at least 1175 degR, so such a design is recognised and put back.
+  var T_MAX_R = 760;
+  function repairDesign(d) {
+    if (!d || d.units !== 'us') return false;
+    var hit = (d.components || []).some(function (c) {
+      var keys = OLD_KEYS[c.type]; if (!keys || !c.params) return false;
+      return Object.keys(keys).some(function (k) { return keys[k] === 't' && c.params[k] > T_MAX_R; });
+    });
+    if (!hit) return false;
+    (d.components || []).forEach(function (c) {
+      var keys = OLD_KEYS[c.type]; if (!keys || !c.params) return;
+      Object.keys(keys).forEach(function (k) {
+        var v = c.params[k]; if (typeof v !== 'number') return;
+        if (keys[k] === 't') { c.params[k] = round(v / 1.8 - 273.15, 1); return; }
+        var x = v * PSI / 1e5; // the first conversion kept one decimal, so recover to 0.1
+        c.params[k] = Math.abs(x - P_STD_PSIA) < 0.01 ? P_STD_PSIA : round(x, 1);
+      });
+    });
+    return true;
+  }
+
   var api = { PSI: PSI, FT: FT, FT3: FT3, IN: IN, LBM: LBM, GC: GC, RU_US: RU_US,
     P_STD_PSIA: P_STD_PSIA, T_STD_R: T_STD_R, P_ATM_PSIA: P_ATM_PSIA,
     psiaToPa: psiaToPa, paToPsia: paToPsia, rToK: rToK, kToR: kToR, rToF: rToF,
     rhoStd: rhoStd, kgsToScfm: kgsToScfm, scfmToKgs: scfmToKgs, toDisplay: toDisplay, LABEL: LABEL,
-    migrateDesign: migrateDesign };
+    migrateDesign: migrateDesign, repairDesign: repairDesign };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GSUnits = api;
 })(this);
