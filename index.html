@@ -58,6 +58,12 @@
           <button id="fitBtn" title="Fit diagram" aria-label="Fit diagram">⤢</button>
         </div>
         <div class="toast" id="toast" role="status"></div>
+        <div class="selbar" id="selBar" hidden>
+          <span id="selName"></span>
+          <button id="selEdit">Edit</button>
+          <button id="selRotate">↻ Rotate</button>
+          <button id="selDelete" class="danger">Delete</button>
+        </div>
         <div class="scrub" id="scrubBar" hidden>
           <input type="range" id="scrub" min="0" max="0" value="0" aria-label="Replay time">
           <span id="scrubT"></span>

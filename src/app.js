@@ -33,7 +33,7 @@
 
   /* ---------------- editor ---------------- */
   var editor = new E.Editor($('diagram'), {
-    onSelect: function () { showSide('inspect'); renderInspector(); },
+    onSelect: function () { showSide('inspect'); renderInspector(); renderSelBar(); },
     onChange: function () { designChanged(); },
     onToast: toast
   });
@@ -86,6 +86,7 @@
     $('gasChip').textContent = G.gas(m.gas).name + ' (' + G.gas(m.gas).formula + ')';
     editor.readOnly = false;
     editor.setDesign(S.design, m);
+    renderSelBar();
     defaultProbes();
     renderNav(); renderPalette(); renderMissionPanel(); renderInspector(); updateCost();
     $('scrubBar').hidden = true;
@@ -226,12 +227,13 @@
     $('scrubBar').hidden = true;
     S.lastFrame = performance.now();
     requestAnimationFrame(tick);
-    renderInspector();
+    renderInspector(); renderSelBar();
   }
 
   function stopRun() {
     if (!S.running) return;
     S.running = false;
+    setTimeout(renderSelBar, 0);
     editor.readOnly = false;
     $('runBtn').disabled = false; $('stopBtn').disabled = true;
     if (S.net && !S.finished) {
@@ -269,6 +271,7 @@
 
   function finishRun() {
     S.running = false; S.finished = true;
+    renderSelBar();
     editor.readOnly = false;
     $('runBtn').disabled = false; $('stopBtn').disabled = true;
     evaluateObjectives(true);
@@ -735,6 +738,30 @@
     }
     dl.innerHTML = rows.join('');
   }
+
+  /* ---------------- selection bar on the diagram ---------------- */
+  function renderSelBar() {
+    var sel = editor.selected, bar = $('selBar');
+    var item = sel && (sel.kind === 'pipe' ? editor.pipe(sel.id) : editor.comp(sel.id));
+    if (!item) { bar.hidden = true; return; }
+    bar.hidden = false;
+    $('selName').textContent = sel.kind === 'pipe' ? 'Pipe (' + (item.params.D || 8) + ' mm, ' + (item.params.L || 1) + ' m)' : editor.displayName(item);
+    $('selRotate').hidden = sel.kind === 'pipe' || !!item.locked;
+    $('selDelete').hidden = !!item.locked;
+    $('selDelete').disabled = $('selRotate').disabled = S.running;
+  }
+  $('selDelete').addEventListener('click', function () {
+    if (S.running) { toast('Stop the test before editing.'); return; }
+    var sel = editor.selected;
+    editor.removeSelected();
+    if (sel && !editor.selected) toast(sel.kind === 'pipe' ? 'Pipe deleted.' : 'Part deleted.');
+  });
+  $('selRotate').addEventListener('click', function () { editor.rotateSelected(); });
+  $('selEdit').addEventListener('click', function () {
+    showSide('inspect');
+    var panel = $('inspectPanel');
+    if (panel.getBoundingClientRect().top > window.innerHeight - 80) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
 
   /* ---------------- controls ---------------- */
   $('runBtn').addEventListener('click', startRun);
