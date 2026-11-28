@@ -231,7 +231,7 @@
       var g = el('g', { class: 'pipe' + (self.isSel('pipe', p.id) ? ' sel' : '') + (p.locked ? ' locked' : '') +
         (self.placing && Comp.canAttach(self.placing, { pipe: p.id }, d) ? ' target' : ''), 'data-pipe': p.id }, self.gPipes);
       var path = self.pipePath(p);
-      var w = Math.max(2.5, Math.min(9, 1.5 + (p.params.D || 8) / 3));
+      var w = Math.max(2.5, Math.min(9, 1.5 + (p.params.D || 0.3) * 25.4 / 3)); // D in inches, drawn as before in mm
       el('path', { d: path, class: 'pipe-hit' }, g);
       var body = el('path', { d: path, class: 'pipe-body', 'stroke-width': w }, g);
       var flow = el('path', { d: path, class: 'pipe-flow', 'stroke-width': Math.max(1.2, w * 0.4) }, g);

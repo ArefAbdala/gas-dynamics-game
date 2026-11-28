@@ -15,12 +15,12 @@ function rig(extra) {
     gas: 'n2', duration: 10,
     components: [
       { id: 'sup', type: 'supply', x: 0, y: 0, params: { p: bar(12), T: degC(20) } },
-      { id: 'o1', type: 'orifice', x: 200, y: 0, params: { d: 3, Cd: 0.62 } },
-      { id: 'tk', type: 'tank', x: 400, y: 0, params: { V: 50, p0: bar(1.013), T0: degC(20), mawp: bar(20), heat: 'natural' } }
+      { id: 'o1', type: 'orifice', x: 200, y: 0, params: { d: 3 / 25.4, Cd: 0.62 } },
+      { id: 'tk', type: 'tank', x: 400, y: 0, params: { V: 50 / 28.316846592, p0: bar(1.013), T0: degC(20), mawp: bar(20), heat: 'natural' } }
     ].concat(extra || []),
     pipes: [
-      { id: 'p1', a: { c: 'sup', p: 'out' }, b: { c: 'o1', p: 'in' }, params: { L: 20, D: 6 } },
-      { id: 'p2', a: { c: 'o1', p: 'out' }, b: { c: 'tk', p: 'w' }, params: { L: 1, D: 10 } }
+      { id: 'p1', a: { c: 'sup', p: 'out' }, b: { c: 'o1', p: 'in' }, params: { L: 20, D: 6 / 25.4 } },
+      { id: 'p2', a: { c: 'o1', p: 'out' }, b: { c: 'tk', p: 'w' }, params: { L: 1, D: 10 / 25.4 } }
     ]
   };
 }
@@ -82,7 +82,7 @@ test('every mission objective reads a fixed, attached instrument of the right ki
 
 test('a design saved before a mission changed keeps the player parts', () => {
   const m = M.MISSIONS.find(x => x.id === 'steady-feed');
-  const old = { gas: 'n2', components: m.components.filter(c => !C.isSensor(c.type)).concat([{ id: 'ori1', type: 'orifice', x: 380, y: 240, params: { d: 3.8 } }]),
+  const old = { gas: 'n2', components: m.components.filter(c => !C.isSensor(c.type)).concat([{ id: 'ori1', type: 'orifice', x: 380, y: 240, params: { d: 0.15 } }]),
     pipes: [{ id: 'p1', a: { c: 'header', p: 'out' }, b: { c: 'ori1', p: 'in' }, params: {} }, { id: 'p2', a: { c: 'ori1', p: 'out' }, b: { c: 'ghost', p: 'in' }, params: {} }] };
   const d = M.mergeDesign(m, old);
   assert.ok(d.components.some(c => c.id === 'ori1'));

@@ -634,18 +634,19 @@
     var P = c.params || {};
     switch (c.type) {
       case 'supply': return num(P.p) + ' psia';
-      case 'tank': return num(P.V) + ' L';
-      case 'orifice': case 'valve': case 'check': return 'Ø ' + num(P.d) + ' mm';
-      case 'regulator': return 'set ' + num(P.set) + ' psia';
-      case 'relief': return num(P.set) + ' psia, Ø ' + num(P.d) + ' mm';
-      case 'burst': return num(P.dp) + ' psid, Ø ' + num(P.d) + ' mm';
+      case 'tank': return num(P.V) + ' ft³';
+      case 'orifice': case 'check': return 'Ø ' + num(P.d) + ' in';
+      case 'valve': return 'Cv ' + num(P.Cv);
+      case 'regulator': return 'set ' + num(P.set) + ' psia, Cv ' + num(P.Cv);
+      case 'relief': return num(P.set) + ' psia, Ø ' + num(P.d) + ' in';
+      case 'burst': return num(P.dp) + ' psid, Ø ' + num(P.d) + ' in';
       case 'cooler': return num(P.Tout) + ' °R out';
-      case 'line': return 'Ø ' + num(P.D) + ' mm × ' + num(P.L) + ' m';
+      case 'line': return 'Ø ' + num(P.D) + ' in × ' + num(P.L) + ' m';
       default: return '';
     }
   }
   function pipeSpec(P) {
-    return 'Ø ' + num(P.D) + ' mm × ' + num(P.L) + ' m' + (P.grade && P.grade !== 'none' && P.t ? ', ' + num(P.t) + ' mm wall' : '');
+    return 'Ø ' + num(P.D) + ' in × ' + num(P.L) + ' m' + (P.grade && P.grade !== 'none' && P.t ? ', ' + num(P.t) + ' in wall' : '');
   }
   function solutionDiagram(m) {
     var fig = h('figure', { class: 'sol-diagram' });
@@ -816,6 +817,11 @@
       f.appendChild(ctl);
       p.appendChild(f);
     });
+    if (type === 'valve' || type === 'regulator') {
+      var Pv = Object.assign(C.defaults(type), item.params), eq = C.cvEquivalent(Pv.Cv, Pv.xT);
+      p.appendChild(h('p', { class: 'small muted' }, 'Same choked flow as an orifice with C<sub>d</sub>A = ' + fmt(eq.CdA, 4) + ' in² (Ø ' + fmt(eq.d, 3) +
+        ' in at C<sub>d</sub> 0.8), for air or nitrogen' + (type === 'regulator' ? ' at full open' : '') + '.'));
+    }
     if (!isPipe && item.params.failOpenAt !== undefined) {
       p.appendChild(h('p', { class: 'small', style: 'color:var(--warn)' }, 'Scripted fault: this regulator fails wide open at ' + item.params.failOpenAt + ' s.'));
     }
@@ -970,7 +976,7 @@
   function renderGasModel(p, gasId) {
     var info = R.gasInfo(gasId), d = h('details', { class: 'eqbox' });
     d.appendChild(h('summary', null, 'Gas model, units & sources'));
-    d.appendChild(h('p', { class: 'small' }, 'Pressures are in psia (absolute), pressure differences in psi, temperatures in °R (°F + 459.67) and gas flow in scfm: standard cubic feet per minute at 14.696 psia and 60 °F (519.67 °R). Lengths stay in mm and m, volumes in L. The solver works in SI internally and converts at the edges.'));
+    d.appendChild(h('p', { class: 'small' }, 'Pressures are in psia (absolute), pressure differences in psi, temperatures in °R (°F + 459.67) and gas flow in scfm: standard cubic feet per minute at 14.696 psia and 60 °F (519.67 °R). Diameters and wall thicknesses are in inches, pipe lengths in m and volumes in ft³. Valves and regulators are sized by their flow coefficient Cv. The solver works in SI internally and converts at the edges.'));
     d.appendChild(h('h4', null, esc(info.name) + ' properties'));
     var ul = h('ul', { class: 'defaults' });
     info.rows.forEach(function (x) {
@@ -1141,7 +1147,7 @@
     var item = sel && (sel.kind === 'pipe' ? editor.pipe(sel.id) : editor.comp(sel.id));
     if (!item) { bar.hidden = true; return; }
     bar.hidden = false;
-    $('selName').textContent = sel.kind === 'pipe' ? 'Pipe (' + (item.params.D || 8) + ' mm, ' + (item.params.L || 1) + ' m)' : editor.displayName(item);
+    $('selName').textContent = sel.kind === 'pipe' ? 'Pipe (' + (item.params.D || C.defaults('pipe').D) + ' in, ' + (item.params.L || 1) + ' m)' : editor.displayName(item);
     $('selRotate').hidden = sel.kind === 'pipe' || !!item.locked || C.isSensor(item.type);
     $('selDelete').hidden = !!item.locked;
     $('selDelete').disabled = $('selRotate').disabled = S.running;

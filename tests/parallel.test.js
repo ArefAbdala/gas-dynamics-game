@@ -11,7 +11,7 @@ const { Network } = require('../src/network.js');
 function parallel(setA, setB, valveOn, tAct) {
   const legs = [['a', setA], ['b', setB]];
   const comps = [{ id: 's', type: 'supply', params: { p: 300 } }, { id: 't1', type: 'junction' }, { id: 't2', type: 'junction' },
-    { id: 'o', type: 'orifice', params: { d: 1 } }, { id: 'e', type: 'vent' }];
+    { id: 'o', type: 'orifice', params: { d: 1 / 25.4 } }, { id: 'e', type: 'vent' }];
   const pipes = [{ id: 'p0', a: { c: 's' }, b: { c: 't1', p: 'w' } }, { id: 'p6', a: { c: 't2', p: 'e' }, b: { c: 'o', p: 'in' } },
     { id: 'p7', a: { c: 'o', p: 'out' }, b: { c: 'e' } }];
   legs.forEach(([k, set], i) => {
@@ -44,7 +44,7 @@ test('the higher-set leg holds the header; opening the lower-set leg changes not
 
 test('a saved design keeps its psia and degR values across reloads', () => {
   const m = M.SANDBOX, d = M.startingDesign(m);
-  d.components.push({ id: 'reg1', type: 'regulator', params: { set: 100, d: 4, droop: 5 } },
+  d.components.push({ id: 'reg1', type: 'regulator', params: { set: 100, Cv: 0.5, droop: 5 } },
     { id: 'sup1', type: 'supply', params: { p: 300, T: 528 } });
   let stored = JSON.parse(JSON.stringify({ sig: M.signature(m), design: d }));
   for (let i = 0; i < 3; i++) {
