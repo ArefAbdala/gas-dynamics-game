@@ -371,6 +371,28 @@
     return d;
   }
 
+  // "Delete all": every part and pipe the player can remove goes; the mission's fixed
+  // parts and pipes stay. A suggested design on the diagram is cleared back to the
+  // mission's own fixed parts and settings, so none of the suggestion is left behind.
+  function clearedDesign(d, m) {
+    var base = d.assisted && m && !m.sandbox ? startingDesign(m) : d;
+    var out = {};
+    Object.keys(base).forEach(function (k) { out[k] = base[k]; });
+    delete out.assisted;
+    var keep = {};
+    out.components = base.components.filter(function (c) { return c.locked; });
+    out.components.forEach(function (c) { keep[c.id] = 1; });
+    out.pipes = base.pipes.filter(function (p) { return p.locked && keep[p.a.c] && keep[p.b.c]; });
+    out.pipes.forEach(function (p) { keep[p.id] = 1; });
+    out.components.forEach(function (c) { if (c.at && !(keep[c.at.c] || keep[c.at.pipe])) c.at = null; });
+    return out;
+  }
+
+  // How many parts and pipes "Delete all" would remove.
+  function removableCount(d) {
+    return d.components.filter(function (c) { return !c.locked; }).length + d.pipes.filter(function (p) { return !p.locked; }).length;
+  }
+
   /* ---------- objectives ---------- */
 
   var UNITS = U.LABEL;
@@ -549,6 +571,7 @@
   }
 
   var api = { mergeDesign: mergeDesign, signature: signature, restoreDesign: restoreDesign, MISSIONS: MISSIONS, SANDBOX: SANDBOX, startingDesign: startingDesign, solvedDesign: solvedDesign,
+    clearedDesign: clearedDesign, removableCount: removableCount,
     evaluate: evaluate, probeSeries: probeSeries, toDisplay: toDisplay, UNITS: UNITS, designCost: designCost, stars: stars };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GSMissions = api;
