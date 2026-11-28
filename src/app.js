@@ -595,6 +595,16 @@
     if (!isPipe) p.appendChild(h('p', { class: 'small muted' }, esc(C.CATALOG[type].desc)));
     else p.appendChild(h('p', { class: 'small muted' }, 'Wall friction, fittings losses and compressibility are all included. Its gas volume counts toward the line capacitance.'));
 
+    if (!isPipe && !item.locked) {
+      var nf = h('div', { class: 'field' });
+      nf.appendChild(h('label', { for: 'f_name' }, 'Label'));
+      var ni = h('input', { id: 'f_name', type: 'text', maxlength: '24', placeholder: C.CATALOG[type].label });
+      ni.value = item.name || '';
+      ni.disabled = S.running;
+      ni.addEventListener('change', function () { item.name = ni.value.trim().slice(0, 24) || undefined; editor.render(); designChanged(); });
+      nf.appendChild(h('div', { class: 'ctl' })).appendChild(ni);
+      p.appendChild(nf);
+    }
     var params = C.paramList(type);
     var editable = function (key) { return !item.locked || (item.editable && item.editable.indexOf(key) >= 0); };
     if (params.length) p.appendChild(h('h3', null, 'Settings'));
@@ -656,13 +666,7 @@
       rot.addEventListener('click', function () { editor.rotateSelected(); });
       rot.disabled = S.running;
       row2.appendChild(rot);
-      var nm = h('button', null, 'Rename');
-      nm.addEventListener('click', function () {
-        var n = window.prompt('Name for this part', item.name || '');
-        if (n !== null) { item.name = n.trim().slice(0, 24) || undefined; editor.render(); designChanged(); }
-      });
-      nm.disabled = S.running;
-      row2.appendChild(nm);
+
     }
     if (!item.locked) {
       var del = h('button', { class: 'danger' }, 'Delete');
