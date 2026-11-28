@@ -71,3 +71,38 @@ test('Code Line: relaying the Class 3 section with a heavier wall passes but cos
   res.forEach((r, i) => assert.ok(r.pass, `${line.objectives[i].label}: ${r.detail}`));
   assert.equal(M.stars(line, res, M.designCost(d, C)), 2);
 });
+
+const ptest = M.MISSIONS.find(m => m.id === 'pneumatic-test');
+function ptVariant(mod) {
+  const d = M.solvedDesign(ptest);
+  mod(d);
+  return run(ptest, d);
+}
+const dropDisc = d => {
+  d.components = d.components.filter(c => c.id !== 'bd' && c.id !== 'v1');
+  d.pipes = d.pipes.filter(p => p.id !== 'p1' && p.id !== 'p2');
+};
+const part = (d, id) => d.components.find(c => c.id === id);
+
+test('Pneumatic Test: without a burst disc the failed regulator overpressures the spool', () => {
+  const { net, res } = ptVariant(dropDisc);
+  assert.ok(res[0].pass && res[1].pass, 'the fill and hold are fine');
+  assert.ok(!res[2].pass, 'the 1.33 limit must fail');
+  assert.ok(net.events.some(e => e.comp === 'spool' && e.kind === 'overpressure' && e.t > 240));
+});
+
+test('Pneumatic Test: setting the regulator to the gauge value misses the 1.1 floor', () => {
+  const { res } = ptVariant(d => { part(d, 'reg').params.set = 11; });
+  assert.ok(!res[0].pass && !res[1].pass);
+});
+
+test('Pneumatic Test: a disc rated below the hold pressure ruptures during the test', () => {
+  const { net, res } = ptVariant(d => { part(d, 'bd').params.dp = 11; });
+  assert.ok(!res[1].pass);
+  assert.ok(net.events.find(e => e.comp === 'bd').t < 120);
+});
+
+test('Pneumatic Test: an undersized disc cannot keep up with the failed regulator', () => {
+  const { res } = ptVariant(d => { part(d, 'bd').params.d = 4; });
+  assert.ok(!res[2].pass);
+});

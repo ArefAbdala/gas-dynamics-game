@@ -250,6 +250,40 @@
         pipes: [{ id: 'p1', a: { c: 'cs', p: 'out' }, b: { c: 'hdr', p: 'w' }, params: { L: 5, D: 50 } }],
         edits: { seg2: { t: 4 } }
       }
+    },
+    {
+      id: 'pneumatic-test', title: 'Pneumatic Test', gas: 'n2', duration: 300,
+      brief: 'A new process spool, designed for 10 bar(g) under ASME B31.3, has to be leak tested with nitrogen. Bring it into the pneumatic test window, 11.0 to 13.3 bar(g), and hold it there. The test regulator has a worn seat and will fail wide open at 240 s: make sure the spool never goes above 13.3 bar(g).',
+      concept: 'B31.3 lets a system be leak tested with gas instead of water, at no less than 1.1 times its design pressure and no more than 1.33 times, with extra precautions. Those precautions matter because a gas test stores far more energy than a water test: gas is compressible, so the spool holds a charge that a rupture would release at once. Watch your units too. Design and test pressures are gauge, the regulator is set in absolute bar, and a burst disc ruptures on the pressure difference across it, which here is the gauge pressure in the spool.',
+      ref: { label: 'B31.3 study notes: fluid service and leak tests', url: 'https://arefabdala.github.io/ASME-B31/study/b31-3-b31-12/' },
+      hints: [
+        'Convert first: 11.0 to 13.3 bar(g) is about 12.0 to 14.3 bar(a). Where should the regulator lock up?',
+        'When the regulator fails open, the spool climbs fast. A burst disc to atmosphere has to rupture above the hold pressure but below the 1.33 limit.',
+        'Once it ruptures, the disc must pass more than the failed regulator delivers. Read that flow from a run without protection.'
+      ],
+      parts: ['burst', 'relief', 'valve', 'orifice', 'check', 'junction', 'vent'],
+      budget: 120, par: 45,
+      components: [
+        { id: 'cart', type: 'supply', name: 'N₂ test cart', x: 100, y: 240, locked: true, params: { p: 200, T: 20 } },
+        { id: 'reg', type: 'regulator', name: 'Test regulator', x: 280, y: 240, locked: true, editable: ['set'], params: { set: 8, d: 2.5, droop: 5, failOpenAt: 240 } },
+        { id: 'spool', type: 'tank', name: 'Spool under test', x: 520, y: 240, locked: true, params: { V: 400, p0: 1.013, T0: 20, mawp: 14.3, heat: 'natural' } }
+      ],
+      pipes: [
+        { id: 't1', a: { c: 'cart', p: 'out' }, b: { c: 'reg', p: 'in' }, locked: true, params: { L: 2, D: 6 } },
+        { id: 't2', a: { c: 'reg', p: 'out' }, b: { c: 'spool', p: 'w' }, locked: true, params: { L: 3, D: 10 } }
+      ],
+      objectives: [
+        { type: 'reach', label: 'Spool reaches 11.0 bar(g) (12.0 bar(a)) within 120 s', probe: { id: 'spool', qty: 'p' }, min: 12.0, by: 120 },
+        { type: 'band', label: 'Spool held at 11.0 to 13.3 bar(g) from 120 s to 235 s', probe: { id: 'spool', qty: 'p' }, min: 12.0, max: 14.3, from: 120, to: 235 },
+        { type: 'limit', label: 'Spool never above 1.33 × design, 13.3 bar(g) (14.3 bar(a))', probe: { id: 'spool', qty: 'p' }, max: 14.3 }
+      ],
+      solution: {
+        components: [{ id: 'bd', type: 'burst', x: 520, y: 80, params: { dp: 12.5, d: 20 } },
+          { id: 'v1', type: 'vent', x: 680, y: 80, params: { p: 1.013 } }],
+        pipes: [{ id: 'p1', a: { c: 'spool', p: 'n' }, b: { c: 'bd', p: 'in' }, params: { L: 0.5, D: 25 } },
+          { id: 'p2', a: { c: 'bd', p: 'out' }, b: { c: 'v1', p: 'in' }, params: { L: 0.5, D: 25 } }],
+        edits: { reg: { set: 12.6 } }
+      }
     }
   ];
 

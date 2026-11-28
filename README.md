@@ -77,6 +77,7 @@ flowchart LR
 | 6 | Long Haul | Air | Pipe friction and line sizing against cost |
 | 7 | Hydrogen Fueling | H₂ | Negative Joule–Thomson coefficient, precooling |
 | 8 | Code Line | N₂ | ASME B31.8 location classes and design pressure; regulator lock-up vs a fixed restriction |
+| 9 | Pneumatic Test | N₂ | ASME B31.3 pneumatic leak test window (1.1 to 1.33 × design), gauge vs absolute, burst disc sizing for a failed-open regulator |
 
 Stars: one for meeting every objective, two for staying within budget, three for coming
 in at or under par. Progress and each mission's diagram are saved in the browser.
@@ -120,3 +121,5 @@ npm test          # Node ≥ 18, no install needed
   1,125 psig) within 0.5 %. In Code Line, a straight connection and a fixed orifice both fail the
   Class 3 rating (the orifice only after the customer shuts in), and relaying the Class 3 section
   passes at 2 stars.
+* In Pneumatic Test, leaving out the burst disc, setting the regulator to the gauge value, rating the
+  disc below the hold pressure, or undersizing it each fails.
