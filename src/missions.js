@@ -317,7 +317,8 @@
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
   function startingDesign(m) {
-    var d = { gas: m.gas, duration: m.duration, components: clone(m.components), pipes: clone(m.pipes) };
+    // units: 'us' marks the parameters as psia / degR, so a saved copy is never converted again
+    var d = { gas: m.gas, duration: m.duration, units: 'us', components: clone(m.components), pipes: clone(m.pipes) };
     // pipes already in the ground are paid for only if the player changes them
     d.pipes.forEach(function (x) { if (x.existing) x.orig = clone(x.params); });
     return d;
@@ -471,7 +472,26 @@
     return d;
   }
 
-  var api = { mergeDesign: mergeDesign, MISSIONS: MISSIONS, SANDBOX: SANDBOX, startingDesign: startingDesign, solvedDesign: solvedDesign,
+  // Fingerprint of a mission's fixed layout: a saved design is reused as is only while it matches.
+  function signature(m) { return JSON.stringify([m.gas, m.components, m.pipes]); }
+
+  // The design to open for mission m, from the saved copy in the current store ({sig, design},
+  // always psia / degR) or, failing that, one from the old store (bar / degC, converted once).
+  function restoreDesign(m, saved, old) {
+    if (saved && saved.design && saved.design.components) {
+      var d = saved.design;
+      if (!d.units) d.units = 'us';          // saved before designs were marked: already in psia / degR
+      var fixed = U.repairDesign(d);         // converted a second time by mistake: undo it
+      // a repaired design or a changed mission takes the mission's own fixed parts and keeps the player's
+      return saved.sig === signature(m) && !fixed ? d : mergeDesign(m, d);
+    }
+    if (old && old.design && old.design.components) return mergeDesign(m, U.migrateDesign(old.design));
+    var s = startingDesign(m);
+    if (m.sandbox) s.gas = 'n2';
+    return s;
+  }
+
+  var api = { mergeDesign: mergeDesign, signature: signature, restoreDesign: restoreDesign, MISSIONS: MISSIONS, SANDBOX: SANDBOX, startingDesign: startingDesign, solvedDesign: solvedDesign,
     evaluate: evaluate, probeSeries: probeSeries, toDisplay: toDisplay, UNITS: UNITS, designCost: designCost, stars: stars };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GSMissions = api;
