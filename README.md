@@ -33,12 +33,12 @@ design, with each part's key size and the parts and pipes it adds or changes in 
 (tap it to zoom in on a phone). It then walks through the reference design step by step with
 the sizing equations in psia, scfm and °R and the numbers plugged in (computed from the
 same gas model the solver uses), says what a test of it shows, and lists other options
-with the stars they earn, such as relaying the Class 3 section in Code Line or a relief
-valve in Pneumatic Test (both 2 stars, but dearer than the reference design). **Load this design** puts it on the diagram
+with the stars they earn, such as relaying the Class 3 section in Code Line (2 stars) or
+a relief valve in Pneumatic Test (2 stars). **Load this design** puts it on the diagram
 after a confirm. Reading the solution costs nothing, but runs of a loaded suggested design
 show their score without adding to your stars; reset to the starting diagram to play for
 stars again (or tap **Delete all**, which clears the suggested design). `tests/solutions.test.js`
-checks that every reference design still earns the top score, that each alternative scores what the text says, and that every figure the text
+checks that every reference design still earns 3 stars, that each alternative scores what the text says, and that every figure the text
 quotes from a test run matches the solver.
 
 ## Equations & sources
@@ -145,7 +145,9 @@ flowchart LR
 | 8 | Code Line | N₂ | ASME B31.8 location classes and design pressure; regulator lock-up vs a fixed restriction |
 | 9 | Pneumatic Test | N₂ | ASME B31.3 pneumatic leak test window (1.1 to 1.33 × design), gauge vs absolute, burst disc sizing for a failed-open regulator |
 
-Stars: one for meeting every objective, two (the most) for also staying within budget. Progress and each mission's diagram are saved in the browser.
+Stars: one for meeting every objective, two for also keeping the cost at or under the
+mission's budget, three for keeping it at or under par. The game shows only the running
+cost up top; each mission's **Stars** list gives the cost each star needs. Progress and each mission's diagram are saved in the browser.
 
 ## Pipe rating (ASME B31.8)
 
@@ -186,7 +188,7 @@ npm test          # Node ≥ 18, no install needed
 * Adiabatic tank blowdown against the closed-form isentropic solution.
 * Mass and first-law energy balance for a tank fill.
 * Regulator holding its set pressure while a bottle blows down.
-* Every mission's reference design earns the top score and its starting diagram does not pass.
+* Every mission's reference design earns 3 stars and its starting diagram does not pass.
 * B31.8 design pressure reproduces the study guide's worked example (NPS 24, X60, 0.375 in., Class 2:
   1,125 psig) within 0.5 %. In Code Line, a straight connection and a fixed orifice both fail the
   Class 3 rating (the orifice only after the customer shuts in), and relaying the Class 3 section

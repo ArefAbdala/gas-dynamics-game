@@ -54,13 +54,12 @@
   }
 
   /* ---------------- missions nav ---------------- */
-  // Older saves scored out of 3; anything above the current top counts as the top.
-  function starsStr(n) { n = Math.min(n, M.MAX_STARS); return '★★'.slice(0, n) + '☆☆'.slice(0, M.MAX_STARS - n); }
+  function starsStr(n) { return '★★★'.slice(0, n) + '☆☆☆'.slice(0, 3 - n); }
   function renderNav() {
     var nav = $('missions'); nav.innerHTML = '';
     var total = 0;
     ALL.forEach(function (m, i) {
-      var st = Math.min(progress[m.id] || 0, M.MAX_STARS); if (!m.sandbox) total += st;
+      var st = progress[m.id] || 0; if (!m.sandbox) total += st;
       var b = h('button', { 'aria-current': S.mission === m ? 'true' : 'false' });
       b.innerHTML = '<span class="m-num">' + (m.sandbox ? 'Free build' : 'Mission ' + (i + 1)) + '</span><span class="m-title"></span>' +
         (m.sandbox ? '<span class="m-num">any gas, any parts</span>' : '<span class="m-stars">' + starsStr(st) + '</span>');
@@ -68,7 +67,7 @@
       b.addEventListener('click', function () { loadMission(m); });
       nav.appendChild(b);
     });
-    $('total').textContent = '★ ' + total + ' / ' + M.MISSIONS.length * M.MAX_STARS;
+    $('total').textContent = '★ ' + total + ' / ' + M.MISSIONS.length * 3;
   }
 
   /* ---------------- design persistence ---------------- */
@@ -181,7 +180,7 @@
   function updateCost() {
     var c = M.designCost(S.design, C), m = S.mission;
     if (m.sandbox) { $('cost').innerHTML = 'Parts cost <b>' + c + '</b>'; return; }
-    $('cost').innerHTML = 'Cost <b class="' + (c > m.budget ? 'over' : '') + '">' + c + '</b> · budget ' + m.budget;
+    $('cost').innerHTML = 'Cost <b>' + c + '</b>';
   }
 
   /* ---------------- instruments ---------------- */
@@ -609,16 +608,22 @@
     p.appendChild(h('p', null, esc(m.brief)));
     var cost = M.designCost(S.design, C);
     p.appendChild(h('div', { class: 'budget' }, '<span>Gas <b>' + esc(G.gas(m.gas).name) + '</b></span><span>Test <b>' + m.duration + ' s</b></span>' +
-      '<span>Cost <b class="' + (cost > m.budget ? 'over' : '') + '">' + cost + '</b> / budget ' + m.budget + '</span>'));
+      '<span>Cost <b>' + cost + '</b></span>'));
     p.appendChild(h('h3', null, 'Objectives'));
     p.appendChild(h('ul', { class: 'objectives', id: 'objList' }));
     renderObjectivesOnly();
+    p.appendChild(h('h3', null, 'Stars'));
+    p.appendChild(h('ul', { class: 'star-guide' },
+      '<li><span class="m-stars">' + starsStr(1) + '</span> Meet every objective</li>' +
+      '<li><span class="m-stars">' + starsStr(2) + '</span> …and cost <b>' + m.budget + '</b> or less</li>' +
+      '<li><span class="m-stars">' + starsStr(3) + '</span> …and cost <b>' + m.par + '</b> or less</li>'));
     if (S.finished && S.results) {
       var st = S.lastStars !== undefined ? S.lastStars : 0, allPass = S.results.every(function (r) { return r.pass; });
       var msg;
       if (!allPass) msg = 'Not yet. Check the failed objectives against the chart, adjust, and test again.';
-      else if (st === 1) msg = 'All objectives met, but over budget. Can you do it with less?';
-      else msg = 'All objectives met within budget. Nicely engineered.';
+      else if (st === 1) msg = 'All objectives met. Bring the cost down to ' + m.budget + ' or less for a second star.';
+      else if (st === 2) msg = 'Two stars. Bring the cost down to ' + m.par + ' or less for the third.';
+      else msg = 'Three stars: every objective met for ' + m.par + ' or less. Nicely engineered.';
       if (S.design.assisted) msg = 'The suggested design scores ' + st + (st === 1 ? ' star' : ' stars') + ', but it does not count toward your record. Reset to the starting diagram to earn stars with your own design.';
       p.appendChild(h('div', { class: 'result ' + (allPass ? 'win' : 'lose') }, '<div class="stars">' + starsStr(st) + '</div><div>' + msg + '</div>'));
     }

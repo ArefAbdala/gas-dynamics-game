@@ -150,7 +150,7 @@
             tex: al('1.1\\,p_{set}&\\le150\\ \\Rightarrow\\ p_{set}\\le136', 'p_{set}&=' + n(rv.set) + ',\\quad 1.1\\,p_{set}=' + n(pr, 4)) },
           { title: 'Relief size', text: 'At ' + fmt(pr, 4) + ' psia the process demand takes ' + fmt(lbmToScfm('n2', md), 3) + ' scfm; the relief takes the rest. The valve has Cd 0.8. The reference rounds up to ' + rv.d + ' mm for the losses in its inlet and vent lines.',
             tex: al('C_dA&=\\frac{\\dot m_f-\\dot m_{use}}{(\\dot m/C_dA)_{' + n(pr, 3) + '}}', '&=\\frac{' + n(mf, 4) + '-' + n(md, 4) + '}{' + n(cu.flux, 4) + '}=' + n(CdA, 4) + u('in^2'), 'd&=' + n(d, 3) + u('mm')) }],
-        alternatives: [{ title: 'A burst disc instead', stars: 2,
+        alternatives: [{ title: 'A burst disc instead', stars: 3,
           text: 'A ' + 7 + ' mm disc rupturing at 125 psid also passes all objectives and costs less. The relief is still the usual choice: it shuts again once the pressure falls, while a disc dumps the vessel and has to be replaced before the plant restarts.',
           edit: function (d) { var c = d.components.filter(function (x) { return x.id === 'rv'; })[0]; c.type = 'burst'; c.params = { dp: 125, d: 7 }; } }],
         checks: [{ probe: { id: 'PT-1', qty: 'p' }, at: 'max', approx: 143, tol: 0.02 }],
@@ -224,7 +224,7 @@
           { title: 'Regulator size', text: 'Opening needed for 2500 scfm from the 1160 psia station (Cd 0.8). Well under fully open, so the regulator has authority to spare.',
             tex: al('\\dot m&=' + n(q, 4) + u('lbm/s'), 'x&=\\frac{' + n(q, 4) + '}{0.8\\times' + n(area(r1.d), 4) + '\\times' + n(c.flux, 4) + '}', '&=' + n(x, 3)) }],
         alternatives: [{ title: 'Relay the Class 3 section, 4 mm wall', stars: 2,
-          text: 'A 4 mm wall raises its design pressure to ' + fmt(P4, 4) + ' psig, above the station\'s 1145 psig, so a straight connection is safe. It is the other fix B31.8 allows and it fits the budget, but 200 m of new pipe costs far more than a regulator.',
+          text: 'A 4 mm wall raises its design pressure to ' + fmt(P4, 4) + ' psig, above the station\'s 1145 psig, so a straight connection is safe. It is the other fix B31.8 allows, but 200 m of new pipe costs far more than a regulator, so it misses the third star.',
           edit: null, alt: true }],
         checks: [{ probe: { id: 'PT-2', qty: 'p' }, at: 'max', approx: 925, tol: 0.01 }],
         result: 'A test delivers about 2600 to 2700 scfm and both sections peak at about 910 psig, under the Class 3 limit of ' + fmt(P3, 4) + ' psig.'
@@ -246,7 +246,7 @@
           { title: 'Disc size', text: 'Failed open, the regulator is choked from the 3000 psia cart. The disc (Cd 0.7) must pass that at its burst pressure. The reference uses ' + bd.d + ' mm, about twice this, because the lines to and from the disc lose pressure too.',
             tex: al('\\dot m_f&=0.8\\times' + n(area(reg.d), 4) + '\\times' + n(c.flux, 4), '&=' + n(mf, 4) + u('lbm/s') + '=' + n(lbmToScfm('n2', mf), 3) + u('scfm'), 'd&\\ge\\sqrt{\\frac{4\\times' + n(CdA, 4) + '}{\\pi\\times0.7}}=' + n(d, 3) + u('mm')) }],
         alternatives: [{ title: 'A relief valve instead', stars: 2,
-          text: 'A 20 mm relief set at 192 psia also keeps the spool under 214.2 psia, but it costs more: a relief valve is the dearer part, and it only reaches full lift 10 % over set, which leaves a narrow window.',
+          text: 'A 20 mm relief set at 192 psia also keeps the spool under 214.2 psia, but it costs too much for the third star: a relief valve is the dearer part, and it only reaches full lift 10 % over set, which leaves a narrow window.',
           edit: function (d) { var c = d.components.filter(function (x) { return x.id === 'bd'; })[0]; c.type = 'relief'; c.params = { set: 192, d: 20 }; } }],
         checks: [{ probe: { id: 'PT-1', qty: 'p' }, at: 'max', approx: 210, tol: 0.02 }],
         result: 'A test holds the spool at 188 to 189 psia, the disc ruptures at about 243 s, and the spool peaks near 210 psia.'
