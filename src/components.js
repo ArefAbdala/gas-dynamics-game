@@ -40,7 +40,7 @@
     },
     junction: {
       label: 'Tee', group: 'Volumes', desc: 'Joins up to four lines at one pressure.',
-      w: 24, h: 24, ports: { w: [-12, 0], e: [12, 0], n: [0, -12], s: [0, 12] }, node: 'volume', params: [],
+      w: 40, h: 40, ports: { w: [-20, 0], e: [20, 0], n: [0, -20], s: [0, 20] }, node: 'volume', params: [],
       cost: function () { return 5; }
     },
     line: {

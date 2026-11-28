@@ -38,7 +38,10 @@
       el('rect', { x: -27, y: -42, width: 54, height: 84, rx: 23 }, cp);
       parts.fill = el('rect', { x: -27, y: 42, width: 54, height: 0, class: 'tank-fill', 'clip-path': 'url(#' + clip + ')' }, g);
     },
-    junction: function (g) { el('circle', { r: 8, class: 'sym-node' }, g); },
+    junction: function (g) {
+      el('path', { d: 'M-20,0 L20,0 M0,-20 L0,20', class: 'sym-pipe' }, g);
+      el('circle', { r: 8, class: 'sym-node' }, g);
+    },
     line: function (g, c, parts) {
       parts.run = el('path', { d: 'M-60,0 L60,0', class: 'sym-run' }, g);
       el('path', { d: 'M-52,-7 L-52,7 M52,-7 L52,7', class: 'sym-line' }, g);
@@ -378,10 +381,25 @@
     var self = this, svg = this.svg;
     var pointers = {}, drag = null, pinch = null;
 
-    function portAt(x, y) {
+    // Nearest port within `px` screen pixels of a client point (snap target).
+    function nearestPort(x, y, px, exclude) {
+      var r = svg.getBoundingClientRect(), v = self.view, best = null, bd = px;
+      self.design.components.forEach(function (c) {
+        Object.keys(Comp.CATALOG[c.type].ports).forEach(function (pn) {
+          if (exclude && exclude.c === c.id && exclude.p === pn) return;
+          var q = Comp.portPos(c, pn);
+          var d = Math.hypot(r.left + (q.x - v.x) * v.k - x, r.top + (q.y - v.y) * v.k - y);
+          if (d < bd) { bd = d; best = { c: c.id, p: pn }; }
+        });
+      });
+      return best;
+    }
+    function snapRadius(ev) { return ev.pointerType === 'mouse' ? 12 : 26; }
+    function portAt(x, y, ev, exclude) {
       var e = document.elementFromPoint(x, y);
-      if (e && e.classList && e.classList.contains('port')) return { c: e.getAttribute('data-comp'), p: e.getAttribute('data-port') };
-      return null;
+      if (e && e.classList && e.classList.contains('port') && !(exclude && exclude.c === e.getAttribute('data-comp') && exclude.p === e.getAttribute('data-port')))
+        return { c: e.getAttribute('data-comp'), p: e.getAttribute('data-port') };
+      return nearestPort(x, y, snapRadius(ev), exclude);
     }
 
     svg.addEventListener('pointerdown', function (ev) {
@@ -395,8 +413,12 @@
       }
       svg.setPointerCapture(ev.pointerId);
       var t = ev.target, w = self.toWorld(ev.clientX, ev.clientY);
-      if (t.classList.contains('port') && !self.readOnly) {
-        var port = { c: t.getAttribute('data-comp'), p: t.getAttribute('data-port') };
+      // Ports are small, so a touch near one snaps to it unless it lands squarely on a
+      // part's drawn body (which keeps parts like the tee selectable and draggable).
+      var onBody = t.closest && t.closest('[data-comp]') && !t.classList.contains('comp-hit') && !t.classList.contains('port');
+      var snapped = !self.readOnly && !t.classList.contains('port') && !onBody ? nearestPort(ev.clientX, ev.clientY, snapRadius(ev)) : null;
+      if ((t.classList.contains('port') || snapped) && !self.readOnly) {
+        var port = snapped || { c: t.getAttribute('data-comp'), p: t.getAttribute('data-port') };
         drag = { kind: 'wire', from: port, sx: ev.clientX, sy: ev.clientY, moved: false };
         return;
       }
@@ -469,7 +491,7 @@
       if (d.kind === 'wire') {
         self.rubber.setAttribute('d', '');
         if (d.moved) {
-          var target = portAt(ev.clientX, ev.clientY);
+          var target = portAt(ev.clientX, ev.clientY, ev, d.from);
           if (target) self.connect(d.from, target);
         } else if (self.pending && !(self.pending.c === d.from.c && self.pending.p === d.from.p)) {
           var from = self.pending; self.pending = null;

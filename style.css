@@ -198,3 +198,9 @@ body.sandbox .mission-only, body:not(.sandbox) .sandbox-only { display: none !im
 }
 .selbar button { white-space: nowrap; }
 @media (max-width: 480px) { .selbar span { display: none; } }
+
+/* Touch screens: larger, easier-to-see ports (taps also snap to the nearest port). */
+@media (pointer: coarse) {
+  .port { r: 9; stroke-width: 2.5; }
+  .port.pending { r: 12; }
+}
