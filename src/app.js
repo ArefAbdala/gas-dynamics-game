@@ -35,6 +35,7 @@
   var editor = new E.Editor($('diagram'), {
     onSelect: function () { showSide('inspect'); renderInspector(); renderSelBar(); },
     onChange: function () { designChanged(); },
+    onPlace: function (type, at) { stopPlacing(); placeSensor(type, at); },
     onToast: toast
   });
 
@@ -77,7 +78,7 @@
   }
 
   function loadMission(m) {
-    stopRun();
+    stopRun(); stopPlacing();
     S.mission = m;
     S.design = restoreDesign(m);
     S.net = null; S.results = null; S.finished = false; S.idx = -1; S.hints = 0;
@@ -111,8 +112,7 @@
     var pal = $('palette'); pal.innerHTML = '';
     var list = S.mission.parts || C.PALETTE;
     if (!list.length) pal.appendChild(h('span', { class: 'muted small' }, 'No new parts here: tune the system.'));
-    list.concat(['|'], C.INSTRUMENTS).forEach(function (type) {
-      if (type === '|') { pal.appendChild(h('span', { class: 'pal-sep', title: 'Instruments' })); return; }
+    list.forEach(function (type) {
       var def = C.CATALOG[type];
       var b = h('button', { class: 'part', title: def.desc, 'data-type': type });
       var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -121,8 +121,7 @@
       var g = E.el('g', { transform: 'scale(' + s.toFixed(3) + ')' }, svg);
       E.symbolInto(g, type);
       b.appendChild(svg);
-      b.appendChild(h('span', null, esc(def.short ? def.label.replace('Pressure transducer', 'Pressure') : def.label)));
-      if (def.short) b.classList.add('inst');
+      b.appendChild(h('span', null, esc(def.label)));
       bindPaletteDrag(b, type);
       pal.appendChild(b);
     });
@@ -209,10 +208,31 @@
     if (c && C.CATALOG[c.type].node === 'device' && type !== 'fm') at.p = 'in';
     return C.canAttach(type, at, S.design) ? at : null;
   }
+  var KIND = { pt: 'pressure transducer', tc: 'thermocouple', fm: 'flow meter' };
+  function startPlacing(type) {
+    if (S.running) { toast('Stop the test before editing.'); return; }
+    if (editor.placing === type) { stopPlacing(); return; }
+    var at = attachFromSelection(type);
+    if (at) { stopPlacing(); placeSensor(type, at); return; }
+    editor.setPlacing(type);
+    $('placeMsg').textContent = 'Tap a highlighted part or pipe for the ' + KIND[type] + '.';
+    $('placeBar').hidden = false;
+    document.querySelectorAll('#instTools button').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-type') === type ? 'true' : 'false'); });
+  }
+  function stopPlacing() {
+    if (editor.placing) editor.setPlacing(null);
+    $('placeBar').hidden = true;
+    document.querySelectorAll('#instTools button').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); });
+  }
+  document.querySelectorAll('#instTools button').forEach(function (b) {
+    b.addEventListener('click', function () { startPlacing(b.getAttribute('data-type')); });
+  });
+  $('placeCancel').addEventListener('click', stopPlacing);
+
   function placeSensor(type, at, x, y) {
     var c = editor.addSensor(type, at, x, y);
     if (!c) return;
-    toast(at ? c.name + ' reads ' + editor.describeAt(at) + '.' : c.name + ' added. Drag it onto a part, port or pipe to attach it.');
+    toast(c.name + ' reads ' + editor.describeAt(at) + '.');
     setChartTab(tabOf(qtyOf(c))); drawChart();
   }
 
@@ -220,7 +240,7 @@
   function duration() { return S.mission.sandbox ? Math.max(1, +$('duration').value || 30) : S.mission.duration; }
 
   function startRun() {
-    stopRun();
+    stopRun(); stopPlacing();
     var dsn = S.design;
     if (!dsn.components.length) { toast('Add some parts first.'); return; }
     try {
@@ -738,8 +758,18 @@
     sel.addEventListener('change', function () { item.at = JSON.parse(sel.value); editor.render(); designChanged(); });
     f.appendChild(h('div', { class: 'ctl' })).appendChild(sel);
     p.appendChild(f);
+    if (item.at && item.at.p && !item.locked) {
+      var seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Side of the part' });
+      [['in', 'Inlet'], ['out', 'Outlet']].forEach(function (o) {
+        var b = h('button', { 'aria-pressed': item.at.p === o[0] ? 'true' : 'false' }, o[1]);
+        b.disabled = S.running;
+        b.addEventListener('click', function () { item.at = { c: item.at.c, p: o[0] }; editor.render(); designChanged(); });
+        seg.appendChild(b);
+      });
+      p.appendChild(seg);
+    }
     p.appendChild(h('p', { class: 'small muted' }, item.locked ? 'This mission checks its objectives with this instrument.' :
-      'Or drag the instrument onto a part, a port or a pipe on the diagram.'));
+      'You can also drag it onto another part, inlet, outlet or pipe.'));
   }
 
   // Quick-add instruments on the selected part or pipe, and list the ones already there.
@@ -756,12 +786,8 @@
       p.appendChild(ul);
     }
     var row = h('div', { class: 'row' }), dev = !isPipe && C.CATALOG[item.type].node === 'device';
-    var choices = [];
-    ['pt', 'tc'].forEach(function (t) {
-      if (dev) { choices.push([t, { c: item.id, p: 'in' }, '+ ' + C.CATALOG[t].short + ' inlet']); choices.push([t, { c: item.id, p: 'out' }, '+ ' + C.CATALOG[t].short + ' outlet']); }
-      else choices.push([t, isPipe ? { pipe: item.id } : { c: item.id }, '+ ' + C.CATALOG[t].label]);
-    });
-    choices.push(['fm', isPipe ? { pipe: item.id } : { c: item.id }, '+ Flow meter']);
+    var base = isPipe ? { pipe: item.id } : { c: item.id };
+    var choices = [['pt', dev ? { c: item.id, p: 'in' } : base, '+ Pressure'], ['tc', dev ? { c: item.id, p: 'in' } : base, '+ Temperature'], ['fm', base, '+ Flow']];
     choices.forEach(function (ch) {
       if (!C.canAttach(ch[0], ch[1], S.design)) return;
       var b = h('button', { title: C.CATALOG[ch[0]].desc }, esc(ch[2]));
@@ -770,6 +796,7 @@
       row.appendChild(b);
     });
     p.appendChild(row);
+    if (dev) p.appendChild(h('p', { class: 'small muted' }, 'Pressure and temperature go on the inlet; switch an instrument to the outlet in its own settings.'));
   }
 
   function renderReadouts() {
@@ -898,7 +925,7 @@
     if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
     if (ev.key === 'Delete' || ev.key === 'Backspace') { if (!S.running) { editor.removeSelected(); ev.preventDefault(); } }
     else if (ev.key === 'r' || ev.key === 'R') { if (!S.running) editor.rotateSelected(); }
-    else if (ev.key === 'Escape') { editor.pending = null; editor.select(null); }
+    else if (ev.key === 'Escape') { stopPlacing(); editor.pending = null; editor.select(null); }
   });
 
   /* ---------------- start ---------------- */

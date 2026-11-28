@@ -150,10 +150,11 @@
     if (!xs.length) { xs = [0, 800]; ys = [0, 480]; }
     var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
     var w = Math.max(x1 - x0, 300), h = Math.max(y1 - y0, 200);
-    var k = Math.min(r.width / (w + 80), r.height / (h + 80), 1.6);
+    var foot = 60; // keep clear of the instrument buttons along the bottom edge
+    var k = Math.min(r.width / (w + 80), (r.height - foot) / (h + 60), 1.6);
     // On phones keep symbols legible; the rest of the diagram is a pan away.
     k = Math.max(r.width < 600 ? 0.55 : 0.3, k);
-    this.view = { k: k, x: (x0 + x1) / 2 - r.width / (2 * k), y: (y0 + y1) / 2 - r.height / (2 * k) };
+    this.view = { k: k, x: (x0 + x1) / 2 - r.width / (2 * k), y: (y0 + y1) / 2 - (r.height - foot) / (2 * k) };
     this.applyView();
   };
 
@@ -227,7 +228,8 @@
     this.parts = { comps: {}, pipes: {} };
     if (!d) return;
     d.pipes.forEach(function (p) {
-      var g = el('g', { class: 'pipe' + (self.isSel('pipe', p.id) ? ' sel' : '') + (p.locked ? ' locked' : ''), 'data-pipe': p.id }, self.gPipes);
+      var g = el('g', { class: 'pipe' + (self.isSel('pipe', p.id) ? ' sel' : '') + (p.locked ? ' locked' : '') +
+        (self.placing && Comp.canAttach(self.placing, { pipe: p.id }, d) ? ' target' : ''), 'data-pipe': p.id }, self.gPipes);
       var path = self.pipePath(p);
       var w = Math.max(2.5, Math.min(9, 1.5 + (p.params.D || 8) / 3));
       el('path', { d: path, class: 'pipe-hit' }, g);
@@ -235,9 +237,10 @@
       var flow = el('path', { d: path, class: 'pipe-flow', 'stroke-width': Math.max(1.2, w * 0.4) }, g);
       self.parts.pipes[p.id] = { g: g, body: body, flow: flow };
     });
+    this.layoutSensors();
     d.components.forEach(function (c) {
       var def = Comp.CATALOG[c.type];
-      var g = el('g', { class: 'comp comp-' + c.type + (self.isSel('comp', c.id) ? ' sel' : '') + (c.locked ? ' locked' : ''),
+      var g = el('g', { class: 'comp comp-' + c.type + (self.isSel('comp', c.id) ? ' sel' : '') + (c.locked ? ' locked' : '') + (self.isTarget(c) ? ' target' : ''),
         'data-comp': c.id, transform: 'translate(' + c.x + ',' + c.y + ')' }, self.gComps);
       var inner = el('g', { transform: 'rotate(' + (c.rot || 0) + ')' }, g);
       el('rect', { x: -def.w / 2 - 6, y: -def.h / 2 - 6, width: def.w + 12, height: def.h + 12, rx: 10, class: 'comp-hit' }, inner);
@@ -251,11 +254,20 @@
         el('circle', { cx: pos[0], cy: pos[1], r: 6, class: 'port' + (self.portUsed(c.id, pn) ? ' used' : '') +
           (self.pending && self.pending.c === c.id && self.pending.p === pn ? ' pending' : ''), 'data-port': pn, 'data-comp': c.id }, inner);
       });
-      var ly = (Math.abs(Math.round(Math.sin((c.rot || 0) * Math.PI / 180))) ? def.w : def.h) / 2 + 16;
-      var label = el('text', { x: 0, y: ly, class: 'comp-label' }, g);
+      var ly = Comp.isSensor(c.type) ? 28 : (Math.abs(Math.round(Math.sin((c.rot || 0) * Math.PI / 180))) ? def.w : def.h) / 2 + 16;
+      var lx = 0, vy = ly + 15, anchor = null;
+      if (Comp.isSensor(c.type)) {
+        // label on the far side from the point it reads, so it never sits on the pipe
+        var dir = (self.sensorDir || {})[c.id] || 'down';
+        if (dir === 'up') { ly = -22; vy = -36; }
+        else if (dir === 'right') { lx = 22; ly = -2; vy = 12; anchor = 'start'; }
+        else { ly = 30; vy = 44; }
+      }
+      var label = el('text', { x: lx, y: ly, class: 'comp-label' }, g);
       label.textContent = self.displayName(c);
-      var val = el('text', { x: 0, y: ly + 15, class: 'comp-value' }, g);
-      if (c.locked) { var lk = el('text', { x: def.w / 2 + 2, y: -def.h / 2 + 2, class: 'lock' }, g); lk.textContent = '🔒'; }
+      var val = el('text', { x: lx, y: vy, class: 'comp-value' }, g);
+      if (anchor) { label.style.textAnchor = anchor; val.style.textAnchor = anchor; }
+      if (c.locked && !Comp.isSensor(c.type)) { var lk = el('text', { x: def.w / 2 + 2, y: -def.h / 2 + 2, class: 'lock' }, g); lk.textContent = '🔒'; }
       parts.g = g; parts.val = val;
       self.parts.comps[c.id] = parts;
     });
@@ -283,6 +295,65 @@
     }
     var c = this.comp(at.c); if (!c) return null;
     return at.p ? Comp.portPos(c, at.p) : { x: c.x, y: c.y };
+  };
+
+  // Instruments are laid out automatically next to the point they read, so the
+  // diagram stays tidy and they follow their part when it moves.
+  Editor.prototype.anchorOf = function (at) {
+    if (!at) return null;
+    if (at.pipe) {
+      var q = this.attachPoint(at); if (!q) return null;
+      var p = this.pipe(at.pipe), pts = this.pipePath(p).slice(1).split(' L').map(function (s) { var a = s.split(','); return { x: +a[0], y: +a[1] }; });
+      var vertical = false;
+      for (var i = 1; i < pts.length; i++) {
+        var A = pts[i - 1], B = pts[i];
+        if (Math.min(A.x, B.x) - 0.5 <= q.x && q.x <= Math.max(A.x, B.x) + 0.5 && Math.min(A.y, B.y) - 0.5 <= q.y && q.y <= Math.max(A.y, B.y) + 0.5) { vertical = Math.abs(B.x - A.x) < Math.abs(B.y - A.y); break; }
+      }
+      return { x: q.x, y: q.y, dx: vertical ? 1 : 0, dy: vertical ? 0 : -1, gap: 44 };
+    }
+    var c = this.comp(at.c); if (!c) return null;
+    var def = Comp.CATALOG[c.type];
+    if (at.p) {
+      var pp = Comp.portPos(c, at.p), dir = Comp.portDir(c, at.p);
+      // stand off sideways from a horizontal port, and outward from a vertical one
+      return Math.abs(dir.x) > 0.5 ? { x: pp.x, y: pp.y, dx: 0, dy: -1, gap: 44 + def.h / 2 } : { x: pp.x, y: pp.y, dx: dir.x, dy: dir.y, gap: 44 };
+    }
+    // whole parts: the lead runs into the middle of the body (drawn underneath it)
+    var hh = (Math.abs(Math.round(Math.sin((c.rot || 0) * Math.PI / 180))) ? def.w : def.h) / 2;
+    return { x: c.x, y: c.y, dx: 0, dy: -1, gap: hh + 48 };
+  };
+
+  Editor.prototype.layoutSensors = function () {
+    var self = this, d = this.design, groups = {};
+    this.sensorDir = {};
+    d.components.forEach(function (c) {
+      if (!Comp.isSensor(c.type) || !Comp.canAttach(c.type, c.at, d)) return;
+      var a = self.anchorOf(c.at); if (!a) return;
+      var key = Math.round(a.x) + ',' + Math.round(a.y);
+      (groups[key] = groups[key] || { a: a, list: [] }).list.push(c);
+    });
+    Object.keys(groups).forEach(function (k) {
+      var g = groups[k], a = g.a, n = g.list.length, px = -a.dy, py = a.dx; // perpendicular for spreading
+      g.list.forEach(function (c, i) {
+        var off = (i - (n - 1) / 2) * 62;
+        c.x = Math.round(a.x + a.dx * a.gap + px * off);
+        c.y = Math.round(a.y + a.dy * a.gap + py * off);
+        self.sensorDir[c.id] = a.dx > 0.5 ? 'right' : a.dy > 0.5 ? 'down' : 'up';
+      });
+    });
+  };
+
+  // Placement mode: the next tap on a part, port or pipe attaches a new instrument.
+  Editor.prototype.setPlacing = function (type) {
+    this.placing = type || null;
+    this.svg.classList.toggle('placing', !!this.placing);
+    this.render();
+  };
+  Editor.prototype.isTarget = function (c) {
+    if (!this.placing || Comp.isSensor(c.type)) return false;
+    var def = Comp.CATALOG[c.type], d = this.design, t = this.placing;
+    if (Comp.canAttach(t, { c: c.id }, d)) return true;
+    return def.node === 'device' && Comp.canAttach(t, { c: c.id, p: 'in' }, d);
   };
 
   // Dashed signal leads from each instrument to the point it measures.
@@ -540,6 +611,10 @@
       }
       svg.setPointerCapture(ev.pointerId);
       var t = ev.target, w = self.toWorld(ev.clientX, ev.clientY);
+      if (self.placing) {
+        drag = { kind: 'pan', sx: ev.clientX, sy: ev.clientY, vx: self.view.x, vy: self.view.y, moved: false, place: true };
+        return;
+      }
       // Ports are small, so a touch near one snaps to it unless it lands squarely on a
       // part's drawn body (which keeps parts like the tee selectable and draggable).
       var onBody = t.closest && t.closest('[data-comp]') && !t.classList.contains('comp-hit') && !t.classList.contains('port');
@@ -646,6 +721,11 @@
           self.render();
         }
         self.changed();
+      } else if (d.kind === 'pan' && !d.moved && d.place) {
+        var pw = self.toWorld(ev.clientX, ev.clientY);
+        var tgt = self.targetAt(self.placing, pw.x, pw.y, self.view.k * (ev.pointerType === 'mouse' ? 1 : 0.6));
+        if (tgt && self.opts.onPlace) self.opts.onPlace(self.placing, tgt);
+        else if (self.opts.onToast) self.opts.onToast('Tap a highlighted part, an inlet or outlet, or a pipe.');
       } else if (d.kind === 'pan' && !d.moved && !d.keepSel) {
         if (self.pending) { self.pending = null; self.render(); }
         self.select(null);

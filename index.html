@@ -57,6 +57,12 @@
           <button id="zoomOut" title="Zoom out" aria-label="Zoom out">−</button>
           <button id="fitBtn" title="Fit diagram" aria-label="Fit diagram">⤢</button>
         </div>
+        <div class="inst-tools" id="instTools" role="toolbar" aria-label="Add an instrument">
+          <button data-type="pt" title="Pressure transducer: reads pressure" aria-label="Add a pressure transducer"><b>PT</b><span>Pressure</span></button>
+          <button data-type="tc" title="Thermocouple: reads temperature" aria-label="Add a thermocouple"><b>TC</b><span>Temp.</span></button>
+          <button data-type="fm" title="Flow meter: reads mass flow" aria-label="Add a flow meter"><b>FM</b><span>Flow</span></button>
+        </div>
+        <div class="placebar" id="placeBar" hidden><span id="placeMsg"></span><button id="placeCancel">Cancel</button></div>
         <div class="toast" id="toast" role="status"></div>
         <div class="selbar" id="selBar" hidden>
           <span id="selName"></span>
