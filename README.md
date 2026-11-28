@@ -18,6 +18,13 @@ gas flow in **scfm**, standard cubic feet per minute at **14.696 psia and 60 °F
 `src/units.js` converts at the edges, and designs saved in the older bar / °C units are
 converted when they load.
 
+## Delete all
+
+**🗑 Delete all** in the toolbar removes every part and pipe you placed, in a mission or the
+free build. It takes two taps: the first shows how many items it will delete, the second
+deletes them, and it disarms itself after a few seconds. A mission's fixed parts (🔒) and
+their settings stay. It is disabled while a test runs. `tests/clear.test.js` covers it.
+
 ## Suggested solutions
 
 Each mission's panel has a **Suggested solution** dropdown, hidden behind a button so it
@@ -30,8 +37,8 @@ with the stars they earn, such as relaying the Class 3 section in Code Line (2 s
 a relief valve in Pneumatic Test (2 stars). **Load this design** puts it on the diagram
 after a confirm. Reading the solution costs nothing, but runs of a loaded suggested design
 show their score without adding to your stars; reset to the starting diagram to play for
-stars again. `tests/solutions.test.js` checks that every reference design still earns 3
-stars, that each alternative scores what the text says, and that every figure the text
+stars again (or tap **Delete all**, which clears the suggested design). `tests/solutions.test.js`
+checks that every reference design still earns 3 stars, that each alternative scores what the text says, and that every figure the text
 quotes from a test run matches the solver.
 
 ## Equations & sources
@@ -138,8 +145,9 @@ flowchart LR
 | 8 | Code Line | N₂ | ASME B31.8 location classes and design pressure; regulator lock-up vs a fixed restriction |
 | 9 | Pneumatic Test | N₂ | ASME B31.3 pneumatic leak test window (1.1 to 1.33 × design), gauge vs absolute, burst disc sizing for a failed-open regulator |
 
-Stars: one for meeting every objective, two for staying within budget, three for coming
-in at or under par. Progress and each mission's diagram are saved in the browser.
+Stars: one for meeting every objective, two for also keeping the cost at or under the
+mission's budget, three for keeping it at or under par. The game shows only the running
+cost up top; each mission's **Stars** list gives the cost each star needs. Progress and each mission's diagram are saved in the browser.
 
 ## Pipe rating (ASME B31.8)
 
