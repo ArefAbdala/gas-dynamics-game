@@ -79,6 +79,7 @@
         var b = addNode({ fixed: false, comp: c.id, port: 'out', V: V_PORT, p: self.pamb, T: self.Tamb, hA: 0 });
         compNodes[c.id] = { in: a, out: b };
         var L = self.makeDevice(c, P, a, b);
+        if (L.volume) { nodes[a].V += 0.5 * L.volume; nodes[b].V += 0.5 * L.volume; }
         L.index = links.length; links.push(L); compLink[c.id] = L.index;
       }
     });
@@ -154,6 +155,12 @@
           return x > 0 ? x * CdA * orf(pa, pb, A, B) : 0;
         };
         L.liftOf = function (pa) { return soft01((pa - ps) / (0.1 * ps)); };
+        break;
+      }
+      case 'line': {
+        var pipe = { L: P.L, D: P.D / 1000, eps: P.eps * 1e-6, K: P.K }, A = area(P.D);
+        L.area = A; L.pipe = pipe; L.volume = A * P.L;
+        L.flow = function (pa, pb, NA, NB) { return A * Flow.pipeFlux(pa, pb, NA, NB, pipe); };
         break;
       }
       case 'cooler': {

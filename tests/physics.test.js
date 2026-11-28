@@ -177,3 +177,23 @@ test('regulator holds its outlet near the set pressure while the supply blows do
   }
   assert.ok(pB.at(-1) < 260e5, 'bottle blew down');
 });
+
+test('a placed pipe run matches a drawn pipe, and a capped run is a dead leg at line pressure', () => {
+  const mk = viaPart => {
+    const comps = [{ id: 'S', type: 'supply', params: { p: 6, T: 20 } }, { id: 'V', type: 'vent', params: { p: 1.013 } }];
+    const stub = { L: 0.01, D: 8, eps: 15, K: 0 };
+    if (!viaPart) return { gas: 'air', components: comps, pipes: [{ id: 'a', a: { c: 'S', p: 'out' }, b: { c: 'V', p: 'in' }, params: { L: 10, D: 8, eps: 15, K: 0.5 } }] };
+    comps.push({ id: 'R', type: 'line', params: { L: 10, D: 8, eps: 15, K: 0.5 } });
+    return { gas: 'air', components: comps, pipes: [
+      { id: 'a', a: { c: 'S', p: 'out' }, b: { c: 'R', p: 'in' }, params: Object.assign({}, stub, { D: 40 }) },
+      { id: 'b', a: { c: 'R', p: 'out' }, b: { c: 'V', p: 'in' }, params: Object.assign({}, stub, { D: 40 }) }] };
+  };
+  const n1 = new Network(mk(false)); n1.advance(3, 0.5);
+  const n2 = new Network(mk(true)); n2.advance(3, 0.5);
+  rel(n2.series('R', 'mdot').at(-1), n1.series('a', 'mdot').at(-1), 0.02, 'same flow');
+  const capped = new Network({ gas: 'n2', components: [{ id: 'S', type: 'supply', params: { p: 10, T: 20 } }, { id: 'R', type: 'line', params: { L: 20, D: 10 } }],
+    pipes: [{ id: 'a', a: { c: 'S', p: 'out' }, b: { c: 'R', p: 'in' }, params: { L: 0.1, D: 10 } }] });
+  capped.advance(5, 0.5);
+  rel(capped.series('R', 'pout').at(-1), 10e5, 1e-3, 'capped end reaches supply pressure');
+  close(capped.series('R', 'mdot').at(-1), 0, 1e-6, 'no flow in a dead leg');
+});
