@@ -433,10 +433,65 @@
     return out;
   }
 
+  /* ---------- readable fallback when KaTeX cannot load ---------- */
+  // Turns the TeX used here into plain Unicode lines, e.g. "ṁ/(C_d A) = p₀ √(g_c/(Z R T₀)) ψ*(κ)".
+  var SYM = { frac: null, times: '×', cdot: '·', kappa: 'κ', rho: 'ρ', pi: 'π', psi: 'ψ', mu: 'μ', Delta: 'Δ', delta: 'δ',
+    varepsilon: 'ε', epsilon: 'ε', alpha: 'α', beta: 'β', gamma: 'γ', omega: 'ω', lambda: 'λ', sigma: 'σ', theta: 'θ', tau: 'τ',
+    eta: 'η', nu: 'ν', phi: 'φ', partial: '∂', sum: 'Σ', le: '≤', ge: '≥', approx: '≈', Rightarrow: '⇒', to: '→', pm: '±',
+    infty: '∞', circ: '°', ln: 'ln', log: 'log', max: 'max', min: 'min', quad: '  ', qquad: '    ', left: '', right: '' };
+  var SUP = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '-': '⁻', '+': '⁺', '*': '*', '°': '°', 'n': 'ⁿ' };
+  var SUB = { '0': '₀', '1': '₁', '2': '₂', '3': '₃', '4': '₄', '5': '₅', '6': '₆', '7': '₇', '8': '₈', '9': '₉' };
+  function group(s, i) { // the {...} group or single character starting at s[i]; returns [text, next index]
+    while (s[i] === ' ') i++;
+    if (s[i] !== '{') return [s[i] || '', i + 1];
+    for (var d = 0, j = i; j < s.length; j++) {
+      if (s[j] === '{') d++;
+      else if (s[j] === '}' && --d === 0) return [s.slice(i + 1, j), j + 1];
+    }
+    return [s.slice(i + 1), s.length];
+  }
+  function script(t, map, mark) {
+    var all = t.split('').every(function (c) { return map[c]; });
+    if (all) return t.split('').map(function (c) { return map[c]; }).join('');
+    return mark + (t.length > 1 ? '(' + t + ')' : t);
+  }
+  function wrap(t) { return /^[\w.̇̄Ͱ-Ͽ⁰-₟]+$/.test(t) ? t : '(' + t + ')'; }
+  function plain(s) {
+    var out = '', i = 0, g, g2;
+    while (i < s.length) {
+      var c = s[i];
+      if (c === '\\') {
+        var m = /^\\([a-zA-Z]+|.)/.exec(s.slice(i)), cmd = m[1];
+        i += m[0].length;
+        if (cmd === 'frac') { g = group(s, i); g2 = group(s, g[1]); i = g2[1]; out += wrap(plain(g[0])) + '/' + wrap(plain(g2[0])); }
+        else if (cmd === 'sqrt') { g = group(s, i); i = g[1]; out += '√' + wrap(plain(g[0])); }
+        else if (cmd === 'dot' || cmd === 'bar') { g = group(s, i); i = g[1]; out += plain(g[0]) + (cmd === 'dot' ? '̇' : '̄'); }
+        else if (cmd === 'text' || cmd === 'mathrm' || cmd === 'mathit' || cmd === 'operatorname') { g = group(s, i); i = g[1]; out += plain(g[0]); }
+        else if (cmd === 'begin' || cmd === 'end') { i = group(s, i)[1]; }
+        else if (cmd === '\\') out += '\n';
+        else if (cmd === ',' || cmd === ';' || cmd === ':' || cmd === ' ' || cmd === '!') out += cmd === '!' ? '' : ' ';
+        else if (cmd === '{' || cmd === '}' || cmd === '%' || cmd === '&' || cmd === '_') out += cmd;
+        else if (SYM[cmd] !== undefined && SYM[cmd] !== null) out += SYM[cmd] + (/^[a-z]{2,}$/.test(SYM[cmd]) ? ' ' : '');
+        else out += cmd;
+      } else if (c === '^' || c === '_') {
+        g = group(s, i + 1); i = g[1];
+        out += script(plain(g[0]).replace(/\s+/g, ''), c === '^' ? SUP : SUB, c);
+      } else if (c === '{' || c === '}' || c === '&') { i++; }
+      else if (c === '~') { out += ' '; i++; }
+      else { out += c; i++; }
+    }
+    return out;
+  }
+  function toText(tex) {
+    return plain(String(tex)).replace(/ṁ|ṁ/g, 'ṁ').split('\n')
+      .map(function (l) { return l.replace(/[ \t]+/g, ' ').replace(/\s*([=≈≤≥×])\s*/g, ' $1 ').replace(/\( /g, '(').replace(/ \)/g, ')').trim(); })
+      .filter(Boolean).join('\n');
+  }
+
   var LABELS = { source: 'Checked against source', book: 'Standard value (cited)', game: 'Game assumption', input: 'Starting value for you to set' };
 
   var api = { SRC: SRC, cite: cite, defaults: defaults, equations: equations, gasInfo: gasInfo, liveFor: liveFor, LABELS: LABELS, DEFAULTS: DEFAULTS, fmt: fmt,
-    tex: { al: al, n: n, u: u, sg: sg } };
+    tex: { al: al, n: n, u: u, sg: sg, toText: toText } };
   if (isNode) module.exports = api;
   else root.GSRef = api;
 })(this);

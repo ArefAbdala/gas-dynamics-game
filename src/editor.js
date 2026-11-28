@@ -39,7 +39,7 @@
     },
     tank: function (g, c, parts) {
       el('rect', { x: -30, y: -45, width: 60, height: 90, rx: 26, class: 'sym-body' }, g);
-      var clip = 'clip-' + c.id.replace(/[^\w-]/g, '_');
+      var clip = (parts.uid || '') + 'clip-' + c.id.replace(/[^\w-]/g, '_');
       var cp = el('clipPath', { id: clip }, g);
       el('rect', { x: -27, y: -42, width: 54, height: 84, rx: 23 }, cp);
       parts.fill = el('rect', { x: -27, y: 42, width: 54, height: 0, class: 'tank-fill', 'clip-path': 'url(#' + clip + ')' }, g);
@@ -244,7 +244,7 @@
         'data-comp': c.id, transform: 'translate(' + c.x + ',' + c.y + ')' }, self.gComps);
       var inner = el('g', { transform: 'rotate(' + (c.rot || 0) + ')' }, g);
       el('rect', { x: -def.w / 2 - 6, y: -def.h / 2 - 6, width: def.w + 12, height: def.h + 12, rx: 10, class: 'comp-hit' }, inner);
-      var parts = {};
+      var parts = { uid: self.uid || '' };
       SYMBOL[c.type](inner, c, parts);
       if (c.type === 'check' || c.type === 'regulator' || c.type === 'orifice' || c.type === 'valve' || c.type === 'relief' || c.type === 'cooler' || c.type === 'burst') {
         el('path', { d: 'M-8,' + (def.h / 2 + 2) + ' L8,' + (def.h / 2 + 2), class: 'dir-arrow', 'marker-end': 'url(#arrow)' }, inner);
@@ -741,5 +741,82 @@
     }, { passive: false });
   };
 
-  root.GSEditor = { Editor: Editor, symbolInto: symbolInto, el: el };
+  /* ---------- read-only picture of a design ---------- */
+  // Draws a design the way the editor does, minus the grid, ports, pan and zoom, with
+  // opts.text[id] under each part, opts.pipeText[id] beside each pipe and opts.mark[id]
+  // highlighted. The picture is sized to its contents at opts.scale screen px per unit.
+  function preview(svg, design, opts) {
+    opts = opts || {};
+    var ed = Object.create(Editor.prototype);
+    ed.svg = svg; ed.opts = {}; ed.selected = null; ed.pending = null; ed.live = null;
+    ed.readOnly = true; ed.uid = opts.uid || 'pv-'; ed.view = { x: 0, y: 0, k: 1 };
+    svg.innerHTML = '';
+    svg.classList.add('preview');
+    ed.world = el('g', { class: 'world' }, svg);
+    ed.gPipes = el('g', null, ed.world);
+    ed.gLeads = el('g', { class: 'leads' }, ed.world);
+    ed.gComps = el('g', null, ed.world);
+    ed.design = design;
+    ed.render();
+    var mark = opts.mark || {}, text = opts.text || {}, pipeText = opts.pipeText || {};
+    var xs = [], ys = [], boxes = [];
+    // pipe runs and instrument bubbles are obstacles for part labels
+    design.pipes.forEach(function (p) {
+      var q = ed.pipePath(p).slice(1).split(' L').map(function (s) { var a = s.split(','); return { x: +a[0], y: +a[1] }; });
+      for (var i = 1; i < q.length; i++) boxes.push({ x0: Math.min(q[i - 1].x, q[i].x) - 3, x1: Math.max(q[i - 1].x, q[i].x) + 3, y0: Math.min(q[i - 1].y, q[i].y) - 3, y1: Math.max(q[i - 1].y, q[i].y) + 3, pipe: true });
+    });
+    design.components.forEach(function (c) { if (Comp.isSensor(c.type)) boxes.push({ x0: c.x - 17, x1: c.x + 17, y0: c.y - 17, y1: c.y + 17 }); });
+    design.components.slice().sort(function (a, b) { return a.x - b.x; }).forEach(function (c) {
+      var P = ed.parts.comps[c.id], def = Comp.CATALOG[c.type];
+      if (!P) return;
+      if (text[c.id]) P.val.textContent = text[c.id];
+      if (mark[c.id]) P.g.classList.add('changed');
+      var sensor = Comp.isSensor(c.type), turned = Math.abs(Math.round(Math.sin((c.rot || 0) * Math.PI / 180)));
+      var hh = (turned ? def.w : def.h) / 2, hw = (turned ? def.h : def.w) / 2;
+      var lw = sensor ? 0 : Math.max(text[c.id] ? text[c.id].length : 0, ed.displayName(c).length) * 4.9;
+      var lh = text[c.id] ? 40 : 22;
+      if (!sensor) {
+        // Labels go under a part unless a pipe leaves it downward or they would run into
+        // a neighbour's label; then they go above it.
+        var down = Object.keys(def.ports).some(function (pn) { return ed.portUsed(c.id, pn) && Comp.portDir(c, pn).y > 0.5; });
+        var box = { x0: c.x - lw, x1: c.x + lw, y0: c.y + hh + 4, y1: c.y + hh + 4 + lh };
+        var hit = function (b) { return boxes.some(function (o) { var g = o.pipe ? 0 : 6; return b.x0 < o.x1 + g && b.x1 > o.x0 - g && b.y0 < o.y1 && b.y1 > o.y0; }); };
+        var lab = P.g.querySelector('.comp-label');
+        if (down || hit(box)) {
+          box = { x0: box.x0, x1: box.x1, y0: c.y - hh - 6 - lh, y1: c.y - hh - 6 };
+          if (text[c.id]) { lab.setAttribute('y', -hh - 27); P.val.setAttribute('y', -hh - 9); }
+          else lab.setAttribute('y', -hh - 9);
+        } else {
+          lab.setAttribute('y', hh + 19); P.val.setAttribute('y', hh + 37);
+        }
+        boxes.push(box);
+        xs.push(box.x0 - 4, box.x1 + 4); ys.push(box.y0 - 2, box.y1 + 4);
+      }
+      xs.push(c.x - hw - 4, c.x + hw + 4); ys.push(c.y - hh - 6, c.y + hh + 6);
+    });
+    design.pipes.forEach(function (p) {
+      var P = ed.parts.pipes[p.id], pts = ed.pipePath(p).slice(1).split(' L').map(function (q) { var a = q.split(','); return { x: +a[0], y: +a[1] }; });
+      if (!P || pts.length < 2) return;
+      pts.forEach(function (q) { xs.push(q.x); ys.push(q.y); });
+      if (mark[p.id]) P.g.classList.add('changed');
+      if (!pipeText[p.id]) return;
+      // label the longest straight run, just above it (or to its right if vertical)
+      var best = 0, bi = 1;
+      for (var i = 1; i < pts.length; i++) { var len = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y); if (len > best) { best = len; bi = i; } }
+      var a = pts[bi - 1], b = pts[bi], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, vert = Math.abs(a.x - b.x) < 1;
+      var t = el('text', { x: vert ? mx + 10 : mx, y: vert ? my + 4 : my - 12, class: 'pipe-note' }, P.g);
+      if (vert) t.style.textAnchor = 'start';
+      t.textContent = pipeText[p.id];
+      var hw = pipeText[p.id].length * 4.2;
+      xs.push(vert ? mx + 10 + 2 * hw : mx - hw, vert ? mx : mx + hw); ys.push(my - 26);
+    });
+    if (!xs.length) return;
+    var x0 = Math.min.apply(null, xs) - 8, x1 = Math.max.apply(null, xs) + 8, y0 = Math.min.apply(null, ys) - 6, y1 = Math.max.apply(null, ys) + 4;
+    var k = opts.scale || 0.66;
+    svg.setAttribute('viewBox', [x0, y0, x1 - x0, y1 - y0].map(function (v) { return v.toFixed(0); }).join(' '));
+    svg.setAttribute('width', Math.round((x1 - x0) * k));
+    svg.setAttribute('height', Math.round((y1 - y0) * k));
+  }
+
+  root.GSEditor = { Editor: Editor, symbolInto: symbolInto, el: el, preview: preview };
 })(this);

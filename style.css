@@ -251,7 +251,7 @@ details.eqbox h4 { margin: 14px 0 6px; font-size: 13px; color: var(--muted); tex
 .eq { border-top: 1px solid var(--line); padding-top: 8px; min-width: 0; }
 .eq-title { font-weight: 600; font-size: 13px; margin-bottom: 2px; }
 .tex { overflow-x: auto; overflow-y: hidden; max-width: 100%; font-size: 13px; padding: 2px 0; -webkit-overflow-scrolling: touch; }
-.tex:not(:has(.katex)) { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; white-space: pre-wrap; word-break: break-all; color: var(--muted); }
+.tex:not(:has(.katex)) { white-space: pre-line; font-size: 14px; line-height: 1.5; color: var(--text); overflow-wrap: anywhere; }
 .tex .katex-display { margin: .3em 0; text-align: left; }
 .tex .katex-display > .katex { text-align: left; }
 .tex.sub { color: var(--accent); font-size: 12px; }
@@ -271,3 +271,22 @@ li.def { border-top: 1px solid var(--line); padding-top: 6px; }
 .badge.chk-game { border-color: #8a6d1f; color: var(--warn); }
 .badge.chk-input { color: var(--muted); }
 .live-note { margin: 4px 0 8px; }
+
+/* suggested-solution diagram: a read-only P&ID, scrolled sideways on narrow screens */
+.sol-diagram { margin: 8px 0 4px; }
+.sol-diagram-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 4px; }
+.sol-diagram-scroll { cursor: zoom-in; }
+.sol-diagram svg { display: block; margin: 0 auto; width: 100%; height: auto; }
+.sol-diagram.zoom .sol-diagram-scroll { cursor: zoom-out; }
+.sol-diagram.zoom svg { width: auto; height: auto; max-width: none !important; }
+.sol-diagram figcaption { margin-top: 4px; }
+.sol-diagram .hl { color: var(--accent-2); font-weight: 600; }
+svg.preview .port, svg.preview .comp-hit, svg.preview .pipe-hit, svg.preview .pipe-flow, svg.preview .lock { display: none; }
+svg.preview .comp-label { font-size: 17px; }
+svg.preview .comp-value { font-size: 17px; fill: var(--muted); font-weight: 600; }
+svg.preview .comp.changed .sym-body, svg.preview .comp.changed .sym-line, svg.preview .comp.changed .sym-plate { stroke: var(--accent-2); }
+svg.preview .comp.changed .comp-value { fill: var(--accent-2); }
+svg.preview .pipe.changed .pipe-body { stroke: var(--accent-2); }
+svg.preview .pipe-note { fill: var(--accent-2); font-size: 16px; font-weight: 600; text-anchor: middle; }
+svg.preview .comp-pt .comp-label, svg.preview .comp-tc .comp-label, svg.preview .comp-fm .comp-label { display: none; }
+svg.preview .comp-label, svg.preview .comp-value, svg.preview .pipe-note { paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
