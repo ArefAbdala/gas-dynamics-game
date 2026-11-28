@@ -1,0 +1,10 @@
+{
+  "name": "mach-lab",
+  "version": "1.0.0",
+  "description": "Mach Lab: a compressible-flow puzzle game powered by a quasi-1D Euler solver",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
+  "license": "MIT"
+}
