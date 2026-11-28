@@ -1,0 +1,73 @@
+// B31 pipe rating and the Code Line mission.  Run: npm test
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { Network } = require('../src/network.js');
+const M = require('../src/missions.js');
+const C = require('../src/components.js');
+
+const pipe = p => Object.assign(C.defaults('pipe'), p);
+const line = M.MISSIONS.find(m => m.id === 'code-line');
+
+function run(m, design) {
+  const net = new Network(design);
+  net.advance(m.duration, m.duration / 300);
+  return { net, res: m.objectives.map(o => M.evaluate(o, net, true)) };
+}
+
+test('design pressure matches the B31.8 worked example (NPS 24, X60, 0.375 in. wall, Class 2)', () => {
+  // OD 24.0 in. = 609.6 mm, wall 0.375 in. = 9.525 mm; expected 1,125 psig = 77.57 bar(g)
+  const P = C.designPressure(pipe({ D: 609.6 - 2 * 9.525, t: 9.525, grade: 'x60', F: '0.6' }));
+  assert.ok(Math.abs(P / 77.57 - 1) < 0.005, `got ${P} bar(g)`);
+});
+
+test('design pressure scales with the design factor and is null when unrated', () => {
+  const base = { D: 108.2, t: 3.05, grade: 'b' };
+  const p72 = C.designPressure(pipe(Object.assign({ F: '0.72' }, base)));
+  const p50 = C.designPressure(pipe(Object.assign({ F: '0.5' }, base)));
+  assert.ok(Math.abs(p50 / p72 - 0.5 / 0.72) < 1e-12);
+  assert.ok(Math.abs(p50 - 2 * 2410 * 3.05 / 114.3 * 0.5) < 1e-9);
+  assert.equal(C.designPressure(pipe({ D: 108.2, t: 3.05 })), null);
+});
+
+test('unrated pipe cost is unchanged and a heavier wall costs more', () => {
+  assert.equal(C.cost('pipe', pipe({ L: 80, D: 14 })), Math.round(2 + 80 * (0.4 + 0.08 * 14)));
+  const thin = C.cost('pipe', pipe({ L: 200, D: 108.2, grade: 'b', t: 3.05 }));
+  const thick = C.cost('pipe', pipe({ L: 200, D: 108.2, grade: 'b', t: 4 }));
+  assert.ok(thick > thin);
+});
+
+test('an existing pipe is free until the player changes it', () => {
+  const d = M.startingDesign(line);
+  const before = M.designCost(d, C);
+  d.pipes.find(p => p.id === 'seg2').params.t = 4;
+  assert.ok(M.designCost(d, C) > before + 1000);
+});
+
+test('Code Line: a straight connection overpressures the Class 3 section', () => {
+  const d = M.startingDesign(line);
+  d.pipes.push({ id: 'p1', a: { c: 'cs', p: 'out' }, b: { c: 'hdr', p: 'w' }, params: { L: 5, D: 50 } });
+  const { net, res } = run(line, d);
+  assert.ok(res[0].pass, 'flow should be met');
+  assert.ok(res[1].pass, 'Class 1 section is fine at station pressure');
+  assert.ok(!res[2].pass, 'Class 3 section must fail');
+  assert.ok(net.events.some(e => e.comp === 'seg2' && e.kind === 'overpressure'));
+});
+
+test('Code Line: a fixed orifice fails once the customer shuts in', () => {
+  const d = M.startingDesign(line);
+  d.components.push({ id: 'o1', type: 'orifice', x: 210, y: 240, params: { d: 17, Cd: 0.62 } });
+  d.pipes.push({ id: 'p1', a: { c: 'cs', p: 'out' }, b: { c: 'o1', p: 'in' }, params: { L: 2, D: 50 } },
+    { id: 'p2', a: { c: 'o1', p: 'out' }, b: { c: 'hdr', p: 'w' }, params: { L: 2, D: 50 } });
+  const { net, res } = run(line, d);
+  assert.ok(!res[2].pass, 'line packs to station pressure with no flow');
+  const ev = net.events.find(e => e.comp === 'seg2');
+  assert.ok(ev && ev.t > 200, 'overpressure comes after the customer valve shuts');
+});
+
+test('Code Line: relaying the Class 3 section with a heavier wall passes but costs more than par', () => {
+  const d = M.solvedDesign(line, true);
+  const { res } = run(line, d);
+  res.forEach((r, i) => assert.ok(r.pass, `${line.objectives[i].label}: ${r.detail}`));
+  assert.equal(M.stars(line, res, M.designCost(d, C)), 2);
+});

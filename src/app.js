@@ -547,6 +547,7 @@
     var d = h('details', { class: 'concept' });
     d.appendChild(h('summary', null, 'The physics'));
     d.appendChild(h('p', { class: 'small' }, esc(m.concept)));
+    if (m.ref) d.appendChild(h('p', { class: 'small' }, '<a href="' + esc(m.ref.url) + '" target="_blank" rel="noopener">' + esc(m.ref.label) + '</a>'));
     p.appendChild(d);
     p.appendChild(h('h3', null, 'Hints'));
     var hb = h('div', { class: 'hints' });
@@ -596,7 +597,7 @@
     var title = isPipe ? 'Pipe' : editor.displayName(item);
     p.appendChild(h('h2', null, esc(title) + (item.locked ? ' <span class="badge">fixed</span>' : '')));
     if (!isPipe) p.appendChild(h('p', { class: 'small muted' }, esc(C.CATALOG[type].desc)));
-    else p.appendChild(h('p', { class: 'small muted' }, 'Wall friction, fittings losses and compressibility are all included. Its gas volume counts toward the line capacitance.'));
+    else p.appendChild(h('p', { class: 'small muted' }, 'Wall friction, fittings losses and compressibility are all included. Its gas volume counts toward the line capacitance. Give it a material to rate it: its ASME B31.8 design pressure, (2 S t / D) × F with E = T = 1, is then checked against the higher end pressure.'));
 
     if (!isPipe && !item.locked) {
       var nf = h('div', { class: 'field' });
@@ -612,6 +613,7 @@
     var editable = function (key) { return !item.locked || (item.editable && item.editable.indexOf(key) >= 0); };
     if (params.length) p.appendChild(h('h3', null, 'Settings'));
     params.forEach(function (pd) {
+      if (pd.rated && !C.isRated(Object.assign(C.defaults(type), item.params))) return;
       var f = h('div', { class: 'field' });
       var id = 'f_' + pd.key;
       f.appendChild(h('label', { for: id }, esc(pd.label)));
@@ -636,6 +638,7 @@
         item.params[pd.key] = v; val = v;
         if (isPipe || pd.key === 'd' || pd.key === 'V') editor.render();
         designChanged();
+        if (pd.key === 'grade') renderInspector();
       });
       ctl.appendChild(inp);
       if (pd.unit !== undefined) ctl.appendChild(h('span', { class: 'unit' }, esc(pd.unit)));
@@ -679,7 +682,14 @@
     }
     p.appendChild(row2);
     var cost = C.cost(type, Object.assign(C.defaults(type), item.params));
-    if (!item.locked || (item.editable && item.editable.length)) p.appendChild(h('p', { class: 'small muted' }, 'Cost: ' + cost));
+    if (!item.locked || (item.editable && item.editable.length)) {
+      var unchanged = item.existing && item.orig && Object.keys(item.orig).every(function (k) { return item.orig[k] === item.params[k]; });
+      p.appendChild(h('p', { class: 'small muted' }, unchanged ? 'Already in the ground: free unless you change it (replacing it costs ' + cost + ').' : 'Cost: ' + cost));
+    }
+    if (isPipe) {
+      var pd0 = C.designPressure(Object.assign(C.defaults('pipe'), item.params));
+      if (pd0 !== null) p.appendChild(h('p', { class: 'small' }, 'B31.8 design pressure: <b>' + fmt(pd0) + ' bar(g)</b>'));
+    }
   }
 
   function renderReadouts() {
@@ -701,6 +711,11 @@
       row('Reynolds number', Re > 0 ? Math.round(Re).toLocaleString() + (Re < 2000 ? ' (laminar)' : Re < 4000 ? ' (transition)' : ' (turbulent)') : '–');
       row('Friction factor f', Re > 0 ? fmt(f, 4) : '–');
       row('fL/D', Re > 0 ? fmt(f * L.pipe.L / L.pipe.D) : '–');
+      if (L.pDesign !== undefined) {
+        var pg = (Math.max(pa, pb) - net.pamb);
+        row('Pressure (higher end)', fmt(pg / 1e5) + ' bar(g)');
+        row('Design pressure', fmt(L.pDesign / 1e5) + ' bar(g)' + (pg > L.pDesign ? ' <span class="badge hot">exceeded</span>' : ''));
+      }
     } else {
       var c = editor.comp(sel.id), cn = net.compNodes[sel.id];
       if (!cn) { dl.innerHTML = '<dt>Not part of the last test.</dt><dd></dd>'; return; }

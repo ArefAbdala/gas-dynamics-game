@@ -26,7 +26,7 @@ Air, nitrogen, oxygen, helium and hydrogen.
 | Supply / Vent | Fixed-pressure boundaries (supply also fixes temperature) |
 | Tank | Control volume with mass and energy balances; optional natural-convection wall heat transfer; pressure rating checked every step |
 | Tee | Small control volume joining up to four lines |
-| Pipe | Isothermal compressible pipe equation `p₁² − p₂² = G² Z R T (fL/D + K + 1 + 2 ln(p₁/p₂))` with friction choking; Darcy *f* from 64/Re or Haaland; half the pipe volume is lumped at each end |
+| Pipe | Isothermal compressible pipe equation `p₁² − p₂² = G² Z R T (fL/D + K + 1 + 2 ln(p₁/p₂))` with friction choking; Darcy *f* from 64/Re or Haaland; half the pipe volume is lumped at each end. Optionally rated: give it a line-pipe grade, wall thickness and location class and its ASME B31.8 design pressure is checked every step (see below) |
 | Orifice | Isentropic nozzle flow through `C_d A`, choked or unchoked. The isentropic exponent is fitted so the choked flux equals the one obtained by integrating the real-gas isentrope (in the spirit of ISO 9300's real-gas C*) |
 | Valve | Orifice whose area ramps open or closed at a set time over a stroke time |
 | Regulator | Proportional (droop) regulator sensing its outlet pressure; scripted fail-open available to missions |
@@ -76,9 +76,28 @@ flowchart LR
 | 5 | Fail Safe | N₂ | Relief valve sizing for a failed-open regulator |
 | 6 | Long Haul | Air | Pipe friction and line sizing against cost |
 | 7 | Hydrogen Fueling | H₂ | Negative Joule–Thomson coefficient, precooling |
+| 8 | Code Line | N₂ | ASME B31.8 location classes and design pressure; regulator lock-up vs a fixed restriction |
 
 Stars: one for meeting every objective, two for staying within budget, three for coming
 in at or under par. Progress and each mission's diagram are saved in the browser.
+
+## Pipe rating (ASME B31.8)
+
+A pipe with a material is rated by the B31.8 steel pipe design formula
+
+$$
+P = \frac{2\,S\,t}{D}\,F\,E\,T
+$$
+
+with $S$ the specified minimum yield strength of the grade (API 5L Grade B to X70), $t$ the wall
+thickness, $D$ the outside diameter (inner diameter + $2t$) and $F$ the design factor of the
+location class (0.80, 0.72, 0.60, 0.50, 0.40). The game takes $E = 1$ (seamless) and $T = 1$
+(below 121 °C). $P$ is gauge; the higher of the pipe's two end pressures is checked against it every
+step, and an overpressure is logged like a vessel's. Missions can require a pipe to stay within it.
+In a mission, a pipe marked as already in the ground costs nothing until the player changes it.
+
+No Code text is reproduced here. For study notes and links to free editions of the Code, see the
+[ASME B31 study guide](https://arefabdala.github.io/ASME-B31/study/b31-8/).
 
 ## Verification
 
@@ -97,3 +116,7 @@ npm test          # Node ≥ 18, no install needed
 * Mass and first-law energy balance for a tank fill.
 * Regulator holding its set pressure while a bottle blows down.
 * Every mission's reference design earns 3 stars and its starting diagram does not pass.
+* B31.8 design pressure reproduces the study guide's worked example (NPS 24, X60, 0.375 in., Class 2:
+  1,125 psig) within 0.5 %. In Code Line, a straight connection and a fixed orifice both fail the
+  Class 3 rating (the orifice only after the customer shuts in), and relaying the Class 3 section
+  passes at 2 stars.
