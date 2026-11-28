@@ -6,8 +6,47 @@ simulation with real-gas properties. Missions set engineering objectives (hold a
 pressure, deliver a mass flow, fill a vessel in time without overheating it, survive a
 regulator failure) and a budget; a free-build sandbox lets you try anything.
 
-**Play:** open `index.html` in a browser (no build step, no dependencies, works offline),
+**Play:** open `index.html` in a browser (no build step, works offline),
 or visit the GitHub Pages site. Desktop and phones are supported.
+
+## Units
+
+Everything you see and type is in US gas units: pressures in **psia** (psi for a
+difference, psig for gauge, as in the B31 Codes), temperatures in **°R** (°F + 459.67) and
+gas flow in **scfm**, standard cubic feet per minute at **14.696 psia and 60 °F
+(519.67 °R)**. Lengths stay in mm and m, volumes in L. The solver works in SI internally;
+`src/units.js` converts at the edges, and designs saved in the older bar / °C units are
+converted when they load.
+
+## Suggested solutions
+
+Each mission's panel has a **Suggested solution** dropdown, hidden behind a button so it
+isn't a spoiler by accident. It walks through the reference design step by step with
+the sizing equations in psia, scfm and °R and the numbers plugged in (computed from the
+same gas model the solver uses), says what a test of it shows, and lists other options
+with the stars they earn, such as relaying the Class 3 section in Code Line (2 stars) or
+a relief valve in Pneumatic Test (2 stars). **Load this design** puts it on the diagram
+after a confirm. Reading the solution costs nothing, but runs of a loaded suggested design
+show their score without adding to your stars; reset to the starting diagram to play for
+stars again. `tests/solutions.test.js` checks that every reference design still earns 3
+stars, that each alternative scores what the text says, and that every figure the text
+quotes from a test run matches the solver.
+
+## Equations & sources
+
+Every part's Inspector has an **Equations & sources** dropdown. It shows the equations the
+solver uses for that part, written in psia, °R, lbm, ft and scfm with g<sub>c</sub> =
+32.174 lbm·ft/(lbf·s²), and a second line with the numbers from the moment selected on the
+timeline. Under it, every value the game fills in (surface roughness, discharge
+coefficients, heat transfer coefficient, droop, design factor and the hidden model
+constants) says where it comes from and why, marked as checked against a source, a
+cited standard value, a game assumption or just a starting value. The Mission panel has
+the same for the gas model. Equations are typeset with KaTeX 0.16.9, vendored in
+`vendor/katex` (MIT) and loaded only when a dropdown is opened. Each equation is written as short
+stacked lines so it fits the roughly 300 px panel on a phone without sideways scrolling
+(every static and live equation was typeset and measured at that width; the widest is
+about 270 px). The text lives in
+`src/reference.js`.
 
 ## Working gases
 
@@ -15,7 +54,7 @@ Air, nitrogen, oxygen, helium and hydrogen.
 
 | Property | Model |
 |---|---|
-| p–v–T | Peng–Robinson cubic equation of state. For He and H₂ the attraction exponent (and the He co-volume) are refitted to NIST densities at 100–700 bar. Densities are within about 3 % of NIST at the pressures used in the missions. |
+| p–v–T | Peng–Robinson cubic equation of state. For He and H₂ the attraction exponent (and the He co-volume) are refitted to NIST densities at 1,450–10,150 psia (100–700 bar). Densities are within about 3 % of NIST at the pressures used in the missions. |
 | Heat capacity | Ideal-gas cp(T) polynomials (Cengel & Boles, Table A-2c) plus Peng–Robinson departure functions, so u, h, cv, cp, the speed of sound and the Joule–Thomson coefficient are all real-gas values |
 | Viscosity | Sutherland's law |
 
@@ -84,7 +123,7 @@ flowchart LR
 
 | # | Mission | Gas | What it teaches |
 |---|---|---|---|
-| 1 | First Flow | Air | Choked orifice sizing |
+| 1 | First Flow | Air | Choked orifice sizing: deliver 50 scfm to atmosphere, read on a flow meter on the discharge line |
 | 2 | Steady Feed | N₂ | Choked flow is independent of back pressure |
 | 3 | Topping Off | N₂ | Fill heating, wall heat transfer, hot-fill pressure loss |
 | 4 | Pressurant | He | Regulators, droop, bottle blowdown |
@@ -108,7 +147,7 @@ $$
 with $S$ the specified minimum yield strength of the grade (API 5L Grade B to X70), $t$ the wall
 thickness, $D$ the outside diameter (inner diameter + $2t$) and $F$ the design factor of the
 location class (0.80, 0.72, 0.60, 0.50, 0.40). The game takes $E = 1$ (seamless) and $T = 1$
-(below 121 °C). $P$ is gauge; the higher of the pipe's two end pressures is checked against it every
+(at or below 250 °F). $P$ is in psig with $S$ in psi; the higher of the pipe's two end pressures is checked against it every
 step, and an overpressure is logged like a vessel's. Missions can require a pipe to stay within it.
 In a mission, a pipe marked as already in the ground costs nothing until the player changes it.
 
@@ -128,6 +167,11 @@ npm test          # Node ≥ 18, no install needed
 * Moody-chart friction factors; incompressible Darcy–Weisbach and Hagen–Poiseuille limits;
   friction choking.
 * Choked orifice mass flow against the textbook formula.
+* Unit conversions (psia, °R, scfm against the ideal-gas standard density) and the conversion
+  of designs saved in bar and °C.
+* Every part parameter has an explanation and source note; every equation typesets with
+  KaTeX; the equations with live numbers reproduce the solver's orifice flow and pipe
+  pressure drop in steady flow; the B31.8 line matches the worked example in psig.
 * Adiabatic tank blowdown against the closed-form isentropic solution.
 * Mass and first-law energy balance for a tank fill.
 * Regulator holding its set pressure while a bottle blows down.
