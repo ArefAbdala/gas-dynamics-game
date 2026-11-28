@@ -68,11 +68,13 @@ test('Code Line: a fixed orifice fails once the customer shuts in', () => {
   assert.ok(ev && ev.t > 200, 'overpressure comes after the customer valve shuts');
 });
 
-test('Code Line: relaying the Class 3 section with a heavier wall passes but costs more than par', () => {
+test('Code Line: relaying the Class 3 section with a heavier wall passes within budget but costs more than the regulator', () => {
   const d = M.solvedDesign(line, true);
   const { res } = run(line, d);
   res.forEach((r, i) => assert.ok(r.pass, `${line.objectives[i].label}: ${r.detail}`));
-  assert.equal(M.stars(line, res, M.designCost(d, C)), 2);
+  const cost = M.designCost(d, C);
+  assert.equal(M.stars(line, res, cost), M.MAX_STARS);
+  assert.ok(cost > M.designCost(M.solvedDesign(line), C), 'relay costs more than the reference design');
 });
 
 const ptest = M.MISSIONS.find(m => m.id === 'pneumatic-test');

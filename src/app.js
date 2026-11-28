@@ -54,12 +54,13 @@
   }
 
   /* ---------------- missions nav ---------------- */
-  function starsStr(n) { return '★★★'.slice(0, n) + '☆☆☆'.slice(0, 3 - n); }
+  // Older saves scored out of 3; anything above the current top counts as the top.
+  function starsStr(n) { n = Math.min(n, M.MAX_STARS); return '★★'.slice(0, n) + '☆☆'.slice(0, M.MAX_STARS - n); }
   function renderNav() {
     var nav = $('missions'); nav.innerHTML = '';
     var total = 0;
     ALL.forEach(function (m, i) {
-      var st = progress[m.id] || 0; if (!m.sandbox) total += st;
+      var st = Math.min(progress[m.id] || 0, M.MAX_STARS); if (!m.sandbox) total += st;
       var b = h('button', { 'aria-current': S.mission === m ? 'true' : 'false' });
       b.innerHTML = '<span class="m-num">' + (m.sandbox ? 'Free build' : 'Mission ' + (i + 1)) + '</span><span class="m-title"></span>' +
         (m.sandbox ? '<span class="m-num">any gas, any parts</span>' : '<span class="m-stars">' + starsStr(st) + '</span>');
@@ -67,7 +68,7 @@
       b.addEventListener('click', function () { loadMission(m); });
       nav.appendChild(b);
     });
-    $('total').textContent = '★ ' + total + ' / ' + M.MISSIONS.length * 3;
+    $('total').textContent = '★ ' + total + ' / ' + M.MISSIONS.length * M.MAX_STARS;
   }
 
   /* ---------------- design persistence ---------------- */
@@ -83,6 +84,7 @@
     stopRun(); stopPlacing();
     S.mission = m;
     S.design = restoreDesign(m);
+    disarmClearAll();
     S.net = null; S.results = null; S.finished = false; S.idx = -1; S.hints = 0;
     S.solShown = false; S.solOpen = false; S.solConfirm = false; S.solZoom = false;
     document.body.classList.toggle('sandbox', !!m.sandbox);
@@ -179,7 +181,7 @@
   function updateCost() {
     var c = M.designCost(S.design, C), m = S.mission;
     if (m.sandbox) { $('cost').innerHTML = 'Parts cost <b>' + c + '</b>'; return; }
-    $('cost').innerHTML = 'Cost <b class="' + (c > m.budget ? 'over' : '') + '">' + c + '</b> · budget ' + m.budget + ' · par ' + m.par;
+    $('cost').innerHTML = 'Cost <b class="' + (c > m.budget ? 'over' : '') + '">' + c + '</b> · budget ' + m.budget;
   }
 
   /* ---------------- instruments ---------------- */
@@ -254,11 +256,40 @@
     S.dtOut = S.dur / 400;
     S.running = true; S.finished = false; S.results = null; S.idx = -1;
     editor.readOnly = true;
-    $('runBtn').disabled = true; $('stopBtn').disabled = false;
+    runButtons(true);
     $('scrubBar').hidden = true;
     S.lastFrame = performance.now();
     requestAnimationFrame(tick);
     renderInspector(); renderSelBar();
+  }
+
+  function runButtons(running) {
+    $('runBtn').disabled = running; $('stopBtn').disabled = !running; $('clearAllBtn').disabled = running;
+    if (running) disarmClearAll();
+  }
+
+  // "Delete all" takes two taps: the first arms it for a few seconds, the second clears.
+  var clearArmed = null;
+  function disarmClearAll() {
+    clearTimeout(clearArmed); clearArmed = null;
+    var b = $('clearAllBtn'); b.textContent = '🗑 Delete all'; b.classList.remove('armed');
+  }
+  function clearAll() {
+    if (S.running) return;
+    var n = M.removableCount(S.design);
+    if (!n && !S.design.assisted) { disarmClearAll(); toast(S.mission.sandbox ? 'The diagram is already empty.' : 'Nothing to delete: only the mission\'s fixed parts are on the diagram.'); return; }
+    if (!clearArmed) {
+      var b = $('clearAllBtn'); b.classList.add('armed');
+      b.textContent = S.design.assisted ? 'Tap again to clear the suggested design' : 'Tap again to delete ' + n + (n === 1 ? ' item' : ' items');
+      clearArmed = setTimeout(disarmClearAll, 4000);
+      return;
+    }
+    disarmClearAll();
+    var wasAssisted = !!S.design.assisted;
+    S.design = M.clearedDesign(S.design, S.mission);
+    editor.setDesign(S.design, S.mission); renderSelBar(); designChanged();
+    toast(S.mission.sandbox ? 'Diagram cleared.' : wasAssisted ? 'Suggested design cleared. Your runs count toward your stars again.' :
+      'Deleted ' + n + (n === 1 ? ' item' : ' items') + '. The mission\'s fixed parts stay.');
   }
 
   function stopRun() {
@@ -266,7 +297,7 @@
     S.running = false;
     setTimeout(renderSelBar, 0);
     editor.readOnly = false;
-    $('runBtn').disabled = false; $('stopBtn').disabled = true;
+    runButtons(false);
     if (S.net && !S.finished) {
       S.idx = S.net.history.t.length - 1;
       evaluateObjectives(false);
@@ -286,7 +317,7 @@
     } catch (e) {
       toast(e.message);
       S.running = false; editor.readOnly = false;
-      $('runBtn').disabled = false; $('stopBtn').disabled = true;
+      runButtons(false);
       return;
     }
     S.idx = net.history.t.length - 1;
@@ -304,7 +335,7 @@
     S.running = false; S.finished = true;
     renderSelBar();
     editor.readOnly = false;
-    $('runBtn').disabled = false; $('stopBtn').disabled = true;
+    runButtons(false);
     evaluateObjectives(true);
     var m = S.mission;
     if (!m.sandbox) {
@@ -572,22 +603,13 @@
       renderGasModel(p, S.design.gas);
       p.appendChild(h('h3', null, 'How to build'));
       p.appendChild(h('p', { class: 'small muted' }, 'Tap a part to add it (or drag it onto the diagram). Drag from one port to another to lay a pipe, or tap one port then another. Select anything to edit it in the Inspector. Run a test to simulate the transient.'));
-      var row = h('div', { class: 'row' });
-      var clr = h('button', { class: 'danger' }, 'Clear diagram');
-      clr.addEventListener('click', function () {
-        if (S.running) return;
-        S.design.components = []; S.design.pipes = [];
-        editor.setDesign(S.design, m); designChanged();
-      });
-      row.appendChild(clr);
-      p.appendChild(row);
       return;
     }
     p.appendChild(h('h2', null, esc(m.title)));
     p.appendChild(h('p', null, esc(m.brief)));
     var cost = M.designCost(S.design, C);
     p.appendChild(h('div', { class: 'budget' }, '<span>Gas <b>' + esc(G.gas(m.gas).name) + '</b></span><span>Test <b>' + m.duration + ' s</b></span>' +
-      '<span>Cost <b class="' + (cost > m.budget ? 'over' : '') + '">' + cost + '</b> / budget ' + m.budget + ' / par ' + m.par + '</span>'));
+      '<span>Cost <b class="' + (cost > m.budget ? 'over' : '') + '">' + cost + '</b> / budget ' + m.budget + '</span>'));
     p.appendChild(h('h3', null, 'Objectives'));
     p.appendChild(h('ul', { class: 'objectives', id: 'objList' }));
     renderObjectivesOnly();
@@ -596,8 +618,7 @@
       var msg;
       if (!allPass) msg = 'Not yet. Check the failed objectives against the chart, adjust, and test again.';
       else if (st === 1) msg = 'All objectives met, but over budget. Can you do it with less?';
-      else if (st === 2) msg = 'Within budget. Par is lower still.';
-      else msg = 'Objectives met at or under par. Nicely engineered.';
+      else msg = 'All objectives met within budget. Nicely engineered.';
       if (S.design.assisted) msg = 'The suggested design scores ' + st + (st === 1 ? ' star' : ' stars') + ', but it does not count toward your record. Reset to the starting diagram to earn stars with your own design.';
       p.appendChild(h('div', { class: 'result ' + (allPass ? 'win' : 'lose') }, '<div class="stars">' + starsStr(st) + '</div><div>' + msg + '</div>'));
     }
@@ -844,7 +865,7 @@
     }
     p.appendChild(row2);
     var cost = C.cost(type, Object.assign(C.defaults(type), item.params));
-    if (!isPipe && C.isSensor(type)) p.appendChild(h('p', { class: 'small muted' }, 'Instruments are free: they never count toward cost or par.'));
+    if (!isPipe && C.isSensor(type)) p.appendChild(h('p', { class: 'small muted' }, 'Instruments are free: they never count toward cost.'));
     else if (!item.locked || (item.editable && item.editable.length)) {
       var unchanged = item.existing && item.orig && Object.keys(item.orig).every(function (k) { return item.orig[k] === item.params[k]; });
       p.appendChild(h('p', { class: 'small muted' }, unchanged ? 'Already in the ground: free unless you change it (replacing it costs ' + cost + ').' : 'Cost: ' + cost));
@@ -1162,6 +1183,7 @@
   /* ---------------- controls ---------------- */
   $('runBtn').addEventListener('click', startRun);
   $('stopBtn').addEventListener('click', stopRun);
+  $('clearAllBtn').addEventListener('click', clearAll);
   $('zoomIn').addEventListener('click', function () { editor.zoomBy(1.25); });
   $('zoomOut').addEventListener('click', function () { editor.zoomBy(0.8); });
   $('fitBtn').addEventListener('click', function () { editor.fit(); });

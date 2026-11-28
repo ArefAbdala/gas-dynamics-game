@@ -1,5 +1,5 @@
 // Suggested solutions: every mission has one, its equations render, the figures it
-// quotes from a test run match the solver, the reference design still earns 3 stars
+// quotes from a test run match the solver, the reference design still earns the top score
 // and each alternative scores what the explanation says.  Run: npm test
 'use strict';
 const test = require('node:test');
@@ -43,9 +43,9 @@ for (const m of M.MISSIONS) {
     }
   });
 
-  test(`"${m.title}": reference design earns 3 stars and matches what the explanation quotes`, () => {
+  test(`"${m.title}": reference design earns the top score and matches what the explanation quotes`, () => {
     const w = S.walkthrough(m), r = run(m, M.solvedDesign(m));
-    assert.equal(r.stars, 3);
+    assert.equal(r.stars, M.MAX_STARS);
     for (const c of w.checks) {
       const got = stat(r.net, c);
       assert.ok(Math.abs(got / c.approx - 1) <= c.tol, `${c.probe.id} ${c.probe.qty} ${c.at}: quoted ${c.approx}, solver ${got}`);

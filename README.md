@@ -18,6 +18,13 @@ gas flow in **scfm**, standard cubic feet per minute at **14.696 psia and 60 °F
 `src/units.js` converts at the edges, and designs saved in the older bar / °C units are
 converted when they load.
 
+## Delete all
+
+**🗑 Delete all** in the toolbar removes every part and pipe you placed, in a mission or the
+free build. It takes two taps: the first shows how many items it will delete, the second
+deletes them, and it disarms itself after a few seconds. A mission's fixed parts (🔒) and
+their settings stay. It is disabled while a test runs. `tests/clear.test.js` covers it.
+
 ## Suggested solutions
 
 Each mission's panel has a **Suggested solution** dropdown, hidden behind a button so it
@@ -26,12 +33,12 @@ design, with each part's key size and the parts and pipes it adds or changes in 
 (tap it to zoom in on a phone). It then walks through the reference design step by step with
 the sizing equations in psia, scfm and °R and the numbers plugged in (computed from the
 same gas model the solver uses), says what a test of it shows, and lists other options
-with the stars they earn, such as relaying the Class 3 section in Code Line (2 stars) or
-a relief valve in Pneumatic Test (2 stars). **Load this design** puts it on the diagram
+with the stars they earn, such as relaying the Class 3 section in Code Line or a relief
+valve in Pneumatic Test (both 2 stars, but dearer than the reference design). **Load this design** puts it on the diagram
 after a confirm. Reading the solution costs nothing, but runs of a loaded suggested design
 show their score without adding to your stars; reset to the starting diagram to play for
-stars again. `tests/solutions.test.js` checks that every reference design still earns 3
-stars, that each alternative scores what the text says, and that every figure the text
+stars again (or tap **Delete all**, which clears the suggested design). `tests/solutions.test.js`
+checks that every reference design still earns the top score, that each alternative scores what the text says, and that every figure the text
 quotes from a test run matches the solver.
 
 ## Equations & sources
@@ -138,8 +145,7 @@ flowchart LR
 | 8 | Code Line | N₂ | ASME B31.8 location classes and design pressure; regulator lock-up vs a fixed restriction |
 | 9 | Pneumatic Test | N₂ | ASME B31.3 pneumatic leak test window (1.1 to 1.33 × design), gauge vs absolute, burst disc sizing for a failed-open regulator |
 
-Stars: one for meeting every objective, two for staying within budget, three for coming
-in at or under par. Progress and each mission's diagram are saved in the browser.
+Stars: one for meeting every objective, two (the most) for also staying within budget. Progress and each mission's diagram are saved in the browser.
 
 ## Pipe rating (ASME B31.8)
 
@@ -180,7 +186,7 @@ npm test          # Node ≥ 18, no install needed
 * Adiabatic tank blowdown against the closed-form isentropic solution.
 * Mass and first-law energy balance for a tank fill.
 * Regulator holding its set pressure while a bottle blows down.
-* Every mission's reference design earns 3 stars and its starting diagram does not pass.
+* Every mission's reference design earns the top score and its starting diagram does not pass.
 * B31.8 design pressure reproduces the study guide's worked example (NPS 24, X60, 0.375 in., Class 2:
   1,125 psig) within 0.5 %. In Code Line, a straight connection and a fixed orifice both fail the
   Class 3 rating (the orifice only after the customer shuts in), and relaying the Class 3 section

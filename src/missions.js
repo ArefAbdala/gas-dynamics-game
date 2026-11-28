@@ -25,7 +25,7 @@
         'The pipes have pressure losses of their own. If you are a little low, a slightly larger bore or a shorter, fatter pipe helps.'
       ],
       parts: ['line', 'orifice', 'valve', 'junction'],
-      budget: 40, par: 20,
+      budget: 40,
       components: [
         { id: 'shop', type: 'supply', name: 'Shop air', x: 140, y: 240, locked: true, params: { p: 115, T: 528 } },
         { id: 'dis', type: 'line', name: 'Discharge line', x: 540, y: 240, locked: true, params: { L: 2, D: 25, eps: 45, K: 0.5 } },
@@ -54,7 +54,7 @@
         'The flow scales with the effective area CₑA. Use the first run to calibrate, then scale the area by the ratio of the flow you want to the flow you got.'
       ],
       parts: ['line', 'orifice', 'valve', 'junction', 'check'],
-      budget: 50, par: 25,
+      budget: 50,
       components: [
         { id: 'header', type: 'supply', name: 'N₂ header', x: 140, y: 240, locked: true, params: { p: 175, T: 528 } },
         { id: 'rcv', type: 'tank', name: 'Receiver', x: 640, y: 240, locked: true, params: { V: 200, p0: 14.696, T0: 528, mawp: 220, heat: 'natural' } },
@@ -82,7 +82,7 @@
         'The pressure that counts is the one at the end, after some cooling.'
       ],
       parts: ['line', 'orifice', 'valve', 'regulator', 'check', 'junction'],
-      budget: 80, par: 30,
+      budget: 80,
       components: [
         { id: 'bank', type: 'supply', name: 'Gas bank', x: 140, y: 240, locked: true, params: { p: 3000, T: 528 } },
         { id: 'acc', type: 'tank', name: 'Accumulator', x: 640, y: 240, locked: true, params: { V: 50, p0: 75, T0: 528, mawp: 3300, heat: 'natural' } },
@@ -111,7 +111,7 @@
         'Helium has a much higher speed of sound than air, so for the same area and pressure it passes less mass but far more volume.'
       ],
       parts: ['line', 'orifice', 'valve', 'regulator', 'check', 'junction', 'relief'],
-      budget: 180, par: 120,
+      budget: 180,
       components: [
         { id: 'btl', type: 'tank', name: 'He bottle', x: 140, y: 240, locked: true, params: { V: 40, p0: 4500, T0: 528, mawp: 5000, heat: 'natural' } },
         { id: 'thr', type: 'orifice', name: 'Thruster injector', x: 620, y: 240, locked: true, params: { d: 2.5, Cd: 0.8 } },
@@ -140,7 +140,7 @@
         'The relief must pass at least the failed-open flow at that pressure. Its line losses count too.'
       ],
       parts: ['line', 'relief', 'burst', 'orifice', 'valve', 'check', 'junction', 'vent'],
-      budget: 120, par: 75,
+      budget: 120,
       components: [
         { id: 'sup', type: 'supply', name: '600 psia supply', x: 100, y: 240, locked: true, params: { p: 600, T: 528 } },
         { id: 'reg', type: 'regulator', name: 'Regulator', x: 260, y: 240, locked: true, params: { set: 120, d: 3, droop: 5, failOpenAt: 20 } },
@@ -176,7 +176,7 @@
         'The tool draws more flow at higher inlet pressure, so the line and the tool interact. Iterate.'
       ],
       parts: [],
-      budget: 150, par: 125,
+      budget: 150,
       components: [
         { id: 'cmp', type: 'supply', name: 'Compressor', x: 120, y: 240, locked: true, params: { p: 130, T: 537 } },
         { id: 'tool', type: 'orifice', name: 'Tool', x: 660, y: 240, locked: true, params: { d: 5, Cd: 0.8 } },
@@ -202,7 +202,7 @@
         'The dispenser is at 6500 psia, above the tank rating, so the fill has to be stopped or limited somehow.'
       ],
       parts: ['line', 'orifice', 'valve', 'regulator', 'check', 'cooler', 'junction'],
-      budget: 260, par: 215,
+      budget: 260,
       components: [
         { id: 'disp', type: 'supply', name: 'Dispenser', x: 120, y: 240, locked: true, params: { p: 6500, T: 528 } },
         { id: 'car', type: 'tank', name: 'Vehicle tank', x: 700, y: 240, locked: true, params: { V: 120, p0: 300, T0: 528, mawp: 6340, heat: 'natural' } },
@@ -234,7 +234,7 @@
         'A regulator droops as flow rises, so set it too low and the customer goes short. Relaying the Class 3 section with a heavier wall also works. Compare the cost.'
       ],
       parts: ['line', 'regulator', 'relief', 'orifice', 'valve', 'check', 'junction'],
-      budget: 4200, par: 200,
+      budget: 4200,
       components: [
         { id: 'cs', type: 'supply', name: 'Compressor station', x: 100, y: 240, locked: true, params: { p: 1160, T: 519 } },
         { id: 'hdr', type: 'junction', name: 'Line inlet', x: 320, y: 240, locked: true, params: {} },
@@ -280,7 +280,7 @@
         'Once it ruptures, the disc must pass more than the failed regulator delivers. Read that flow from a run without protection. The pipes to and from the disc count too: a thin vent line chokes it.'
       ],
       parts: ['line', 'burst', 'relief', 'valve', 'orifice', 'check', 'junction', 'vent'],
-      budget: 120, par: 45,
+      budget: 120,
       components: [
         { id: 'cart', type: 'supply', name: 'N₂ test cart', x: 100, y: 240, locked: true, params: { p: 3000, T: 528 } },
         { id: 'reg', type: 'regulator', name: 'Test regulator', x: 280, y: 240, locked: true, editable: ['set'], params: { set: 115, d: 2.5, droop: 5, failOpenAt: 240 } },
@@ -333,6 +333,28 @@
       d.components.concat(d.pipes).forEach(function (x) { if (x.id === id) Object.assign(x.params, ed[id]); });
     });
     return d;
+  }
+
+  // "Delete all": every part and pipe the player can remove goes; the mission's fixed
+  // parts and pipes stay. A suggested design on the diagram is cleared back to the
+  // mission's own fixed parts and settings, so none of the suggestion is left behind.
+  function clearedDesign(d, m) {
+    var base = d.assisted && m && !m.sandbox ? startingDesign(m) : d;
+    var out = {};
+    Object.keys(base).forEach(function (k) { out[k] = base[k]; });
+    delete out.assisted;
+    var keep = {};
+    out.components = base.components.filter(function (c) { return c.locked; });
+    out.components.forEach(function (c) { keep[c.id] = 1; });
+    out.pipes = base.pipes.filter(function (p) { return p.locked && keep[p.a.c] && keep[p.b.c]; });
+    out.pipes.forEach(function (p) { keep[p.id] = 1; });
+    out.components.forEach(function (c) { if (c.at && !(keep[c.at.c] || keep[c.at.pipe])) c.at = null; });
+    return out;
+  }
+
+  // How many parts and pipes "Delete all" would remove.
+  function removableCount(d) {
+    return d.components.filter(function (c) { return !c.locked; }).length + d.pipes.filter(function (p) { return !p.locked; }).length;
   }
 
   /* ---------- objectives ---------- */
@@ -447,11 +469,11 @@
     return c;
   }
 
-  // Stars: 1 = all objectives met, 2 = also within budget, 3 = also at or below par.
+  // Stars: 1 = all objectives met, 2 (the most) = also within budget.
+  var MAX_STARS = 2;
   function stars(m, results, cost) {
     if (!results.every(function (r) { return r.pass; })) return 0;
-    if (cost > m.budget) return 1;
-    return cost <= m.par ? 3 : 2;
+    return cost > m.budget ? 1 : 2;
   }
 
   // Rebuild a saved design on top of the mission's current fixed parts, keeping the
@@ -492,7 +514,8 @@
   }
 
   var api = { mergeDesign: mergeDesign, signature: signature, restoreDesign: restoreDesign, MISSIONS: MISSIONS, SANDBOX: SANDBOX, startingDesign: startingDesign, solvedDesign: solvedDesign,
-    evaluate: evaluate, probeSeries: probeSeries, toDisplay: toDisplay, UNITS: UNITS, designCost: designCost, stars: stars };
+    clearedDesign: clearedDesign, removableCount: removableCount,
+    evaluate: evaluate, probeSeries: probeSeries, toDisplay: toDisplay, UNITS: UNITS, designCost: designCost, stars: stars, MAX_STARS: MAX_STARS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GSMissions = api;
 })(this);

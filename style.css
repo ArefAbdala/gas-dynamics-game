@@ -34,6 +34,7 @@ button:hover:not(:disabled) { border-color: #3b4d6a; }
 button:disabled { opacity: 0.45; cursor: default; }
 button.primary { background: #135c74; border-color: #1d7f9e; font-weight: 650; }
 button.danger { border-color: #6b2b33; color: #ffb3b3; }
+button.danger.armed { background: #6b2b33; color: #fff; border-color: #ff6b6b; }
 select, input[type=number], input[type=text] {
   background: #0f1520; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; min-height: 34px;
 }

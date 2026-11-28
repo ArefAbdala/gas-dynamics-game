@@ -1,4 +1,4 @@
-// Every mission must be solvable (reference design earns 3 stars) and must not be
+// Every mission must be solvable (reference design earns the top score) and must not be
 // solved by its starting diagram.  Run: npm test
 'use strict';
 const test = require('node:test');
@@ -14,11 +14,11 @@ function run(m, design) {
 }
 
 for (const m of M.MISSIONS) {
-  test(`mission "${m.title}": reference design earns 3 stars`, () => {
+  test(`mission "${m.title}": reference design earns the top score`, () => {
     const d = M.solvedDesign(m);
     const res = run(m, d);
     res.forEach((r, i) => assert.ok(r.pass, `${m.objectives[i].label}: ${r.detail}`));
-    assert.equal(M.stars(m, res, M.designCost(d, C)), 3);
+    assert.equal(M.stars(m, res, M.designCost(d, C)), M.MAX_STARS);
   });
   test(`mission "${m.title}": starting diagram does not pass`, () => {
     const res = run(m, M.startingDesign(m));
