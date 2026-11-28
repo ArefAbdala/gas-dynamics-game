@@ -217,6 +217,87 @@
           { id: 'p2', a: { c: 'hx', p: 'out' }, b: { c: 'o1', p: 'in' }, params: { L: 1, D: 6 } },
           { id: 'p3', a: { c: 'o1', p: 'out' }, b: { c: 'car', p: 'w' }, params: { L: 1, D: 6 } }]
       }
+    },
+    {
+      id: 'code-line', title: 'Code Line', gas: 'n2', duration: 260,
+      brief: 'A 600 m steel line runs from the compressor station to a customer. A housing estate has gone up beside its last 200 m, so that section is now Location Class 3 under ASME B31.8 and its design pressure has fallen below the station\'s 80 bar. Reconnect the station so the customer still gets at least 1.4 kg/s, and keep both sections within their design pressure, also after the customer shuts its valve at 200 s. (Manifold has no natural gas yet, so nitrogen stands in.)',
+      concept: 'B31.8 gives the design pressure of steel gas pipe as P = (2 S t / D) × F × E × T, where S is the specified minimum yield strength, t the wall thickness and D the outside diameter. Here E and T are both 1 (seamless pipe, below 121 °C). The design factor F falls as more people live near the line: 0.72 in open country (Class 1 Division 2), 0.50 in suburban Class 3. When the class along a line changes, the operator lowers the operating pressure or replaces that section with heavier pipe. A fixed restriction lowers the pressure only while gas flows: once the customer stops drawing, the line packs up to full station pressure. A regulator locks up at its set pressure, so it holds the limit with no flow at all.',
+      ref: { label: 'B31.8 study notes: location classes and the design formula', url: 'https://arefabdala.github.io/ASME-B31/study/b31-8/' },
+      hints: [
+        'Select each line section and read its design pressure. Which one sets the limit now?',
+        'Design pressures are gauge, and regulator set points are absolute: add about 1 bar. The regulator must lock up at or below the weakest section\'s limit.',
+        'A regulator droops as flow rises, so set it too low and the customer goes short. Relaying the Class 3 section with a heavier wall also works. Compare the cost.'
+      ],
+      parts: ['line', 'regulator', 'relief', 'orifice', 'valve', 'check', 'junction'],
+      budget: 4200, par: 200,
+      components: [
+        { id: 'cs', type: 'supply', name: 'Compressor station', x: 100, y: 240, locked: true, params: { p: 80, T: 15 } },
+        { id: 'hdr', type: 'junction', name: 'Line inlet', x: 320, y: 240, locked: true, params: {} },
+        { id: 'mp', type: 'junction', name: 'Estate boundary', x: 520, y: 240, locked: true, params: {} },
+        { id: 'cust', type: 'valve', name: 'Customer valve', x: 700, y: 240, locked: true, params: { d: 15, Cd: 0.62, init: 'open', tAct: 200, stroke: 2 } },
+        { id: 'atm', type: 'vent', name: 'Customer', x: 840, y: 240, locked: true, params: { p: 1.013 } },
+        { id: 'PT-1', type: 'pt', name: 'PT-1', x: 320, y: 130, locked: true, at: { c: 'hdr' }, params: {} },
+        { id: 'PT-2', type: 'pt', name: 'PT-2', x: 520, y: 130, locked: true, at: { c: 'mp' }, params: {} },
+        { id: 'FM-1', type: 'fm', name: 'FM-1', x: 700, y: 130, locked: true, at: { c: 'cust' }, params: {} }
+      ],
+      pipes: [
+        { id: 'seg1', a: { c: 'hdr', p: 'e' }, b: { c: 'mp', p: 'w' }, locked: true, existing: true, editable: ['grade', 't'],
+          params: { L: 400, D: 108.2, eps: 45, K: 0.5, grade: 'b', t: 3.05, F: '0.72' } },
+        { id: 'seg2', a: { c: 'mp', p: 'e' }, b: { c: 'cust', p: 'in' }, locked: true, existing: true, editable: ['grade', 't'],
+          params: { L: 200, D: 108.2, eps: 45, K: 0.5, grade: 'b', t: 3.05, F: '0.5' } },
+        { id: 'tail', a: { c: 'cust', p: 'out' }, b: { c: 'atm', p: 'in' }, locked: true, params: { L: 1, D: 50 } }
+      ],
+      objectives: [
+        { type: 'band', label: 'FM-1 (customer valve) at least 1.4 kg/s from 150 s to 199 s', probe: { id: 'FM-1', qty: 'mdot' }, min: 1400, max: 5000, from: 150, to: 199 },
+        { type: 'rated', label: 'Pipe from Line inlet to Estate boundary (Class 1) within its design pressure', probe: { id: 'seg1' } },
+        { type: 'rated', label: 'Pipe from Estate boundary to Customer valve (Class 3) within its design pressure', probe: { id: 'seg2' } }
+      ],
+      solution: {
+        components: [{ id: 'r1', type: 'regulator', x: 210, y: 240, params: { set: 64, d: 20, droop: 5 } }],
+        pipes: [{ id: 'p1', a: { c: 'cs', p: 'out' }, b: { c: 'r1', p: 'in' }, params: { L: 2, D: 50 } },
+          { id: 'p2', a: { c: 'r1', p: 'out' }, b: { c: 'hdr', p: 'w' }, params: { L: 2, D: 50 } }]
+      },
+      // The other fix B31.8 allows: relay the Class 3 section with a heavier wall. It works but costs far more.
+      altSolution: {
+        components: [],
+        pipes: [{ id: 'p1', a: { c: 'cs', p: 'out' }, b: { c: 'hdr', p: 'w' }, params: { L: 5, D: 50 } }],
+        edits: { seg2: { t: 4 } }
+      }
+    },
+    {
+      id: 'pneumatic-test', title: 'Pneumatic Test', gas: 'n2', duration: 300,
+      brief: 'A new process spool, designed for 10 bar(g) under ASME B31.3, has to be leak tested with nitrogen. Bring it into the pneumatic test window, 11.0 to 13.3 bar(g), and hold it there. The test regulator has a worn seat and will fail wide open at 240 s: make sure the spool never goes above 13.3 bar(g).',
+      concept: 'B31.3 lets a system be leak tested with gas instead of water, at no less than 1.1 times its design pressure and no more than 1.33 times, with extra precautions. Those precautions matter because a gas test stores far more energy than a water test: gas is compressible, so the spool holds a charge that a rupture would release at once. Watch your units too. Design and test pressures are gauge, the regulator is set in absolute bar, and a burst disc ruptures on the pressure difference across it, which here is the gauge pressure in the spool.',
+      ref: { label: 'B31.3 study notes: fluid service and leak tests', url: 'https://arefabdala.github.io/ASME-B31/study/b31-3-b31-12/' },
+      hints: [
+        'Convert first: 11.0 to 13.3 bar(g) is about 12.0 to 14.3 bar(a). Where should the regulator lock up?',
+        'When the regulator fails open, the spool climbs fast. A burst disc to atmosphere has to rupture above the hold pressure but below the 1.33 limit.',
+        'Once it ruptures, the disc must pass more than the failed regulator delivers. Read that flow from a run without protection. The pipes to and from the disc count too: a thin vent line chokes it.'
+      ],
+      parts: ['line', 'burst', 'relief', 'valve', 'orifice', 'check', 'junction', 'vent'],
+      budget: 120, par: 45,
+      components: [
+        { id: 'cart', type: 'supply', name: 'N₂ test cart', x: 100, y: 240, locked: true, params: { p: 200, T: 20 } },
+        { id: 'reg', type: 'regulator', name: 'Test regulator', x: 280, y: 240, locked: true, editable: ['set'], params: { set: 8, d: 2.5, droop: 5, failOpenAt: 240 } },
+        { id: 'spool', type: 'tank', name: 'Spool under test', x: 520, y: 240, locked: true, params: { V: 400, p0: 1.013, T0: 20, mawp: 14.3, heat: 'natural' } },
+        { id: 'PT-1', type: 'pt', name: 'PT-1', x: 660, y: 150, locked: true, at: { c: 'spool' }, params: {} }
+      ],
+      pipes: [
+        { id: 't1', a: { c: 'cart', p: 'out' }, b: { c: 'reg', p: 'in' }, locked: true, params: { L: 2, D: 6 } },
+        { id: 't2', a: { c: 'reg', p: 'out' }, b: { c: 'spool', p: 'w' }, locked: true, params: { L: 3, D: 10 } }
+      ],
+      objectives: [
+        { type: 'reach', label: 'PT-1 (spool) reaches 11.0 bar(g) (12.0 bar(a)) within 120 s', probe: { id: 'PT-1', qty: 'p' }, min: 12.0, by: 120 },
+        { type: 'band', label: 'PT-1 (spool) held at 11.0 to 13.3 bar(g) from 120 s to 235 s', probe: { id: 'PT-1', qty: 'p' }, min: 12.0, max: 14.3, from: 120, to: 235 },
+        { type: 'limit', label: 'PT-1 (spool) never above 1.33 × design, 13.3 bar(g) (14.3 bar(a))', probe: { id: 'PT-1', qty: 'p' }, max: 14.3 }
+      ],
+      solution: {
+        components: [{ id: 'bd', type: 'burst', x: 520, y: 80, params: { dp: 12.5, d: 20 } },
+          { id: 'v1', type: 'vent', x: 680, y: 80, params: { p: 1.013 } }],
+        pipes: [{ id: 'p1', a: { c: 'spool', p: 'n' }, b: { c: 'bd', p: 'in' }, params: { L: 0.5, D: 25 } },
+          { id: 'p2', a: { c: 'bd', p: 'out' }, b: { c: 'v1', p: 'in' }, params: { L: 0.5, D: 25 } }],
+        edits: { reg: { set: 12.6 } }
+      }
     }
   ];
 
@@ -231,11 +312,14 @@
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
   function startingDesign(m) {
-    return { gas: m.gas, duration: m.duration, components: clone(m.components), pipes: clone(m.pipes) };
+    var d = { gas: m.gas, duration: m.duration, components: clone(m.components), pipes: clone(m.pipes) };
+    // pipes already in the ground are paid for only if the player changes them
+    d.pipes.forEach(function (x) { if (x.existing) x.orig = clone(x.params); });
+    return d;
   }
 
-  function solvedDesign(m) {
-    var d = startingDesign(m), s = m.solution || { components: [], pipes: [] };
+  function solvedDesign(m, alt) {
+    var d = startingDesign(m), s = (alt ? m.altSolution : m.solution) || { components: [], pipes: [] };
     d.components = d.components.concat(clone(s.components));
     d.pipes = d.pipes.concat(clone(s.pipes));
     var ed = s.edits || {};
@@ -277,8 +361,20 @@
 
   // Evaluate one objective. `final` = the test ran to its full duration.
   function evaluate(obj, net, final) {
-    var t = net.history.t, v = probeSeries(net, obj.probe), u = UNITS[obj.probe.qty];
     var r = { pass: false, status: 'pending', detail: '' };
+    if (obj.type === 'rated') {
+      // a rated pipe must stay at or below its B31 design pressure for the whole test
+      var li = net.pipeLink[obj.probe.id] !== undefined ? net.pipeLink[obj.probe.id] : net.compLink[obj.probe.id];
+      var L = li === undefined ? null : net.links[li];
+      if (!L) { r.status = 'fail'; r.detail = 'Pipe not found'; return r; }
+      if (L.pDesign === undefined) { r.status = 'fail'; r.detail = 'This pipe has no material, so it has no design pressure'; return r; }
+      var peak = (L.pMax - net.pamb) / 1e5, limit = L.pDesign / 1e5;
+      r.detail = 'Peak ' + fmt(peak) + ' bar(g), design pressure ' + fmt(limit) + ' bar(g)';
+      if (peak > limit) { r.status = 'fail'; return r; }
+      if (final) { r.pass = true; r.status = 'pass'; }
+      return r;
+    }
+    var t = net.history.t, v = probeSeries(net, obj.probe), u = UNITS[obj.probe.qty];
     if (!v) { r.status = 'fail'; r.detail = 'Probe not found'; return r; }
     var tNow = t[t.length - 1];
     if (obj.type === 'band') {
@@ -332,11 +428,16 @@
     return r;
   }
 
+  function sameParams(a, b) {
+    return Object.keys(a).concat(Object.keys(b)).every(function (k) { return a[k] === b[k]; });
+  }
+
   // Build cost of a design: player-placed parts only (locked mission parts are free).
   function designCost(design, Comp) {
     var c = 0;
     design.components.forEach(function (x) { if (!x.locked) c += Comp.cost(x.type, Object.assign(Comp.defaults(x.type), x.params)); });
     design.pipes.forEach(function (x) {
+      if (x.existing && x.orig && sameParams(x.params, x.orig)) return;
       if (!x.locked || (x.editable && x.editable.length)) c += Comp.cost('pipe', Object.assign(Comp.defaults('pipe'), x.params));
     });
     return c;

@@ -67,6 +67,7 @@ test('every mission objective reads a fixed, attached instrument of the right ki
   for (const m of M.MISSIONS) {
     const d = M.startingDesign(m);
     for (const o of m.objectives) {
+      if (o.type === 'rated') { assert.ok(d.pipes.some(p => p.id === o.probe.id), `${m.id}: rated pipe`); continue; }
       const s = d.components.find(c => c.id === o.probe.id);
       assert.ok(s && C.isSensor(s.type) && s.locked, `${m.id}: ${o.label}`);
       assert.equal(C.CATALOG[s.type].qty, o.probe.qty, `${m.id}: ${o.label}`);

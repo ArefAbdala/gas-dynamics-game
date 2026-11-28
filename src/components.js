@@ -150,13 +150,48 @@
     return true;
   }
 
+  // Line pipe grades for the B31 pressure rating: specified minimum yield strength
+  // (API 5L values, 1 ksi = 6.895 MPa). 'none' leaves the pipe unrated.
+  var GRADES = {
+    none: { label: 'Unrated', smys: 0 },
+    b: { label: 'API 5L Grade B (SMYS 241 MPa)', smys: 241 },
+    x42: { label: 'API 5L X42 (SMYS 290 MPa)', smys: 290 },
+    x52: { label: 'API 5L X52 (SMYS 359 MPa)', smys: 359 },
+    x60: { label: 'API 5L X60 (SMYS 414 MPa)', smys: 414 },
+    x70: { label: 'API 5L X70 (SMYS 483 MPa)', smys: 483 }
+  };
+  // B31.8 design factor by location class.
+  var DESIGN_FACTORS = [['0.8', 'Class 1 Div. 1 (F 0.80)'], ['0.72', 'Class 1 Div. 2 (F 0.72)'],
+    ['0.6', 'Class 2 (F 0.60)'], ['0.5', 'Class 3 (F 0.50)'], ['0.4', 'Class 4 (F 0.40)']];
+
   var PIPE_PARAMS = [
     { key: 'L', label: 'Length', unit: 'm', min: 0.05, max: 2000, step: 0.05, def: 1 },
     { key: 'D', label: 'Inner diameter', unit: 'mm', min: 0.5, max: 300, step: 0.1, def: 8 },
     { key: 'eps', label: 'Wall roughness', unit: 'µm', min: 0, max: 500, step: 0.5, def: 15 },
-    { key: 'K', label: 'Fittings loss K', unit: '', min: 0, max: 50, step: 0.1, def: 0.5 }
+    { key: 'K', label: 'Fittings loss K', unit: '', min: 0, max: 50, step: 0.1, def: 0.5 },
+    { key: 'grade', label: 'Material', type: 'select', options: Object.keys(GRADES).map(function (k) { return [k, GRADES[k].label]; }), def: 'none' },
+    { key: 't', label: 'Wall thickness', unit: 'mm', min: 0.5, max: 40, step: 0.05, def: 2, rated: true },
+    { key: 'F', label: 'Location class', type: 'select', options: DESIGN_FACTORS, def: '0.72', rated: true }
   ];
-  function pipeCost(p) { return Math.round(2 + p.L * (0.4 + 0.08 * p.D)); }
+
+  function isRated(p) { return !!p.grade && p.grade !== 'none' && !!GRADES[p.grade]; }
+
+  // B31.8 steel pipe design pressure P = (2 S t / D) F E T, in bar gauge, with D the
+  // outside diameter (inner diameter + 2 t). E = 1 (seamless) and T = 1 (below 121 °C).
+  // Returns null for an unrated pipe.
+  function designPressure(p) {
+    if (!isRated(p)) return null;
+    var S = GRADES[p.grade].smys * 10, OD = p.D + 2 * p.t; // MPa -> bar
+    return 2 * S * p.t / OD * parseFloat(p.F);
+  }
+
+  // Unrated pipe: a generic cost. Rated steel pipe adds its steel mass (kg/m), so a
+  // heavier wall costs more.
+  function pipeCost(p) {
+    var perM = 0.4 + 0.08 * p.D;
+    if (isRated(p)) perM += 7850 * Math.PI * p.t * (p.D + p.t) * 1e-6;
+    return Math.round(2 + p.L * perM);
+  }
   CATALOG.line.params = PIPE_PARAMS.map(function (q) { return Object.assign({}, q, q.key === 'L' ? { def: 5 } : {}); });
 
   var PALETTE = ['supply', 'vent', 'tank', 'line', 'junction', 'orifice', 'valve', 'check', 'regulator', 'relief', 'burst', 'cooler'];
@@ -183,7 +218,7 @@
   }
 
   var api = { CATALOG: CATALOG, PIPE_PARAMS: PIPE_PARAMS, PALETTE: PALETTE, INSTRUMENTS: INSTRUMENTS, isSensor: isSensor, canAttach: canAttach, defaults: defaults,
-    paramList: paramList, cost: cost, portPos: portPos, portDir: portDir };
+    GRADES: GRADES, isRated: isRated, designPressure: designPressure, paramList: paramList, cost: cost, portPos: portPos, portDir: portDir };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GSComponents = api;
 })(this);
