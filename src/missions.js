@@ -116,7 +116,7 @@
       parts: ['line', 'orifice', 'valve', 'regulator', 'check', 'junction', 'relief'],
       budget: 260, par: 215,
       components: [
-        { id: 'btl', type: 'rack', name: 'He K-bottle rack', x: 140, y: 240, locked: true, paid: true, editable: ['n'], params: { n: 2, Vw: 43.9, p0: 2279.7, T0: 529.67, heat: 'natural' } },
+        { id: 'btl', type: 'rack', name: 'He K-bottle rack', x: 140, y: 240, locked: true, paid: true, editable: ['n'], params: { n: 2, Vw: 1.55, p0: 2279.7, T0: 529.67, heat: 'natural' } },
         { id: 'thr', type: 'orifice', name: 'Thruster injector', x: 620, y: 240, locked: true, params: { d: 2.5, Cd: 0.8 } },
         { id: 'amb', type: 'vent', name: 'Exhaust', x: 780, y: 240, locked: true, params: { p: 14.696 } },
         { id: 'PT-1', type: 'pt', name: 'PT-1', x: 560, y: 130, locked: true, at: { c: 'thr', p: 'in' }, params: {} }
@@ -320,7 +320,7 @@
       parts: ['line', 'regulator', 'orifice', 'valve', 'check', 'junction'],
       budget: 280, par: 240,
       components: [
-        { id: 'rack', type: 'rack', name: 'N₂ K-bottle rack', x: 120, y: 240, locked: true, paid: true, editable: ['n'], params: { n: 2, Vw: 43.9, p0: 2279.7, T0: 529.67, heat: 'natural' } },
+        { id: 'rack', type: 'rack', name: 'N₂ K-bottle rack', x: 120, y: 240, locked: true, paid: true, editable: ['n'], params: { n: 2, Vw: 1.55, p0: 2279.7, T0: 529.67, heat: 'natural' } },
         { id: 'noz', type: 'orifice', name: 'Sonic nozzle', x: 500, y: 240, locked: true, editable: ['d'], params: { d: 4, Cd: 0.62 } },
         { id: 'enc', type: 'vent', name: 'Enclosure (15 psig)', x: 800, y: 240, locked: true, params: { p: 29.7 } },
         { id: 'FM-1', type: 'fm', name: 'FM-1', x: 500, y: 110, locked: true, at: { c: 'noz' }, params: {} },

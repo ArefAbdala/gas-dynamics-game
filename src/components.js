@@ -33,7 +33,7 @@
       w: 80, h: 80, ports: { out: [40, 0] }, node: 'volume',
       params: [
         { key: 'n', label: 'Number of bottles', unit: '', min: 1, max: 48, step: 1, def: 6 },
-        { key: 'Vw', label: 'Water volume per bottle', unit: 'L', min: 1, max: 500, step: 0.1, def: 43.9 },
+        { key: 'Vw', label: 'Water volume per bottle', unit: 'ft³', min: 0.05, max: 20, step: 0.01, def: 1.55 },
         { key: 'p0', label: 'Fill pressure', unit: 'psia', min: 15, max: 13000, step: 0.1, def: 2279.7 },
         { key: 'T0', label: 'Fill temperature', unit: '°R', min: 380, max: 760, step: 0.01, def: 529.67 },
         { key: 'heat', label: 'Wall heat transfer', type: 'select', options: [['adiabatic', 'None (adiabatic)'], ['natural', 'Natural convection']], def: 'natural' }
@@ -190,7 +190,7 @@
 
   // Standard K (size 200) cylinder, Airgas specialty gas cylinder chart: DOT 3AA2265,
   // 9 in x 51 in nominal (outside, without valve and cap), 1.55 ft3 (43.9 L) internal volume.
-  var K_BOTTLE = { OD_IN: 9, H_IN: 51, V_L: 43.9, SERVICE_PSIG: 2265 };
+  var K_BOTTLE = { OD_IN: 9, H_IN: 51, V_FT3: 1.55, SERVICE_PSIG: 2265 };
   // Outside wall area of one bottle (m^2): side plus both ends, as a plain cylinder.
   function bottleArea() {
     var D = K_BOTTLE.OD_IN * U.IN, H = K_BOTTLE.H_IN * U.IN;

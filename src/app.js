@@ -1109,7 +1109,7 @@
     function scf(kg) { return fmt(kg / U.rhoStd(g.id) / U.FT3) + ' scf (' + fmt(kg / U.LBM) + ' lbm)'; }
     function rackRows(c, nd, k, p, T, r, st) {
       var m = r * nd.V, m0 = g.density(H.p[k][0], H.T[k][0]) * nd.V, rv = net.reserve(c.id, i);
-      row('Bottles', nd.bottles + ' × ' + fmt(nd.V / nd.bottles * 1000, 1) + ' L water volume');
+      row('Bottles', nd.bottles + ' × ' + fmt(nd.V / nd.bottles / U.FT3, 2) + ' ft³ = ' + fmt(nd.V / U.FT3, 2) + ' ft³ water volume');
       row('Gas at start', scf(m0));
       row('Gas left', scf(m) + ', Z ' + fmt(st.Z, 3));
       row('Used so far', scf(m0 - m));

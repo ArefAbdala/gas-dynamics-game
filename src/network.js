@@ -78,7 +78,7 @@
       } else if (c.type === 'rack') {
         // the bottles are manifolded together: one lumped volume of n water volumes
         var nb = Math.max(1, Math.round(P.n));
-        compNodes[c.id] = { main: addNode({ fixed: false, comp: c.id, V: nb * P.Vw / 1000, p: P.p0 * PSI, T: rk(P.T0),
+        compNodes[c.id] = { main: addNode({ fixed: false, comp: c.id, V: nb * P.Vw * U.FT3, p: P.p0 * PSI, T: rk(P.T0),
           hA: P.heat === 'natural' ? H_NATURAL * nb * Comp.bottleArea() : 0, rack: true, bottles: nb }) };
       } else if (c.type === 'junction') {
         compNodes[c.id] = { main: addNode({ fixed: false, comp: c.id, V: V_TEE, p: self.pamb, T: self.Tamb, hA: 0 }) };

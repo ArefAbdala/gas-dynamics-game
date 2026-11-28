@@ -1,6 +1,6 @@
 # Manifold: a pressurized gas system lab
 
-Build gas systems from supplies, tanks, pipes, orifices, valves, regulators, relief
+Build gas systems from supplies, K-bottle racks, tanks, pipes, orifices, valves, regulators, relief
 valves, check valves, burst discs and heat exchangers, then run a **test**: a transient
 simulation with real-gas properties. Missions set engineering objectives (hold a
 pressure, deliver a mass flow, fill a vessel in time without overheating it, survive a
@@ -14,7 +14,7 @@ or visit the GitHub Pages site. Desktop and phones are supported.
 Everything you see and type is in US gas units: pressures in **psia** (psi for a
 difference, psig for gauge, as in the B31 Codes), temperatures in **°R** (°F + 459.67) and
 gas flow in **scfm**, standard cubic feet per minute at **14.696 psia and 60 °F
-(519.67 °R)**. Lengths stay in mm and m, volumes in L. The solver works in SI internally;
+(519.67 °R)**. Lengths stay in mm and m, volumes in L, except the K-bottle rack, whose water volume is in ft³. The solver works in SI internally;
 `src/units.js` converts at the edges, and designs saved in the older bar / °C units are
 converted when they load.
 
@@ -74,7 +74,8 @@ Air, nitrogen, oxygen, helium and hydrogen.
 
 | Part | Model |
 |---|---|
-| Supply / Vent | Fixed-pressure boundaries (supply also fixes temperature) |
+| Supply / Vent | Fixed-pressure boundaries (supply also fixes temperature): an endless supply |
+| K-bottle rack | A finite supply: n size 200 (K) cylinders on one header, treated as one volume of n × 1.55 ft³ with mass and energy balances, so the rack's pressure and temperature fall as it blows down. Its gas is counted in scf from the real-gas density at its pressure and temperature (see below) |
 | Tank | Control volume with mass and energy balances; optional natural-convection wall heat transfer; pressure rating checked every step |
 | Tee | Small control volume joining up to four lines |
 | Pipe | Isothermal compressible pipe equation `p₁² − p₂² = G² Z R T (fL/D + K + 1 + 2 ln(p₁/p₂))` with friction choking; Darcy *f* from 64/Re or Haaland; half the pipe volume is lumped at each end. Optionally rated: give it a line-pipe grade, wall thickness and location class and its ASME B31.8 design pressure is checked every step (see below) |
@@ -85,6 +86,36 @@ Air, nitrogen, oxygen, helium and hydrogen.
 | Check valve | Forward flow only, above a cracking pressure |
 | Burst disc | Ruptures permanently at its differential rating |
 | Heat exchanger | Delivers its forward flow at a set outlet temperature |
+
+## K-bottle racks: how much gas, and how much of it you can use
+
+A rack starts at its fill pressure and temperature, by default a full K bottle: 1.55 ft³ water
+volume (Airgas cylinder data for size 200, DOT 3AA2265), 2279.7 psia (the 2265 psig service
+pressure, which 49 CFR 173.301a caps at 70 °F) and 529.67 °R (70 °F). The gas in it is
+
+$$
+m = \rho(p, T)\,n\,V_w, \qquad V_s = \frac{m}{\rho_s}
+$$
+
+with ρ from the Peng–Robinson model, so compressibility is included: one bottle holds about
+235 scf of nitrogen but only 220 scf of helium (Z ≈ 1.07). Standard cubic feet use the same
+14.696 psia and 60 °F base as scfm, which is also how 49 CFR 171.8 defines an scf.
+
+Not all of it is usable. The first regulator, orifice or open valve on each line out of the
+rack sets the lowest rack pressure that still supplies the system: a regulator needs enough
+inlet pressure to pass its present flow wide open with its outlet still at set × (1 − droop);
+a choked orifice or valve needs p_out / r* to stay choked. The line loss from the rack to that
+part is added, and the gas below the highest of these pressures, at the rack's present
+(cold) temperature, stays in the bottles. The rack's Inspector shows the gas at start, left,
+used and still usable in scf and lbm, the pressure needed at the rack and which part sets it.
+During a test the game logs the moment a regulator goes **wide open** (it had been regulating
+for at least half a second and then reached full lift) and the moment a restriction
+**unchokes** (it had been choked for half a second and its pressure ratio rose above r*), with
+the time and the rack pressure, on the rack and on the part itself. The rack's **Equations &
+sources** shows the inventory, usable-gas and dropout equations with live numbers.
+
+The bottle walls have no heat capacity in the game, so a fast blowdown cools the gas more than
+in a real steel bottle and strands a little more gas than real hardware would.
 
 ## Instruments
 
@@ -138,12 +169,13 @@ flowchart LR
 | 1 | First Flow | Air | Choked orifice sizing: deliver 50 scfm to atmosphere, read on a flow meter on the discharge line |
 | 2 | Steady Feed | N₂ | Choked flow is independent of back pressure |
 | 3 | Topping Off | N₂ | Fill heating, wall heat transfer, hot-fill pressure loss |
-| 4 | Pressurant | He | Regulators, droop, bottle blowdown |
+| 4 | Pressurant | He | Regulators, droop and usable gas: hold 300 psia on an injector for a 270 s burn from a helium K-bottle rack. Two bottles hold enough helium in total, but the regulator goes wide open near 198 s; you need three |
 | 5 | Fail Safe | N₂ | Relief valve sizing for a failed-open regulator |
 | 6 | Long Haul | Air | Pipe friction and line sizing against cost |
 | 7 | Hydrogen Fueling | H₂ | Negative Joule–Thomson coefficient, precooling |
 | 8 | Code Line | N₂ | ASME B31.8 location classes and design pressure; regulator lock-up vs a fixed restriction |
 | 9 | Pneumatic Test | N₂ | ASME B31.3 pneumatic leak test window (1.1 to 1.33 × design), gauge vs absolute, burst disc sizing for a failed-open regulator |
+| 10 | Purge Cart | N₂ | Sizing a K-bottle rack for duration: purge an enclosure at 45 ± 2 scfm for 15 minutes through a sonic nozzle that must stay choked. Three bottles hold 706 scf against the 675 scf needed, but the stranded gas and blowdown cooling make it four |
 
 Stars: one for meeting every objective, two for also keeping the cost at or under the
 mission's budget, three for keeping it at or under par. The game shows only the running
@@ -188,6 +220,13 @@ npm test          # Node ≥ 18, no install needed
 * Adiabatic tank blowdown against the closed-form isentropic solution.
 * Mass and first-law energy balance for a tank fill.
 * Regulator holding its set pressure while a bottle blows down.
+* K-bottle rack (`tests/rack.test.js`): one bottle holds 235 scf of N₂ and 220 scf of He from the
+  real-gas density; the mass a rack loses equals the integrated outflow; the usable-gas cut-off of
+  a choked orifice is p_out / r* plus the line loss; Pressurant with two bottles logs the regulator
+  wide open near 198 s and fails, three do not; Purge Cart with three bottles goes wide open before
+  the 15 minutes are up and fails, four pass; an orifice is logged unchoked once, and the
+  stays-choked objective fails with the time; the rack's live equations show its inventory and
+  dropout events; a rack saved in the old units is restored.
 * Every mission's reference design earns 3 stars and its starting diagram does not pass.
 * B31.8 design pressure reproduces the study guide's worked example (NPS 24, X60, 0.375 in., Class 2:
   1,125 psig) within 0.5 %. In Code Line, a straight connection and a fixed orifice both fail the

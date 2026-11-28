@@ -39,7 +39,7 @@
     b318: { text: 'ASME B31.8 para. 841.1.1 (design formula), Table 841.1.6-1 (design factor F by location class), Table 841.1.7-1 (joint factor E), Table 841.1.8-1 (temperature factor T, 1.000 at 250 °F and below). See your B31.8 study notes.', url: 'https://arefabdala.github.io/ASME-B31/study/b31-8/' },
     api5l: { text: 'API Specification 5L, line pipe, PSL1 minimum yield strength: Grade B 35,000 psi, X42 42,000, X52 52,000, X60 60,000, X70 70,000 psi (as tabulated by Project Materials).', url: 'https://blog.projectmaterials.com/pipes/pipe-materials/api-5l-pipes/' },
     atm: 'One standard atmosphere, 101.325 kPa = 14.696 psia (ISO 2533; U.S. Standard Atmosphere 1976).',
-    airgasK: { text: 'Airgas, "Specialty Gas Cylinder Dimensions" (copy kept by the University of Illinois Division of Research Safety): size 200 (K) cylinder, DOT 3AA2265, 9 in. diameter by 51 in. tall, average internal volume 1.55 ft³ (43.9 L). The sheet notes the volumes are averages, not exact.', url: 'https://drs.illinois.edu/site-documents/SpecialtyGasCylinderDimensions.pdf' },
+    airgasK: { text: 'Airgas, "Specialty Gas Cylinder Dimensions" (copy kept by the University of Illinois Division of Research Safety): size 200 (K) cylinder, DOT 3AA2265, 9 in. diameter by 51 in. tall, average internal volume 1.55 ft³. The sheet notes the volumes are averages, not exact.', url: 'https://drs.illinois.edu/site-documents/SpecialtyGasCylinderDimensions.pdf' },
     cfr173: { text: '49 CFR 173.301a(c): the pressure in a cylinder at 70 °F (21 °C) may not exceed its marked service pressure. A DOT 3AA2265 cylinder is marked for 2265 psig.', url: 'https://www.law.cornell.edu/cfr/text/49/173.301a' },
     cfr171: { text: '49 CFR 171.8: "SCF (standard cubic foot) means one cubic foot of gas measured at 60 °F. and 14.7 psia."', url: 'https://www.law.cornell.edu/cfr/text/49/171.8' },
     codata: 'Universal gas constant R_u = 8.314462618 J/(mol·K), exact since the 2019 SI; = 1545.35 ft·lbf/(lbmol·°R).'
@@ -426,7 +426,7 @@
 
   // K-bottle rack: real-gas inventory in scf, what is usable, and the blowdown balances.
   function rackBlocks(P, lv, gasId) {
-    var g = Gas.gas(gasId), nb = Math.max(1, Math.round(P.n)), Vw = P.Vw / 1000 / U.FT3, V = nb * Vw;
+    var g = Gas.gas(gasId), nb = Math.max(1, Math.round(P.n)), Vw = P.Vw, V = nb * Vw;
     var rs = U.rhoStd(gasId) / U.LBM * U.FT3, K0 = P.T0 / 1.8;
     var rho0 = g.density(P.p0 * U.PSI, K0), Z0 = g.state(K0, rho0).Z, r0 = rho0 / U.LBM * U.FT3, m0 = r0 * V;
     var Ab = Comp.bottleArea() / (U.FT * U.FT), hc = 20 * 0.17611, out = [];

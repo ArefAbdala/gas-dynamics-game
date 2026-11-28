@@ -39,11 +39,11 @@
 
   // One bottle of a rack at its fill state: real-gas mass and standard volume.
   function bottle(id, P) {
-    var V = P.Vw / 1000 / U.FT3, r = rho(id, P.p0, P.T0), g = Gas.gas(id), K = P.T0 / 1.8;
+    var V = P.Vw, r = rho(id, P.p0, P.T0), g = Gas.gas(id), K = P.T0 / 1.8;
     return { V: V, rho: r, m: r * V, Z: g.state(K, g.density(P.p0 * U.PSI, K)).Z };
   }
   function stepBottle(id, P, b) {
-    return { title: 'Gas in one K bottle', text: 'Water volume ' + P.Vw + ' L, filled to ' + P.p0 + ' psia at ' + P.T0 + ' °R (70 °F). The density comes from the Peng-Robinson model, so Z = ' + fmt(b.Z, 4) + ' is included.',
+    return { title: 'Gas in one K bottle', text: 'Water volume ' + P.Vw + ' ft³, filled to ' + P.p0 + ' psia at ' + P.T0 + ' °R (70 °F). The density comes from the Peng-Robinson model, so Z = ' + fmt(b.Z, 4) + ' is included.',
       tex: al('m&=\\rho(p_0,T_0)\\,V_w', '&=' + n(b.rho, 4) + '\\times' + n(b.V, 4), '&=' + n(b.m, 4) + u('lbm'), 'V_s&=\\frac{m}{\\rho_s}=' + n(lbmToScf(id, b.m), 4) + u('scf')) };
   }
   // Inlet pressure (psia) a fully open restriction of effective area CdA (in2) needs to
