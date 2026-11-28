@@ -129,7 +129,21 @@ h1 { margin: 0; font-size: 20px; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--muted); margin-top: 4px; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend i { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
-.legend button { min-height: 22px; padding: 0 6px; font-size: 11px; border-radius: 6px; }
+.legend .lg { display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 2px 8px; font-size: 12px; border-radius: 7px; color: var(--muted); background: transparent; }
+.legend .lg b { color: var(--text); font-weight: 600; }
+.legend .lg-v { color: var(--accent); font-variant-numeric: tabular-nums; }
+.tagbtn { display: inline-flex; align-items: center; gap: 6px; }
+.tagbtn i { width: 12px; height: 3px; border-radius: 2px; display: inline-block; }
+/* instruments */
+.sym-inst { fill: #0f1520; stroke: var(--warn); stroke-width: 2; }
+.inst-text { fill: var(--warn); font-size: 11px; font-weight: 700; text-anchor: middle; dominant-baseline: middle; pointer-events: none; letter-spacing: .5px; }
+.lead { stroke: var(--warn); stroke-width: 1.3; stroke-dasharray: 4 3; fill: none; opacity: .8; pointer-events: none; }
+.lead-dot { fill: var(--warn); pointer-events: none; }
+.comp.unattached .sym-inst { stroke: var(--muted); stroke-dasharray: 3 3; }
+.comp.unattached .inst-text { fill: var(--muted); }
+.comp-pt .comp-value, .comp-tc .comp-value, .comp-fm .comp-value { fill: var(--warn); font-weight: 600; }
+.pal-sep { flex: 0 0 1px; align-self: stretch; background: var(--line); margin: 4px 2px; }
+.part.inst span { color: var(--warn); }
 
 /* side panels */
 .side { position: sticky; top: 8px; display: flex; flex-direction: column; gap: 8px; }
@@ -186,7 +200,8 @@ body.sandbox .mission-only, body:not(.sandbox) .sandbox-only { display: none !im
 
 /* Phones: keep the chart in view (pinned to the bottom) while settings are edited below the diagram. */
 @media (max-width: 960px) {
-  .app { display: flex; flex-direction: column; }
+  .app { display: flex; flex-direction: column; align-items: stretch; }
+  .app > *, .workspace > * { min-width: 0; }
   .workspace { display: contents; }
   .toolbar { order: 1; }
   .parts { order: 2; }

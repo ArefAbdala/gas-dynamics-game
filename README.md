@@ -35,6 +35,21 @@ Air, nitrogen, oxygen, helium and hydrogen.
 | Burst disc | Ruptures permanently at its differential rating |
 | Heat exchanger | Delivers its forward flow at a set outlet temperature |
 
+## Instruments
+
+Pressure transducers (PT), thermocouples (TC) and flow meters (FM) are free parts
+that read the system without disturbing it. Attach one by dropping it on a part, a
+device inlet or outlet, or a pipe, or by selecting something and tapping the
+instrument. A dashed lead shows exactly where it reads. The chart plots every placed
+instrument by tag, and mission objectives are checked against the mission's fixed
+instruments, so each target line on the chart names the instrument it reads.
+
+| Instrument | Reads |
+|---|---|
+| PT | Node pressure; on a pipe, the mid-length pressure from the isothermal profile √((p₁² + p₂²)/2) |
+| TC | Node temperature; on a pipe, the gas entering it |
+| FM | Mass flow through a pipe or device, out of a supply, into a vent, or net into a tank |
+
 ## Solver
 
 Each time step (backward Euler):

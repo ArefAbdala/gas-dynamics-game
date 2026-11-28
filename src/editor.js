@@ -21,6 +21,12 @@
   function bowtie(g, w) {
     el('path', { d: 'M' + (-w) + ',-11 L0,0 L' + (-w) + ',11 Z M' + w + ',-11 L0,0 L' + w + ',11 Z', class: 'sym-body' }, g);
   }
+  // ISA-style instrument bubble
+  function instrument(g, letters) {
+    el('circle', { r: 16, class: 'sym-inst' }, g);
+    var t = el('text', { x: 0, y: 0.5, class: 'inst-text' }, g);
+    t.textContent = letters;
+  }
   var SYMBOL = {
     supply: function (g) {
       el('rect', { x: -30, y: -30, width: 60, height: 60, rx: 10, class: 'sym-body' }, g);
@@ -77,6 +83,9 @@
       parts.disc = el('path', { d: 'M-2,-17 Q10,0 -2,17', class: 'sym-plate' }, g);
       el('circle', { r: 19, class: 'sym-ring' }, g);
     },
+    pt: function (g) { instrument(g, 'PT'); },
+    tc: function (g) { instrument(g, 'TC'); },
+    fm: function (g) { instrument(g, 'FM'); },
     cooler: function (g) {
       el('rect', { x: -22, y: -18, width: 44, height: 36, rx: 6, class: 'sym-body' }, g);
       el('path', { d: 'M-28,0 L-22,0 M22,0 L28,0', class: 'sym-pipe' }, g);
@@ -113,6 +122,7 @@
     this.world = el('g', { class: 'world' }, svg);
     this.bg = el('rect', { x: -5000, y: -5000, width: 10000, height: 10000, fill: 'url(#grid)', class: 'bg' }, this.world);
     this.gPipes = el('g', null, this.world);
+    this.gLeads = el('g', { class: 'leads' }, this.world);
     this.gComps = el('g', null, this.world);
     this.gOver = el('g', null, this.world);
     this.rubber = el('path', { class: 'rubber', d: '' }, this.gOver);
@@ -199,6 +209,18 @@
     return c.name || Comp.CATALOG[c.type].label;
   };
 
+  // Human description of an instrument attachment, e.g. "Receiver" or "Regulator outlet".
+  Editor.prototype.describeAt = function (at) {
+    if (!at) return 'nothing';
+    if (at.pipe) {
+      var p = this.pipe(at.pipe); if (!p) return 'nothing';
+      var A = this.comp(p.a.c), B = this.comp(p.b.c);
+      return 'pipe ' + (A ? this.displayName(A) : '?') + ' → ' + (B ? this.displayName(B) : '?');
+    }
+    var c = this.comp(at.c); if (!c) return 'nothing';
+    return this.displayName(c) + (at.p ? (at.p === 'in' ? ' inlet' : ' outlet') : '');
+  };
+
   Editor.prototype.render = function () {
     var self = this, d = this.design;
     this.gPipes.innerHTML = ''; this.gComps.innerHTML = '';
@@ -237,7 +259,108 @@
       parts.g = g; parts.val = val;
       self.parts.comps[c.id] = parts;
     });
+    this.renderLeads();
     this.paintLive();
+  };
+
+  // Where an instrument's attachment sits on the diagram (world coordinates).
+  Editor.prototype.attachPoint = function (at) {
+    if (!at) return null;
+    if (at.pipe) {
+      var p = this.pipe(at.pipe); if (!p) return null;
+      var pts = this.pipePath(p).slice(1).split(' L').map(function (q) { var a = q.split(','); return { x: +a[0], y: +a[1] }; });
+      var len = 0, i, seg = [];
+      for (i = 1; i < pts.length; i++) { seg.push(Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y)); len += seg[i - 1]; }
+      var half = len / 2;
+      for (i = 1; i < pts.length; i++) {
+        if (half <= seg[i - 1] || i === pts.length - 1) {
+          var f = seg[i - 1] ? Math.min(1, half / seg[i - 1]) : 0;
+          return { x: pts[i - 1].x + f * (pts[i].x - pts[i - 1].x), y: pts[i - 1].y + f * (pts[i].y - pts[i - 1].y) };
+        }
+        half -= seg[i - 1];
+      }
+      return pts[0];
+    }
+    var c = this.comp(at.c); if (!c) return null;
+    return at.p ? Comp.portPos(c, at.p) : { x: c.x, y: c.y };
+  };
+
+  // Dashed signal leads from each instrument to the point it measures.
+  Editor.prototype.renderLeads = function () {
+    var self = this, d = this.design;
+    this.gLeads.innerHTML = '';
+    if (!d) return;
+    d.components.forEach(function (c) {
+      if (!Comp.isSensor(c.type)) return;
+      var ok = Comp.canAttach(c.type, c.at, d), q = ok && self.attachPoint(c.at);
+      var g = self.parts && self.parts.comps[c.id] && self.parts.comps[c.id].g;
+      if (g) g.classList.toggle('unattached', !q);
+      if (!q) return;
+      var dx = q.x - c.x, dy = q.y - c.y, r = Math.hypot(dx, dy) || 1;
+      el('path', { d: 'M' + (c.x + 16 * dx / r).toFixed(1) + ',' + (c.y + 16 * dy / r).toFixed(1) + ' L' + q.x.toFixed(1) + ',' + q.y.toFixed(1), class: 'lead' }, self.gLeads);
+      el('circle', { cx: q.x, cy: q.y, r: 3.5, class: 'lead-dot' }, self.gLeads);
+    });
+  };
+
+  // The best attachment for an instrument dropped at world point (x, y), or null.
+  Editor.prototype.targetAt = function (type, x, y, k) {
+    var self = this, d = this.design, best = null, bd = 34 / Math.min(1, k || 1);
+    d.components.forEach(function (c) {
+      if (Comp.isSensor(c.type)) return;
+      var def = Comp.CATALOG[c.type];
+      if (def.node === 'device') Object.keys(def.ports).forEach(function (pn) {
+        var q = Comp.portPos(c, pn), dist = Math.hypot(q.x - x, q.y - y) - 6;
+        var at = type === 'fm' ? { c: c.id } : { c: c.id, p: pn };
+        if (dist < bd && Comp.canAttach(type, at, d)) { bd = dist; best = at; }
+      });
+      var hw = (Math.abs(Math.round(Math.sin((c.rot || 0) * Math.PI / 180))) ? def.h : def.w) / 2;
+      var hh = (Math.abs(Math.round(Math.sin((c.rot || 0) * Math.PI / 180))) ? def.w : def.h) / 2;
+      var out = Math.max(Math.abs(x - c.x) - hw, Math.abs(y - c.y) - hh, 0);
+      if (out < bd && Comp.canAttach(type, { c: c.id }, d) && (out === 0 || !best)) {
+        // inside a body: device bodies resolve to the nearer port for p/T sensors
+        var at = { c: c.id };
+        if (def.node === 'device' && type !== 'fm') {
+          var pa = Object.keys(def.ports).map(function (pn) { var q = Comp.portPos(c, pn); return [Math.hypot(q.x - x, q.y - y), pn]; }).sort(function (a, b) { return a[0] - b[0]; });
+          at.p = pa[0][1];
+        }
+        if (out === 0) { bd = -1; best = at; } else if (out < bd) { bd = out; best = at; }
+      }
+    });
+    if (bd >= 0) d.pipes.forEach(function (p) {
+      var pts = self.pipePath(p).slice(1).split(' L').map(function (q) { var a = q.split(','); return { x: +a[0], y: +a[1] }; });
+      for (var i = 1; i < pts.length; i++) {
+        var A = pts[i - 1], B = pts[i], vx = B.x - A.x, vy = B.y - A.y, L2 = vx * vx + vy * vy;
+        var t = L2 ? Math.max(0, Math.min(1, ((x - A.x) * vx + (y - A.y) * vy) / L2)) : 0;
+        var dist = Math.hypot(A.x + t * vx - x, A.y + t * vy - y);
+        if (dist < bd) { bd = dist; best = { pipe: p.id }; }
+      }
+    });
+    return best;
+  };
+
+  Editor.prototype.nextTag = function (type) {
+    var pre = Comp.CATALOG[type].short, n = 1, names = {};
+    this.design.components.forEach(function (c) { if (c.name) names[c.name] = 1; });
+    while (names[pre + '-' + n]) n++;
+    return pre + '-' + n;
+  };
+
+  // Place an instrument, attached to `at` when given (else near x, y).
+  Editor.prototype.addSensor = function (type, at, x, y) {
+    if (this.readOnly) return null;
+    var q = at && this.attachPoint(at), cs = this.design.components;
+    var c = { id: this.newId(type), type: type, name: this.nextTag(type), x: 0, y: 0, rot: 0, params: {}, at: at || null };
+    var bx = q ? q.x : x, by = q ? q.y : y;
+    var tries = q ? [[0, -70], [50, -70], [-50, -70], [0, 70], [50, 70], [-50, 70], [0, -130], [60, -130], [-60, -130], [0, 130]] : [[0, 0], [50, 0], [-50, 0], [0, 50], [0, -50]];
+    function free(x, y) { return !cs.some(function (o) { return Math.abs(o.x - x) < (Comp.isSensor(o.type) ? 44 : 30 + Comp.CATALOG[o.type].w / 2) && Math.abs(o.y - y) < (Comp.isSensor(o.type) ? 44 : 30 + Comp.CATALOG[o.type].h / 2); }); }
+    var pick = tries[0];
+    for (var i = 0; i < tries.length; i++) if (free(snap(bx + tries[i][0]), snap(by + tries[i][1]))) { pick = tries[i]; break; }
+    c.x = snap(bx + pick[0]); c.y = snap(by + pick[1]);
+    cs.push(c);
+    this.render();
+    this.changed();
+    this.select({ kind: 'comp', id: c.id });
+    return c;
   };
 
   Editor.prototype.isSel = function (kind, id) { return this.selected && this.selected.kind === kind && this.selected.id === id; };
@@ -336,12 +459,16 @@
     if (s.kind === 'comp') {
       var c = this.comp(s.id);
       if (!c || c.locked) return;
+      var gone = {}; gone[s.id] = 1;
+      d.pipes.forEach(function (p) { if (p.a.c === s.id || p.b.c === s.id) gone[p.id] = 1; });
       d.components = d.components.filter(function (x) { return x.id !== s.id; });
       d.pipes = d.pipes.filter(function (p) { return p.a.c !== s.id && p.b.c !== s.id; });
+      d.components.forEach(function (x) { if (x.at && !x.locked && (gone[x.at.c] || gone[x.at.pipe])) x.at = null; });
     } else {
       var p = this.pipe(s.id);
       if (!p || p.locked) return;
       d.pipes = d.pipes.filter(function (x) { return x.id !== s.id; });
+      d.components.forEach(function (x) { if (x.at && !x.locked && x.at.pipe === s.id) x.at = null; });
     }
     this.render();
     this.changed();
@@ -352,7 +479,7 @@
     var s = this.selected;
     if (!s || s.kind !== 'comp' || this.readOnly) return;
     var c = this.comp(s.id);
-    if (!c || c.locked) return;
+    if (!c || c.locked || Comp.isSensor(c.type)) return;
     c.rot = ((c.rot || 0) + 90) % 360;
     this.changed();
     this.render();
@@ -475,6 +602,7 @@
               pp.g.querySelectorAll('path').forEach(function (e) { e.setAttribute('d', d); });
             }
           });
+          self.renderLeads();
           drag.dirty = true;
         }
       } else if (drag.kind === 'wire' && drag.moved) {
@@ -507,6 +635,16 @@
           if (pp) self.select({ kind: 'pipe', id: pp.id });
         }
       } else if (d.kind === 'move' && d.dirty) {
+        var mc = self.comp(d.id);
+        if (mc && Comp.isSensor(mc.type)) {
+          // dropping an instrument onto a part, port or pipe attaches it there
+          var tw = self.toWorld(ev.clientX, ev.clientY), tg = self.targetAt(mc.type, tw.x, tw.y, self.view.k);
+          if (tg) {
+            mc.at = tg;
+            if (self.opts.onToast) self.opts.onToast(mc.name + ' now reads ' + self.describeAt(tg) + '.');
+          }
+          self.render();
+        }
         self.changed();
       } else if (d.kind === 'pan' && !d.moved && !d.keepSel) {
         if (self.pending) { self.pending = null; self.render(); }

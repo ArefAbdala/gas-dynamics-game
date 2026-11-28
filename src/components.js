@@ -115,8 +115,40 @@
         { key: 'd', label: 'Bore diameter', unit: 'mm', min: 1, max: 100, step: 0.5, def: 10 }
       ],
       cost: function (p) { return Math.round(15 + 0.5 * p.d); }
+    },
+    // Instruments read the system without touching the flow. Each one is attached
+    // (comp.at) to a part {c}, a device port {c, p} or a pipe {pipe}.
+    pt: {
+      label: 'Pressure transducer', short: 'PT', group: 'Instruments', qty: 'p', unit: 'bar(a)',
+      desc: 'Reads absolute pressure where it is attached: a tank or tee, a device inlet or outlet, or the middle of a pipe.',
+      w: 34, h: 34, ports: {}, node: 'sensor', params: [], cost: function () { return 0; }
+    },
+    tc: {
+      label: 'Thermocouple', short: 'TC', group: 'Instruments', qty: 'T', unit: '°C',
+      desc: 'Reads gas temperature where it is attached. On a pipe it reads the gas entering the pipe.',
+      w: 34, h: 34, ports: {}, node: 'sensor', params: [], cost: function () { return 0; }
+    },
+    fm: {
+      label: 'Flow meter', short: 'FM', group: 'Instruments', qty: 'mdot', unit: 'g/s',
+      desc: 'Reads mass flow through a pipe or a device, out of a supply, into a vent, or the net flow into a tank.',
+      w: 34, h: 34, ports: {}, node: 'sensor', params: [], cost: function () { return 0; }
     }
   };
+  var INSTRUMENTS = ['pt', 'tc', 'fm'];
+  function isSensor(type) { return !!CATALOG[type] && CATALOG[type].node === 'sensor'; }
+  // Can an instrument of `type` be attached to target `at` in `design`?
+  function canAttach(type, at, design) {
+    if (!at) return false;
+    if (at.pipe) return design.pipes.some(function (p) { return p.id === at.pipe; });
+    var c = null;
+    design.components.forEach(function (x) { if (x.id === at.c) c = x; });
+    if (!c || isSensor(c.type)) return false;
+    var def = CATALOG[c.type];
+    if (at.p && def.node !== 'device') return false;
+    if (at.p && !def.ports[at.p]) return false;
+    if (type === 'fm') return c.type !== 'junction' && !at.p;
+    return true;
+  }
 
   var PIPE_PARAMS = [
     { key: 'L', label: 'Length', unit: 'm', min: 0.05, max: 2000, step: 0.05, def: 1 },
@@ -150,7 +182,7 @@
     return { x: (loc[0] * c - loc[1] * s) / len, y: (loc[0] * s + loc[1] * c) / len };
   }
 
-  var api = { CATALOG: CATALOG, PIPE_PARAMS: PIPE_PARAMS, PALETTE: PALETTE, defaults: defaults,
+  var api = { CATALOG: CATALOG, PIPE_PARAMS: PIPE_PARAMS, PALETTE: PALETTE, INSTRUMENTS: INSTRUMENTS, isSensor: isSensor, canAttach: canAttach, defaults: defaults,
     paramList: paramList, cost: cost, portPos: portPos, portDir: portDir };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GSComponents = api;
