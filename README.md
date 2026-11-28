@@ -21,7 +21,9 @@ converted when they load.
 ## Suggested solutions
 
 Each mission's panel has a **Suggested solution** dropdown, hidden behind a button so it
-isn't a spoiler by accident. It walks through the reference design step by step with
+isn't a spoiler by accident. It opens with a small read-only diagram of the suggested
+design, with each part's key size and the parts and pipes it adds or changes in orange
+(tap it to zoom in on a phone). It then walks through the reference design step by step with
 the sizing equations in psia, scfm and °R and the numbers plugged in (computed from the
 same gas model the solver uses), says what a test of it shows, and lists other options
 with the stars they earn, such as relaying the Class 3 section in Code Line (2 stars) or
@@ -45,7 +47,10 @@ the same for the gas model. Equations are typeset with KaTeX 0.16.9, vendored in
 `vendor/katex` (MIT) and loaded only when a dropdown is opened. Each equation is written as short
 stacked lines so it fits the roughly 300 px panel on a phone without sideways scrolling
 (every static and live equation was typeset and measured at that width; the widest is
-about 270 px). The text lives in
+about 270 px). If the vendored copy can't be fetched, the same KaTeX version is tried from
+jsDelivr, and until one loads each equation shows as plain readable text
+(ṁ/C_dA = p₀√(g_c/(Z R T₀)) ψ*(κ)) rather than TeX source. The Pages workflow must copy
+`vendor/` into the site; `tests/deploy.test.js` checks that. The text lives in
 `src/reference.js`.
 
 ## Working gases

@@ -84,7 +84,7 @@
     S.mission = m;
     S.design = restoreDesign(m);
     S.net = null; S.results = null; S.finished = false; S.idx = -1; S.hints = 0;
-    S.solShown = false; S.solOpen = false; S.solConfirm = false;
+    S.solShown = false; S.solOpen = false; S.solConfirm = false; S.solZoom = false;
     document.body.classList.toggle('sandbox', !!m.sandbox);
     $('gasSel').value = S.design.gas;
     $('duration').value = S.design.duration || m.duration;
@@ -627,6 +627,58 @@
     p.appendChild(row2);
   }
 
+  // The suggested design as a small read-only P&ID: each part's key size under it, the
+  // parts and pipes the solution adds or changes highlighted, edited pipes labelled.
+  function num(v) { return String(+(+v).toPrecision(4)); }
+  function specOf(c) {
+    var P = c.params || {};
+    switch (c.type) {
+      case 'supply': return num(P.p) + ' psia';
+      case 'tank': return num(P.V) + ' L';
+      case 'orifice': case 'valve': case 'check': return 'Ø ' + num(P.d) + ' mm';
+      case 'regulator': return 'set ' + num(P.set) + ' psia';
+      case 'relief': return num(P.set) + ' psia, Ø ' + num(P.d) + ' mm';
+      case 'burst': return num(P.dp) + ' psid, Ø ' + num(P.d) + ' mm';
+      case 'cooler': return num(P.Tout) + ' °R out';
+      case 'line': return 'Ø ' + num(P.D) + ' mm × ' + num(P.L) + ' m';
+      default: return '';
+    }
+  }
+  function pipeSpec(P) {
+    return 'Ø ' + num(P.D) + ' mm × ' + num(P.L) + ' m' + (P.grade && P.grade !== 'none' && P.t ? ', ' + num(P.t) + ' mm wall' : '');
+  }
+  function solutionDiagram(m) {
+    var fig = h('figure', { class: 'sol-diagram' });
+    var start = M.startingDesign(m), sol = M.solvedDesign(m);
+    var before = {}, mark = {}, text = {}, pipeText = {};
+    start.components.concat(start.pipes).forEach(function (x) { before[x.id] = JSON.stringify(x.params); });
+    sol.components.forEach(function (c) {
+      if (before[c.id] !== JSON.stringify(c.params)) mark[c.id] = true;
+      var t = specOf(c); if (t) text[c.id] = t;
+    });
+    sol.pipes.forEach(function (p) {
+      if (before[p.id] === JSON.stringify(p.params)) return;
+      mark[p.id] = true;
+      if (before[p.id] !== undefined || p.params.L >= 5) pipeText[p.id] = pipeSpec(p.params); // edited lines and long runs, not short hook-ups
+    });
+    var box = h('div', { class: 'sol-diagram-scroll' });
+    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', 'Suggested piping diagram for ' + m.title);
+    box.appendChild(svg);
+    fig.appendChild(box);
+    E.preview(svg, sol, { mark: mark, text: text, pipeText: pipeText, uid: 'sol-' + m.id + '-' });
+    // Fits the panel by default; a tap shows it at full size to read the labels.
+    svg.style.maxWidth = svg.getAttribute('width') + 'px';
+    if (S.solZoom) fig.classList.add('zoom');
+    box.setAttribute('role', 'button'); box.setAttribute('tabindex', '0');
+    var zoom = function () { S.solZoom = fig.classList.toggle('zoom'); };
+    box.addEventListener('click', zoom);
+    box.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); zoom(); } });
+    fig.appendChild(h('figcaption', { class: 'small muted' }, '<span class="hl">Orange</span> parts and pipes are the ones you add or change. Tap the diagram to zoom in or out.'));
+    return fig;
+  }
+
   // Suggested solution: hidden behind a button so it is never a spoiler by accident.
   // Reading it costs nothing; loading the design means runs of it are not recorded.
   function renderSolution(p, m) {
@@ -646,6 +698,7 @@
       return;
     }
     d.appendChild(h('p', null, esc(w.summary)));
+    d.appendChild(solutionDiagram(m));
     var wrap = h('div', { class: 'eqs' });
     w.steps.forEach(function (st, i) {
       var box = h('div', { class: 'eq' });
