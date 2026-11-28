@@ -3,8 +3,16 @@
   'use strict';
 
   var G = window.GSGas, F = window.GSFlow, C = window.GSComponents, N = window.GSNetwork, M = window.GSMissions, E = window.GSEditor;
-  var STORE = 'manifold.progress.v1', DESIGN_STORE = 'manifold.design.v1.';
+  var U = window.GSUnits, R = window.GSRef;
+  var STORE = 'manifold.progress.v1', DESIGN_STORE = 'manifold.design.v2.', OLD_DESIGN_STORE = 'manifold.design.v1.';
   var K0 = 273.15;
+  // Display conversions: the solver works in SI, the player sees psia, degR and scfm.
+  function psia(pa) { return pa / U.PSI; }
+  function degR(K) { return K * 1.8; }
+  function scfm(kgs) { return U.kgsToScfm(kgs, S.net ? S.net.gas.id : S.design.gas); }
+  function pTxt(pa, d) { return fmt(psia(pa), d) + ' psia'; }
+  function tTxt(K, d) { return fmt(degR(K), d === undefined ? 1 : d) + ' °R'; }
+  function qTxt(kgs, d) { return fmt(scfm(kgs), d) + ' scfm'; }
 
   function $(id) { return document.getElementById(id); }
   function h(tag, attrs, html) {
@@ -70,6 +78,14 @@
   }
   function restoreDesign(m) {
     var st = load(DESIGN_STORE + m.id, null);
+    if (!st) { // a design saved before the switch to psia, degR and scfm
+      var old = load(OLD_DESIGN_STORE + m.id, null);
+      if (old && old.design && old.design.components) {
+        U.migrateDesign(old.design);
+        st = { sig: null, design: old.design };
+      }
+    }
+    if (st && st.design) U.migrateDesign(st.design);
     if (st && st.sig === signature(m) && st.design && st.design.components) return st.design;
     if (st && st.design && st.design.components) return M.mergeDesign(m, st.design); // mission changed: keep the player's parts
     var d = M.startingDesign(m);
@@ -181,7 +197,7 @@
 
   /* ---------------- instruments ---------------- */
   var COLORS = ['#4cc9f0', '#f2793a', '#80ed99', '#c792ea', '#ffd166', '#ff6b9a', '#9fb7ff', '#b5e48c'];
-  var QLABEL = { p: 'Pressure', T: 'Temperature', mdot: 'Mass flow' };
+  var QLABEL = { p: 'Pressure', T: 'Temperature', mdot: 'Flow' };
   function tabOf(qty) { return qty === 'T' ? 'T' : qty === 'mdot' ? 'mdot' : 'p'; }
   function sensors() { return S.design.components.filter(function (c) { return C.isSensor(c.type); }); }
   function qtyOf(c) { return C.CATALOG[c.type].qty; }
@@ -198,7 +214,7 @@
   function sensorText(c, v) {
     if (!isFinite(v)) return '–';
     var q = qtyOf(c);
-    return q === 'p' ? fmt(v, v >= 100 ? 1 : 2) + ' bar' : q === 'T' ? fmt(v, 1) + ' °C' : fmt(v, Math.abs(v) >= 100 ? 0 : 1) + ' g/s';
+    return q === 'p' ? fmt(v, v >= 100 ? 0 : 1) + ' psia' : q === 'T' ? fmt(v, 1) + ' °R' : fmt(v, Math.abs(v) >= 100 ? 0 : 1) + ' scfm';
   }
   // Pick an attachment for a new instrument from the current selection.
   function attachFromSelection(type) {
@@ -293,7 +309,7 @@
     drawChart();
     if (net.t >= S.dur - 1e-9) { finishRun(); return; }
     evaluateObjectives(false); renderObjectivesOnly();
-    if (S.sideTab === 'inspect') renderReadouts();
+    if (S.sideTab === 'inspect') { renderReadouts(); refreshEquations(); }
     requestAnimationFrame(tick);
   }
 
@@ -344,7 +360,7 @@
     S.idx = +this.value;
     $('scrubT').textContent = 't = ' + S.net.history.t[S.idx].toFixed(1) + ' s';
     $('clock').textContent = 't = ' + S.net.history.t[S.idx].toFixed(1) + ' s';
-    paintDiagram(); drawChart(); renderReadouts();
+    paintDiagram(); drawChart(); renderReadouts(); refreshEquations();
   });
 
   /* ---------------- painting live values on the diagram ---------------- */
@@ -357,7 +373,7 @@
     return 'rgb(' + c.join(',') + ')';
   }
   function pColor(p, pmax) { return lerpCol(PCOL, Math.log(Math.max(p, 1e4) / 1e5) / Math.log(Math.max(pmax, 2e5) / 1e5)); }
-  function tColor(T) { return lerpCol(['#3a86ff', '#2a6f97', '#7a6f4f', '#f2793a', '#d6304a'], (T - (K0 - 40)) / 160); }
+  function tColor(T) { return lerpCol(['#3a86ff', '#2a6f97', '#7a6f4f', '#f2793a', '#d6304a'], (T - (K0 - 40)) / 160); } // T in K
 
   function pColorDeferred(p) { return { deferred: true, p: p }; }
   function at(arr, i) { return arr[Math.max(0, Math.min(arr.length - 1, i))]; }
@@ -381,20 +397,20 @@
         var p = at(H.p[cn.main], i), T = at(H.T[cn.main], i);
         if (c.type === 'tank') {
           var mawp = net.nodes[cn.main].mawp;
-          o.text = fmt(p / 1e5, 1) + ' bar · ' + fmt(T - K0, 0) + ' °C';
+          o.text = fmt(psia(p), 0) + ' psia · ' + fmt(degR(T), 0) + ' °R';
           o.fillFrac = p / mawp; o.fillColor = tColor(T);
           o.alarm = p > mawp;
         } else if (c.type === 'vent') {
-          o.text = fmt(M.toDisplay('mdot', seriesAt(c.id, 'mdot', i)), 1) + ' g/s';
+          o.text = qTxt(seriesAt(c.id, 'mdot', i), 1);
         } else if (c.type === 'supply') {
-          o.text = fmt(M.toDisplay('mdot', seriesAt(c.id, 'mdot', i)), 1) + ' g/s out';
+          o.text = qTxt(seriesAt(c.id, 'mdot', i), 1) + ' out';
         } else {
-          o.text = fmt(p / 1e5, 2) + ' bar';
+          o.text = pTxt(p, 1);
         }
       } else {
         var li = net.compLink[c.id], L = net.links[li], F = at(H.F[li], i);
         var pa = at(H.p[L.a], i), pb = at(H.p[L.b], i);
-        o.text = fmt(F * 1000, 1) + ' g/s';
+        o.text = qTxt(F, 1);
         if (L.type === 'valve') o.lift = L.liftAt(t);
         if (L.type === 'burst') o.burst = !!L.burst && (net.events.filter(function (e) { return e.comp === c.id; })[0] || { t: 1e9 }).t <= t;
         if (L.type === 'regulator' || L.type === 'relief') o.text += ' · ' + Math.round(100 * L.liftOf(pa, pb, t)) + '% open';
@@ -443,7 +459,7 @@
     var ctx = cv.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, Hh);
-    var unit = { p: 'bar(a)', T: '°C', mdot: 'g/s' }[S.tab];
+    var unit = { p: 'psia', T: '°R', mdot: 'scfm' }[S.tab];
     var all = sensors();
     document.querySelectorAll('.chart-tabs [role=tab]').forEach(function (b) {
       var q = b.getAttribute('data-q'), n = all.filter(function (c) { return tabOf(qtyOf(c)) === q; }).length;
@@ -556,15 +572,16 @@
     if (m.sandbox) {
       p.appendChild(h('h2', null, 'Free build'));
       p.appendChild(h('p', null, esc(m.brief)));
-      var gas = G.gas(S.design.gas), st = gas.state(293.15, gas.density(1e5, 293.15));
-      p.appendChild(h('h3', null, esc(gas.name) + ' at 1 bar, 20 °C'));
+      var gas = G.gas(S.design.gas), st = gas.state(U.rToK(U.T_STD_R), U.rhoStd(gas.id));
+      p.appendChild(h('h3', null, esc(gas.name) + ' at 14.696 psia, 519.67 °R (60 °F)'));
       p.appendChild(h('dl', { class: 'readouts' },
-        '<dt>Molar mass</dt><dd>' + fmt(gas.M * 1000, 3) + ' g/mol</dd>' +
-        '<dt>Gas constant R</dt><dd>' + fmt(gas.R, 1) + ' J/kg·K</dd>' +
+        '<dt>Molar mass</dt><dd>' + fmt(gas.M * 1000, 3) + ' lb/lbmol</dd>' +
+        '<dt>Gas constant R</dt><dd>' + fmt(U.RU_US / (gas.M * 1000), 2) + ' ft·lbf/(lbm·°R)</dd>' +
         '<dt>γ = c<sub>p</sub>/c<sub>v</sub></dt><dd>' + fmt(st.cp / st.cv, 3) + '</dd>' +
-        '<dt>Speed of sound</dt><dd>' + fmt(st.c, 0) + ' m/s</dd>' +
-        '<dt>Density</dt><dd>' + fmt(st.rho, 3) + ' kg/m³</dd>' +
-        '<dt>Critical temperature</dt><dd>' + fmt(gas.Tc - K0, 1) + ' °C</dd>'));
+        '<dt>Speed of sound</dt><dd>' + fmt(st.c / U.FT, 0) + ' ft/s</dd>' +
+        '<dt>Density</dt><dd>' + fmt(st.rho / U.LBM * U.FT3, 5) + ' lbm/ft³</dd>' +
+        '<dt>Critical temperature</dt><dd>' + fmt(degR(gas.Tc), 1) + ' °R</dd>'));
+      renderGasModel(p, S.design.gas);
       p.appendChild(h('h3', null, 'How to build'));
       p.appendChild(h('p', { class: 'small muted' }, 'Tap a part to add it (or drag it onto the diagram). Drag from one port to another to lay a pipe, or tap one port then another. Select anything to edit it in the Inspector. Run a test to simulate the transient.'));
       var row = h('div', { class: 'row' });
@@ -600,6 +617,7 @@
     d.appendChild(h('p', { class: 'small' }, esc(m.concept)));
     if (m.ref) d.appendChild(h('p', { class: 'small' }, '<a href="' + esc(m.ref.url) + '" target="_blank" rel="noopener">' + esc(m.ref.label) + '</a>'));
     p.appendChild(d);
+    renderGasModel(p, m.gas);
     p.appendChild(h('h3', null, 'Hints'));
     var hb = h('div', { class: 'hints' });
     for (var i = 0; i < S.hints && i < m.hints.length; i++) hb.appendChild(h('p', null, esc(m.hints[i])));
@@ -703,6 +721,7 @@
     p.appendChild(h('h3', null, 'Values'));
     p.appendChild(h('dl', { class: 'readouts', id: 'readouts' }));
     renderReadouts();
+    if (S.sideTab === 'inspect') refreshEquations();
 
     if (!isPipe && C.isSensor(type)) renderSensorPlace(p, item);
     else renderInstrumentButtons(p, item, isPipe);
@@ -730,8 +749,135 @@
     }
     if (isPipe || type === 'line') {
       var pd0 = C.designPressure(Object.assign(C.defaults(type), item.params));
-      if (pd0 !== null) p.appendChild(h('p', { class: 'small' }, 'B31.8 design pressure: <b>' + fmt(pd0) + ' bar(g)</b>'));
+      if (pd0 !== null) p.appendChild(h('p', { class: 'small' }, 'B31.8 design pressure: <b>' + fmt(pd0, 0) + ' psig</b> (' + fmt(pd0 + U.P_ATM_PSIA, 0) + ' psia)'));
     }
+    renderEquations(p, item, type, isPipe);
+  }
+
+  /* ---------------- equations & sources ---------------- */
+  // KaTeX is vendored and loaded the first time an equation is shown. Until it loads
+  // (or if it cannot), each equation shows as its TeX source.
+  var katexState = window.katex ? 'ready' : 'idle';
+  function loadKatex() {
+    if (katexState !== 'idle') return;
+    katexState = 'loading';
+    var css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'vendor/katex/katex.min.css';
+    document.head.appendChild(css);
+    var js = document.createElement('script'); js.src = 'vendor/katex/katex.min.js';
+    js.onload = function () { katexState = 'ready'; document.querySelectorAll('[data-tex]').forEach(typeset); };
+    js.onerror = function () { katexState = 'failed'; };
+    document.head.appendChild(js);
+  }
+  function typeset(el) {
+    var src = el.getAttribute('data-tex');
+    if (katexState === 'ready' && window.katex) {
+      try { window.katex.render(src, el, { throwOnError: false, displayMode: true, output: 'htmlAndMathml' }); return; } catch (e) { /* fall through */ }
+    }
+    el.textContent = src;
+    if (katexState === 'idle') loadKatex();
+  }
+  function texEl(src, cls) { var d = h('div', { class: 'tex ' + (cls || ''), 'data-tex': src }); typeset(d); return d; }
+  function srcList(list) {
+    if (!list || !list.length) return null;
+    var ul = h('ul', { class: 'srcs' });
+    list.forEach(function (sx) {
+      if (!sx) return;
+      ul.appendChild(h('li', null, esc(sx.text) + (sx.url ? ' <a href="' + esc(sx.url) + '" target="_blank" rel="noopener">Open source</a>' : '')));
+    });
+    return ul;
+  }
+  function eqBlocks(blocks) {
+    var wrap = h('div', { class: 'eqs' });
+    blocks.forEach(function (b) {
+      var box = h('div', { class: 'eq' });
+      box.appendChild(h('div', { class: 'eq-title' }, esc(b.title)));
+      box.appendChild(texEl(b.tex));
+      if (b.sub) box.appendChild(texEl(b.sub, 'sub'));
+      if (b.note) box.appendChild(h('p', { class: 'small muted' }, esc(b.note)));
+      if (b.lag) box.appendChild(h('p', { class: 'small lag' }, esc(b.lag)));
+      var sl = srcList(b.src); if (sl) box.appendChild(sl);
+      wrap.appendChild(box);
+    });
+    return wrap;
+  }
+  var EQ_OPEN = 'manifold.eqOpen';
+  function eqOpenPref() { try { return localStorage.getItem(EQ_OPEN) === '1'; } catch (e) { return false; } }
+  function liveNow(kind, id) {
+    if (!S.net || S.idx < 0) return null;
+    try { return R.liveFor(S.net, S.idx, kind, id); } catch (e) { return null; }
+  }
+  function renderEquations(p, item, type, isPipe) {
+    var d = h('details', { class: 'eqbox', id: 'eqDetails' });
+    if (eqOpenPref()) d.open = true;
+    d.appendChild(h('summary', null, 'Equations & sources'));
+    d.appendChild(h('p', { class: 'small muted' }, 'Units: psia (psi for a difference, psig for gauge), °R, lbm, ft, in, s. ' +
+      'Flow in scfm at 14.696 psia and 60 °F (519.67 °R). g<sub>c</sub> = 32.174 lbm·ft/(lbf·s²). ' +
+      'The second line under each equation puts in the numbers at the time on the timeline.'));
+    d.appendChild(h('div', { id: 'eqBody' }));
+    var defs = R.defaults(type);
+    if (defs.length) {
+      d.appendChild(h('h4', null, 'Where the values come from'));
+      var ul = h('ul', { class: 'defaults' });
+      defs.forEach(function (x) {
+        var li = h('li', { class: 'def ' + x.check });
+        li.appendChild(h('div', { class: 'def-head' }, '<b>' + esc(x.name) + '</b> <span class="def-val">' + esc(x.value) + '</span> <span class="badge chk-' + x.check + '">' + esc(R.LABELS[x.check]) + '</span>'));
+        if (x.why) li.appendChild(h('p', { class: 'small' }, esc(x.why)));
+        var sl = srcList(x.sources); if (sl) li.appendChild(sl);
+        ul.appendChild(li);
+      });
+      d.appendChild(ul);
+      d.appendChild(h('p', { class: 'small muted' }, 'Checked against source: read against the page named. Standard value: a textbook or code figure that is cited but was not re-read for this game. Game assumption: a modelling choice with the reason given. Starting value: only a place to start.'));
+    }
+    d.addEventListener('toggle', function () {
+      try { localStorage.setItem(EQ_OPEN, d.open ? '1' : '0'); } catch (e) { /* ignore */ }
+      if (d.open) refreshEquations(true);
+    });
+    p.appendChild(d);
+    S.eqFor = { kind: isPipe ? 'pipe' : 'comp', id: item.id, type: type, item: item };
+    refreshEquations(true);
+  }
+  var lastEq = 0;
+  function refreshEquations(force) {
+    var d = $('eqDetails'), body = $('eqBody');
+    if (!d || !body || !S.eqFor || !d.open) return;
+    var now = performance.now();
+    if (!force && S.running && now - lastEq < 400) return;
+    lastEq = now;
+    var f = S.eqFor, params = Object.assign(C.defaults(f.type), f.item.params || {});
+    var gasId = S.net ? S.net.gas.id : S.design.gas;
+    var lv = C.isSensor(f.type) ? null : liveNow(f.kind, f.id);
+    var blocks = R.equations(f.type, params, lv, gasId);
+    if (C.isSensor(f.type) && f.item.at) {
+      var at0 = f.item.at, host = at0.pipe ? { kind: 'pipe', id: at0.pipe } : { kind: 'comp', id: at0.c };
+      var hostItem = at0.pipe ? editor.pipe(at0.pipe) : editor.comp(at0.c);
+      if (f.type === 'fm' && hostItem) {
+        var hlv = liveNow(host.kind, host.id);
+        blocks = blocks.slice(0, 1);
+        blocks[0] = Object.assign({}, R.equations(at0.pipe ? 'pipe' : hostItem.type, hostItem.params, hlv, gasId).filter(function (b) { return b.title === 'Standard flow'; })[0] || blocks[0]);
+      }
+    }
+    body.innerHTML = '';
+    body.appendChild(h('p', { class: 'small muted live-note' }, lv ? 'Numbers at t = ' + fmt(lv.t, 1) + ' s of the last test.' : 'Run a test to see the equations with your numbers.'));
+    body.appendChild(eqBlocks(blocks));
+  }
+
+  function renderGasModel(p, gasId) {
+    var info = R.gasInfo(gasId), d = h('details', { class: 'eqbox' });
+    d.appendChild(h('summary', null, 'Gas model, units & sources'));
+    d.appendChild(h('p', { class: 'small' }, 'Pressures are in psia (absolute), pressure differences in psi, temperatures in °R (°F + 459.67) and gas flow in scfm: standard cubic feet per minute at 14.696 psia and 60 °F (519.67 °R). Lengths stay in mm and m, volumes in L. The solver works in SI internally and converts at the edges.'));
+    d.appendChild(h('h4', null, esc(info.name) + ' properties'));
+    var ul = h('ul', { class: 'defaults' });
+    info.rows.forEach(function (x) {
+      var li = h('li', { class: 'def' });
+      li.appendChild(h('div', { class: 'def-head' }, '<b>' + esc(x.name) + '</b> <span class="def-val">' + esc(x.value) + '</span>' + (x.check ? ' <span class="badge chk-' + x.check + '">' + esc(R.LABELS[x.check]) + '</span>' : '')));
+      if (x.note) li.appendChild(h('p', { class: 'small lag' }, esc(x.note)));
+      var sl = srcList(x.sources); if (sl) li.appendChild(sl);
+      ul.appendChild(li);
+    });
+    d.appendChild(ul);
+    d.appendChild(h('h4', null, 'Equations'));
+    d.appendChild(eqBlocks(info.equations));
+    p.appendChild(d);
   }
 
   // Inspector for an instrument: where it reads.
@@ -810,17 +956,17 @@
       var up = Fv >= 0 ? L.a : L.b, pu = at(H.p[up], i), Tu = at(H.T[up], i), rho = g.density(pu, Tu);
       var st = g.state(Tu, rho), V = Math.abs(Fv) / (rho * L.area), mu = g.viscosity(Tu);
       var Re = Math.abs(Fv) / L.area * L.pipe.D / mu, f = F.frictionFactor(Re, L.pipe.eps / L.pipe.D);
-      row('Mass flow', fmt(Fv * 1000) + ' g/s');
-      row('Pressure drop', fmt(Math.abs(pa - pb) / 1e5) + ' bar');
-      row('Inlet velocity', fmt(V) + ' m/s');
+      row('Flow', qTxt(Fv));
+      row('Pressure drop', fmt(psia(Math.abs(pa - pb))) + ' psi');
+      row('Inlet velocity', fmt(V / U.FT) + ' ft/s');
       row('Inlet Mach number', fmt(V / st.c, 3));
       row('Reynolds number', Re > 0 ? Math.round(Re).toLocaleString() + (Re < 2000 ? ' (laminar)' : Re < 4000 ? ' (transition)' : ' (turbulent)') : '\u2013');
       row('Friction factor f', Re > 0 ? fmt(f, 4) : '\u2013');
       row('fL/D', Re > 0 ? fmt(f * L.pipe.L / L.pipe.D) : '\u2013');
       if (L.pDesign !== undefined) {
         var pg = (Math.max(pa, pb) - net.pamb);
-        row('Pressure (higher end)', fmt(pg / 1e5) + ' bar(g)');
-        row('Design pressure', fmt(L.pDesign / 1e5) + ' bar(g)' + (pg > L.pDesign ? ' <span class="badge hot">exceeded</span>' : ''));
+        row('Pressure (higher end)', fmt(psia(pg), 1) + ' psig (' + fmt(psia(pg + net.pamb), 1) + ' psia)');
+        row('Design pressure', fmt(psia(L.pDesign), 0) + ' psig (' + fmt(psia(L.pDesign + net.pamb), 0) + ' psia)' + (pg > L.pDesign ? ' <span class="badge hot">exceeded</span>' : ''));
       }
     }
     var sc = sel.kind === 'comp' && editor.comp(sel.id);
@@ -843,37 +989,37 @@
       if (!cn) { dl.innerHTML = '<dt>Not part of the last test.</dt><dd></dd>'; return; }
       if (cn.main !== undefined) {
         var n = net.nodes[cn.main], p = at(H.p[cn.main], i), T = at(H.T[cn.main], i), r = g.density(p, T), s = g.state(T, r);
-        row('Pressure', fmt(p / 1e5) + ' bar(a)');
-        row('Temperature', fmt(T - K0, 1) + ' °C');
+        row('Pressure', pTxt(p));
+        row('Temperature', tTxt(T) + ' (' + fmt(U.rToF(degR(T)), 1) + ' °F)');
         if (c.type === 'tank') {
-          row('Gas mass', fmt(r * n.V) + ' kg');
-          row('Density', fmt(r) + ' kg/m³');
+          row('Gas mass', fmt(r * n.V / U.LBM) + ' lbm');
+          row('Density', fmt(r / U.LBM * U.FT3) + ' lbm/ft³');
           row('Compressibility Z', fmt(s.Z, 4));
-          row('Peak so far', fmt(Math.max.apply(null, H.p[cn.main].slice(0, i + 1)) / 1e5) + ' bar');
-          row('Rating', fmt(n.mawp / 1e5, 0) + ' bar' + (p > n.mawp ? ' <span class="badge hot">exceeded</span>' : ''));
+          row('Peak so far', pTxt(Math.max.apply(null, H.p[cn.main].slice(0, i + 1)), 1));
+          row('Rating (MAWP)', pTxt(n.mawp, 0) + (p > n.mawp ? ' <span class="badge hot">exceeded</span>' : ''));
         }
-        if (c.type !== 'tank' && c.type !== 'junction') row(c.type === 'supply' ? 'Flow out' : 'Flow in', fmt(M.toDisplay('mdot', seriesAt(sel.id, 'mdot', i))) + ' g/s');
-        else row('Net inflow', fmt(M.toDisplay('mdot', seriesAt(sel.id, 'mdot', i))) + ' g/s');
+        if (c.type !== 'tank' && c.type !== 'junction') row(c.type === 'supply' ? 'Flow out' : 'Flow in', qTxt(seriesAt(sel.id, 'mdot', i)));
+        else row('Net inflow', qTxt(seriesAt(sel.id, 'mdot', i)));
       } else {
         var li2 = net.compLink[sel.id], L2 = net.links[li2], Fd = at(H.F[li2], i);
         if (L2.type === 'line') {
-          row('Inlet', fmt(at(H.p[L2.a], i) / 1e5) + ' bar · ' + fmt(at(H.T[L2.a], i) - K0, 1) + ' \u00b0C');
-          row('Outlet', fmt(at(H.p[L2.b], i) / 1e5) + ' bar · ' + fmt(at(H.T[L2.b], i) - K0, 1) + ' \u00b0C');
+          row('Inlet', pTxt(at(H.p[L2.a], i)) + ' · ' + tTxt(at(H.T[L2.a], i)));
+          row('Outlet', pTxt(at(H.p[L2.b], i)) + ' · ' + tTxt(at(H.T[L2.b], i)));
           pipeRows(L2, li2);
           dl.innerHTML = rows.join('');
           return;
         }
         var pin = at(H.p[L2.a], i), pout = at(H.p[L2.b], i), Tin = at(H.T[L2.a], i), Tout = at(H.T[L2.b], i);
-        row('Inlet', fmt(pin / 1e5) + ' bar · ' + fmt(Tin - K0, 1) + ' °C');
-        row('Outlet', fmt(pout / 1e5) + ' bar · ' + fmt(Tout - K0, 1) + ' °C');
-        row('Mass flow', fmt(Fd * 1000) + ' g/s');
+        row('Inlet', pTxt(pin) + ' · ' + tTxt(Tin));
+        row('Outlet', pTxt(pout) + ' · ' + tTxt(Tout));
+        row('Flow', qTxt(Fd));
         var hiP = Math.max(pin, pout), loP = Math.min(pin, pout), Tup = pin >= pout ? Tin : Tout;
         var kc = F.kappaEff(g, hiP, Tup), rc = F.criticalRatio(kc), ratio = loP / hiP;
         var choked = Math.abs(Fd) > 1e-7 && ratio <= rc;
         row('Pressure ratio', fmt(ratio, 3) + (choked ? ' <span class="badge hot">choked</span>' : Math.abs(Fd) > 1e-7 ? ' <span class="badge ok">subsonic</span>' : ''));
         row('Critical ratio', fmt(rc, 3));
         if (L2.type === 'valve') row('Opening', Math.round(100 * L2.liftAt(t)) + ' %');
-        if (L2.type === 'regulator' || L2.type === 'relief') row('Opening', Math.round(100 * L2.liftOf(pin, pout, t)) + ' %');
+        if (L2.type === 'regulator' || L2.type === 'relief' || L2.type === 'check') row('Opening', Math.round(100 * L2.liftOf(pin, pout, t)) + ' %');
         if (L2.type === 'burst') {
           var ev = net.events.filter(function (e) { return e.comp === sel.id; })[0];
           row('Disc', ev && ev.t <= t ? 'ruptured at ' + ev.t.toFixed(2) + ' s' : 'intact');

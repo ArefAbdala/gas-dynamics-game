@@ -242,3 +242,30 @@ body.sandbox .mission-only, body:not(.sandbox) .sandbox-only { display: none !im
 .sym-inst { stroke-width: 2.2; }
 @media (max-width: 480px) { .inst-tools button { min-width: 48px; } .inst-tools span { display: none; } }
 @media (max-width: 480px) { .scrub { left: 176px; padding: 4px 10px; } .scrub span { display: none; } }
+
+/* Equations & sources */
+details.eqbox { margin-top: 12px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; min-width: 0; }
+details.eqbox summary { cursor: pointer; font-weight: 600; padding: 4px 0; min-height: 32px; display: list-item; }
+details.eqbox h4 { margin: 14px 0 6px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.eqs { display: grid; gap: 10px; }
+.eq { border-top: 1px solid var(--line); padding-top: 8px; min-width: 0; }
+.eq-title { font-weight: 600; font-size: 13px; margin-bottom: 2px; }
+.tex { overflow-x: auto; overflow-y: hidden; max-width: 100%; font-size: 14px; padding: 2px 0; -webkit-overflow-scrolling: touch; }
+.tex:not(:has(.katex)) { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; white-space: pre-wrap; word-break: break-all; color: var(--muted); }
+.tex .katex-display { margin: .3em 0; text-align: left; }
+.tex .katex-display > .katex { text-align: left; }
+.tex.sub { color: var(--accent); font-size: 13px; }
+.eq p, .defaults p { margin: 4px 0; }
+p.lag { color: var(--warn); }
+ul.srcs { margin: 4px 0 0; padding-left: 18px; font-size: 12px; color: var(--muted); }
+ul.srcs li { margin: 2px 0; }
+ul.srcs a { color: var(--accent); white-space: nowrap; }
+ul.defaults { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+li.def { border-top: 1px solid var(--line); padding-top: 6px; }
+.def-head { line-height: 1.5; }
+.def-val { color: var(--accent); }
+.badge.chk-source { border-color: #2f7d4a; color: var(--good); }
+.badge.chk-book { border-color: #3a6aa8; color: #9fb7ff; }
+.badge.chk-game { border-color: #8a6d1f; color: var(--warn); }
+.badge.chk-input { color: var(--muted); }
+.live-note { margin: 4px 0 8px; }

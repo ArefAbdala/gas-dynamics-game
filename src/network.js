@@ -25,8 +25,10 @@
   var Gas = isNode ? require('./gas.js') : root.GSGas;
   var Flow = isNode ? require('./flow.js') : root.GSFlow;
   var Comp = isNode ? require('./components.js') : root.GSComponents;
+  var U = isNode ? require('./units.js') : root.GSUnits;
 
-  var BAR = 1e5, K0 = 273.15;
+  var BAR = 1e5, K0 = 273.15, PSI = U.PSI; // part parameters are in psia / psi and degR
+  function rk(TR) { return TR / 1.8; }
   var V_PORT = 2e-6, V_TEE = 1e-5; // m^3 of gas inside a device port / a tee
   var H_NATURAL = 20;              // W/(m^2 K) wall heat transfer coefficient
 
@@ -45,7 +47,7 @@
   function Network(system) {
     this.system = system;
     this.gas = Gas.gas(system.gas || 'air');
-    this.Tamb = system.ambientT !== undefined ? system.ambientT + K0 : Gas.T_AMB;
+    this.Tamb = system.ambientT !== undefined ? rk(system.ambientT) : Gas.T_AMB; // ambientT in degR
     this.pamb = Gas.P_ATM;
     this.build();
     this.reset();
@@ -66,13 +68,13 @@
       compById[c.id] = c;
       if (def.node === 'sensor') return; // instruments do not change the flow
       if (c.type === 'supply') {
-        compNodes[c.id] = { main: addNode({ fixed: true, comp: c.id, p: P.p * BAR, T: P.T + K0 }) };
+        compNodes[c.id] = { main: addNode({ fixed: true, comp: c.id, p: P.p * PSI, T: rk(P.T) }) };
       } else if (c.type === 'vent') {
-        compNodes[c.id] = { main: addNode({ fixed: true, comp: c.id, p: P.p * BAR, T: self.Tamb }) };
+        compNodes[c.id] = { main: addNode({ fixed: true, comp: c.id, p: P.p * PSI, T: self.Tamb }) };
       } else if (c.type === 'tank') {
         var V = P.V / 1000, Dt = Math.cbrt(4 * V / (3 * Math.PI));
-        compNodes[c.id] = { main: addNode({ fixed: false, comp: c.id, V: V, p: P.p0 * BAR, T: P.T0 + K0,
-          hA: P.heat === 'natural' ? H_NATURAL * 3.5 * Math.PI * Dt * Dt : 0, mawp: P.mawp * BAR, tank: true }) };
+        compNodes[c.id] = { main: addNode({ fixed: false, comp: c.id, V: V, p: P.p0 * PSI, T: rk(P.T0),
+          hA: P.heat === 'natural' ? H_NATURAL * 3.5 * Math.PI * Dt * Dt : 0, mawp: P.mawp * PSI, tank: true }) };
       } else if (c.type === 'junction') {
         compNodes[c.id] = { main: addNode({ fixed: false, comp: c.id, V: V_TEE, p: self.pamb, T: self.Tamb, hA: 0 }) };
       } else {
@@ -100,7 +102,7 @@
       var L = { kind: 'pipe', id: pp.id, a: a, b: b, area: A, pipe: pipe,
         flow: function (pa, pb, NA, NB) { return A * Flow.pipeFlux(pa, pb, NA, NB, pipe); } };
       var Pd = Comp.designPressure(P);
-      if (Pd !== null) L.pDesign = Pd * BAR; // B31 design pressure, Pa gauge
+      if (Pd !== null) L.pDesign = Pd * PSI; // B31 design pressure, Pa gauge
       L.index = links.length; links.push(L); pipeLink[pp.id] = L.index;
     });
 
@@ -130,16 +132,17 @@
       }
       case 'check': {
         CdA = 0.8 * area(P.d);
-        var crack = P.crack * BAR, band = Math.max(0.25 * crack, 0.02 * BAR);
+        var crack = P.crack * PSI, band = Math.max(0.25 * crack, 2000);
         L.flow = function (pa, pb, A, B) {
           var x = soft01((pa - pb - crack) / band);
           return x > 0 ? x * CdA * orf(pa, pb, A, B) : 0;
         };
+        L.liftOf = function (pa, pb) { return soft01((pa - pb - crack) / band); };
         break;
       }
       case 'regulator': {
         CdA = 0.8 * area(P.d);
-        var set = P.set * BAR, droop = P.droop / 100 * set, failAt = P.failOpenAt;
+        var set = P.set * PSI, droop = P.droop / 100 * set, failAt = P.failOpenAt;
         L.events = failAt !== undefined ? [failAt] : [];
         L.flow = function (pa, pb, A, B, t) {
           if (pa <= pb) return 0;
@@ -151,7 +154,7 @@
       }
       case 'relief': {
         CdA = 0.8 * area(P.d);
-        var ps = P.set * BAR;
+        var ps = P.set * PSI;
         L.flow = function (pa, pb, A, B) {
           if (pa <= pb) return 0;
           var x = soft01((pa - ps) / (0.1 * ps));
@@ -164,19 +167,19 @@
         var pipe = { L: P.L, D: P.D / 1000, eps: P.eps * 1e-6, K: P.K }, A = area(P.D);
         L.area = A; L.pipe = pipe; L.volume = A * P.L;
         var Pl = Comp.designPressure(P);
-        if (Pl !== null) L.pDesign = Pl * BAR; // B31 design pressure, Pa gauge
+        if (Pl !== null) L.pDesign = Pl * PSI; // B31 design pressure, Pa gauge
         L.flow = function (pa, pb, NA, NB) { return A * Flow.pipeFlux(pa, pb, NA, NB, pipe); };
         break;
       }
       case 'cooler': {
         CdA = 0.9 * area(P.d);
-        L.setT = P.Tout + K0; // forward flow leaves at this temperature
+        L.setT = rk(P.Tout); // forward flow leaves at this temperature
         L.flow = function (pa, pb, A, B) { return CdA * orf(pa, pb, A, B); };
         break;
       }
       case 'burst': {
         CdA = 0.7 * area(P.d);
-        L.burstDp = P.dp * BAR; L.burst = false;
+        L.burstDp = P.dp * PSI; L.burst = false;
         L.flow = function (pa, pb, A, B) { return L.burst ? CdA * orf(pa, pb, A, B) : 0; };
         break;
       }

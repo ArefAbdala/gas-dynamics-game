@@ -1,6 +1,9 @@
 // Instruments (pressure transducers, thermocouples, flow meters) read the solver
 // without changing it.  Run: npm test
 'use strict';
+const U = require('../src/units.js');
+// Part parameters are in psia and degR; these tests were written in bar and deg C.
+const bar = x => x * 1e5 / U.PSI, degC = x => (x + 273.15) * 1.8;
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Network } = require('../src/network.js');
@@ -11,9 +14,9 @@ function rig(extra) {
   return {
     gas: 'n2', duration: 10,
     components: [
-      { id: 'sup', type: 'supply', x: 0, y: 0, params: { p: 12, T: 20 } },
+      { id: 'sup', type: 'supply', x: 0, y: 0, params: { p: bar(12), T: degC(20) } },
       { id: 'o1', type: 'orifice', x: 200, y: 0, params: { d: 3, Cd: 0.62 } },
-      { id: 'tk', type: 'tank', x: 400, y: 0, params: { V: 50, p0: 1.013, T0: 20, mawp: 20, heat: 'natural' } }
+      { id: 'tk', type: 'tank', x: 400, y: 0, params: { V: 50, p0: bar(1.013), T0: degC(20), mawp: bar(20), heat: 'natural' } }
     ].concat(extra || []),
     pipes: [
       { id: 'p1', a: { c: 'sup', p: 'out' }, b: { c: 'o1', p: 'in' }, params: { L: 20, D: 6 } },

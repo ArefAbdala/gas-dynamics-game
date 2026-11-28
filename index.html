@@ -60,7 +60,7 @@
         <div class="inst-tools" id="instTools" role="toolbar" aria-label="Add an instrument">
           <button data-type="pt" title="Pressure transducer: reads pressure" aria-label="Add a pressure transducer"><b>PT</b><span>Pressure</span></button>
           <button data-type="tc" title="Thermocouple: reads temperature" aria-label="Add a thermocouple"><b>TC</b><span>Temp.</span></button>
-          <button data-type="fm" title="Flow meter: reads mass flow" aria-label="Add a flow meter"><b>FM</b><span>Flow</span></button>
+          <button data-type="fm" title="Flow meter: reads gas flow in scfm" aria-label="Add a flow meter"><b>FM</b><span>Flow</span></button>
         </div>
         <div class="placebar" id="placeBar" hidden><span id="placeMsg"></span><button id="placeCancel">Cancel</button></div>
         <div class="toast" id="toast" role="status"></div>
@@ -80,7 +80,7 @@
         <div class="chart-tabs" role="tablist">
           <button role="tab" data-q="p" aria-selected="true">Pressure</button>
           <button role="tab" data-q="T" aria-selected="false">Temperature</button>
-          <button role="tab" data-q="mdot" aria-selected="false">Mass flow</button>
+          <button role="tab" data-q="mdot" aria-selected="false">Flow (scfm)</button>
         </div>
         <canvas id="chart" aria-label="Test results chart"></canvas>
         <div class="legend" id="legend"></div>
@@ -99,14 +99,16 @@
 
   <footer class="foot">
     Peng-Robinson real-gas properties · compressible orifice and pipe-friction flow · implicit transient network solver.
-    Units: bar absolute, °C, g/s, mm, L, m.
+    Units: psia (psi for differences, psig for gauge), °R, scfm at 14.696 psia and 60 °F, mm, L, m.
   </footer>
 
   <script src="src/gas.js"></script>
   <script src="src/flow.js"></script>
+  <script src="src/units.js"></script>
   <script src="src/components.js"></script>
   <script src="src/network.js"></script>
   <script src="src/missions.js"></script>
+  <script src="src/reference.js"></script>
   <script src="src/editor.js"></script>
   <script src="src/app.js"></script>
 </body>

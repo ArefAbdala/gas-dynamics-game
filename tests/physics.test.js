@@ -1,6 +1,9 @@
 // Verification of gas properties, flow elements and the network solver against
 // textbook relations and reference data.  Run: npm test   (node --test)
 'use strict';
+const U = require('../src/units.js');
+// Part parameters are in psia and degR; these tests were written in bar and deg C.
+const bar = x => x * 1e5 / U.PSI, degC = x => (x + 273.15) * 1.8;
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const Gas = require('../src/gas.js');
@@ -117,8 +120,8 @@ function orificeLine(gas, up, dn, d, Cd) {
 }
 
 test('choked orifice from a fixed supply matches m = Cd A p0 sqrt(k/RT0) (2/(k+1))^((k+1)/(2(k-1)))', () => {
-  const net = new Network(orificeLine('air', { id: 'S', type: 'supply', params: { p: 8, T: 20 } },
-    { id: 'V', type: 'vent', params: { p: 1.013 } }, 4, 0.62));
+  const net = new Network(orificeLine('air', { id: 'S', type: 'supply', params: { p: bar(8), T: degC(20) } },
+    { id: 'V', type: 'vent', params: { p: bar(1.013) } }, 4, 0.62));
   net.advance(2, 0.5);
   const mdot = net.series('O', 'mdot').at(-1);
   const A = 0.62 * Math.PI * 0.25 * 16e-6, R = Gas.gas('air').R;
@@ -128,8 +131,8 @@ test('choked orifice from a fixed supply matches m = Cd A p0 sqrt(k/RT0) (2/(k+1
 
 test('adiabatic tank blowdown follows the isentropic closed-form solution', () => {
   // p/p0 = [1 + (k-1)/2 * A* c0 Gamma / V * t]^(-2k/(k-1)), Gamma = (2/(k+1))^((k+1)/(2(k-1)))
-  const net = new Network(orificeLine('air', { id: 'T', type: 'tank', params: { V: 100, p0: 10, T0: 20, heat: 'adiabatic' } },
-    { id: 'V', type: 'vent', params: { p: 1.013 } }, 3, 1));
+  const net = new Network(orificeLine('air', { id: 'T', type: 'tank', params: { V: 100, p0: bar(10), T0: degC(20), heat: 'adiabatic' } },
+    { id: 'V', type: 'vent', params: { p: bar(1.013) } }, 3, 1));
   net.advance(20, 0.5);
   const k = 1.4, c0 = Math.sqrt(k * Gas.gas('air').R * 293.15), A = Math.PI * 0.25 * 9e-6;
   const Gam = Math.pow(2 / (k + 1), (k + 1) / (2 * (k - 1)));
@@ -139,8 +142,8 @@ test('adiabatic tank blowdown follows the isentropic closed-form solution', () =
 });
 
 test('tank fill conserves mass and energy (adiabatic fill heats the gas)', () => {
-  const sys = orificeLine('n2', { id: 'S', type: 'supply', params: { p: 6, T: 20 } },
-    { id: 'T', type: 'tank', params: { V: 20, p0: 1.013, T0: 20, heat: 'adiabatic' } }, 1.5, 0.62);
+  const sys = orificeLine('n2', { id: 'S', type: 'supply', params: { p: bar(6), T: degC(20) } },
+    { id: 'T', type: 'tank', params: { V: 20, p0: bar(1.013), T0: degC(20), heat: 'adiabatic' } }, 1.5, 0.62);
   const net = new Network(sys);
   const g = net.gas, tank = net.nodeOf('T'), m0 = tank.m, U0 = tank.m * tank.u;
   net.advance(30, 0.01);
@@ -160,8 +163,8 @@ test('regulator holds its outlet near the set pressure while the supply blows do
   const sys = {
     gas: 'n2',
     components: [
-      { id: 'B', type: 'tank', params: { V: 50, p0: 300, T0: 20, heat: 'natural', mawp: 330 } },
-      { id: 'R', type: 'regulator', params: { set: 20, d: 4, droop: 5 } },
+      { id: 'B', type: 'tank', params: { V: 50, p0: bar(300), T0: degC(20), heat: 'natural', mawp: bar(330) } },
+      { id: 'R', type: 'regulator', params: { set: bar(20), d: 4, droop: 5 } },
       { id: 'O', type: 'orifice', params: { d: 3, Cd: 0.62 } },
       { id: 'V', type: 'vent' }],
     pipes: [
@@ -180,7 +183,7 @@ test('regulator holds its outlet near the set pressure while the supply blows do
 
 test('a placed pipe run matches a drawn pipe, and a capped run is a dead leg at line pressure', () => {
   const mk = viaPart => {
-    const comps = [{ id: 'S', type: 'supply', params: { p: 6, T: 20 } }, { id: 'V', type: 'vent', params: { p: 1.013 } }];
+    const comps = [{ id: 'S', type: 'supply', params: { p: bar(6), T: degC(20) } }, { id: 'V', type: 'vent', params: { p: bar(1.013) } }];
     const stub = { L: 0.01, D: 8, eps: 15, K: 0 };
     if (!viaPart) return { gas: 'air', components: comps, pipes: [{ id: 'a', a: { c: 'S', p: 'out' }, b: { c: 'V', p: 'in' }, params: { L: 10, D: 8, eps: 15, K: 0.5 } }] };
     comps.push({ id: 'R', type: 'line', params: { L: 10, D: 8, eps: 15, K: 0.5 } });
@@ -191,7 +194,7 @@ test('a placed pipe run matches a drawn pipe, and a capped run is a dead leg at 
   const n1 = new Network(mk(false)); n1.advance(3, 0.5);
   const n2 = new Network(mk(true)); n2.advance(3, 0.5);
   rel(n2.series('R', 'mdot').at(-1), n1.series('a', 'mdot').at(-1), 0.02, 'same flow');
-  const capped = new Network({ gas: 'n2', components: [{ id: 'S', type: 'supply', params: { p: 10, T: 20 } }, { id: 'R', type: 'line', params: { L: 20, D: 10 } }],
+  const capped = new Network({ gas: 'n2', components: [{ id: 'S', type: 'supply', params: { p: bar(10), T: degC(20) } }, { id: 'R', type: 'line', params: { L: 20, D: 10 } }],
     pipes: [{ id: 'a', a: { c: 'S', p: 'out' }, b: { c: 'R', p: 'in' }, params: { L: 0.1, D: 10 } }] });
   capped.advance(5, 0.5);
   rel(capped.series('R', 'pout').at(-1), 10e5, 1e-3, 'capped end reaches supply pressure');

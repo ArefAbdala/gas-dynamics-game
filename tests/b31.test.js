@@ -1,5 +1,8 @@
 // B31 pipe rating and the Code Line mission.  Run: npm test
 'use strict';
+const U = require('../src/units.js');
+// Part parameters are in psia and degR; these tests were written in bar and deg C.
+const bar = x => x * 1e5 / U.PSI, degC = x => (x + 273.15) * 1.8;
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Network } = require('../src/network.js');
@@ -16,9 +19,9 @@ function run(m, design) {
 }
 
 test('design pressure matches the B31.8 worked example (NPS 24, X60, 0.375 in. wall, Class 2)', () => {
-  // OD 24.0 in. = 609.6 mm, wall 0.375 in. = 9.525 mm; expected 1,125 psig = 77.57 bar(g)
+  // OD 24.0 in. = 609.6 mm, wall 0.375 in. = 9.525 mm; expected 2 (60,000)(0.375)/24 (0.6) = 1,125 psig
   const P = C.designPressure(pipe({ D: 609.6 - 2 * 9.525, t: 9.525, grade: 'x60', F: '0.6' }));
-  assert.ok(Math.abs(P / 77.57 - 1) < 0.005, `got ${P} bar(g)`);
+  assert.ok(Math.abs(P - 1125) < 1e-9, `got ${P} psig`);
 });
 
 test('design pressure scales with the design factor and is null when unrated', () => {
@@ -26,7 +29,7 @@ test('design pressure scales with the design factor and is null when unrated', (
   const p72 = C.designPressure(pipe(Object.assign({ F: '0.72' }, base)));
   const p50 = C.designPressure(pipe(Object.assign({ F: '0.5' }, base)));
   assert.ok(Math.abs(p50 / p72 - 0.5 / 0.72) < 1e-12);
-  assert.ok(Math.abs(p50 - 2 * 2410 * 3.05 / 114.3 * 0.5) < 1e-9);
+  assert.ok(Math.abs(p50 - 2 * 35000 * 3.05 / 114.3 * 0.5) < 1e-9);
   assert.equal(C.designPressure(pipe({ D: 108.2, t: 3.05 })), null);
 });
 
@@ -92,12 +95,12 @@ test('Pneumatic Test: without a burst disc the failed regulator overpressures th
 });
 
 test('Pneumatic Test: setting the regulator to the gauge value misses the 1.1 floor', () => {
-  const { res } = ptVariant(d => { part(d, 'reg').params.set = 11; });
+  const { res } = ptVariant(d => { part(d, 'reg').params.set = 174; }); // 174 psig typed as psia
   assert.ok(!res[0].pass && !res[1].pass);
 });
 
 test('Pneumatic Test: a disc rated below the hold pressure ruptures during the test', () => {
-  const { net, res } = ptVariant(d => { part(d, 'bd').params.dp = 11; });
+  const { net, res } = ptVariant(d => { part(d, 'bd').params.dp = 165; });
   assert.ok(!res[1].pass);
   assert.ok(net.events.find(e => e.comp === 'bd').t < 120);
 });
@@ -109,7 +112,7 @@ test('Pneumatic Test: an undersized disc cannot keep up with the failed regulato
 
 test('a standalone Pipe part can be rated and is checked like a drawn pipe', () => {
   const design = { gas: 'n2', components: [
-    { id: 'sup', type: 'supply', params: { p: 80, T: 15 } },
+    { id: 'sup', type: 'supply', params: { p: bar(80), T: degC(15) } },
     { id: 'ln', type: 'line', params: { L: 50, D: 108.2, grade: 'b', t: 3.05, F: '0.5' } },
     { id: 'v', type: 'valve', params: { d: 10, init: 'closed', tAct: 100 } }
   ], pipes: [
