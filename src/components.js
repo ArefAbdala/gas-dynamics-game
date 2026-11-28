@@ -1,0 +1,150 @@
+/*
+ * Component catalog: parameters (in display units), ports, symbol sizes and costs.
+ * Shared by the network builder, the editor and the missions.
+ *
+ * Parameter units are what the player sees: bar (absolute), deg C, mm, L, m, s.
+ */
+(function (root) {
+  'use strict';
+
+  // Port positions are in local symbol coordinates (before rotation), symbol centred at 0,0.
+  var CATALOG = {
+    supply: {
+      label: 'Supply', group: 'Boundaries', desc: 'Large gas reservoir held at a fixed pressure and temperature (a header or a bank of bottles).',
+      w: 60, h: 60, ports: { out: [30, 0] }, node: 'boundary',
+      params: [
+        { key: 'p', label: 'Pressure', unit: 'bar(a)', min: 1, max: 900, step: 0.5, def: 20 },
+        { key: 'T', label: 'Temperature', unit: '°C', min: -60, max: 150, step: 1, def: 20 }
+      ],
+      cost: function () { return 50; }
+    },
+    vent: {
+      label: 'Vent', group: 'Boundaries', desc: 'Discharge to a fixed back pressure, usually the atmosphere.',
+      w: 50, h: 50, ports: { in: [-25, 0] }, node: 'boundary',
+      params: [
+        { key: 'p', label: 'Back pressure', unit: 'bar(a)', min: 0.05, max: 300, step: 0.01, def: 1.013 }
+      ],
+      cost: function () { return 5; }
+    },
+    tank: {
+      label: 'Tank', group: 'Volumes', desc: 'Pressure vessel. Its gas mass, energy, pressure and temperature evolve as it fills or blows down.',
+      w: 60, h: 90, ports: { w: [-30, 0], e: [30, 0], n: [0, -45], s: [0, 45] }, node: 'volume',
+      params: [
+        { key: 'V', label: 'Volume', unit: 'L', min: 0.1, max: 20000, step: 0.1, def: 50 },
+        { key: 'p0', label: 'Initial pressure', unit: 'bar(a)', min: 0.05, max: 900, step: 0.5, def: 1.013 },
+        { key: 'T0', label: 'Initial temperature', unit: '°C', min: -60, max: 150, step: 1, def: 20 },
+        { key: 'mawp', label: 'Max. allowable pressure', unit: 'bar(a)', min: 1, max: 1000, step: 1, def: 250 },
+        { key: 'heat', label: 'Wall heat transfer', type: 'select', options: [['adiabatic', 'None (adiabatic)'], ['natural', 'Natural convection']], def: 'natural' }
+      ],
+      cost: function (p) { return Math.round(20 + 0.004 * p.V * p.mawp); }
+    },
+    junction: {
+      label: 'Tee', group: 'Volumes', desc: 'Joins up to four lines at one pressure.',
+      w: 24, h: 24, ports: { w: [-12, 0], e: [12, 0], n: [0, -12], s: [0, 12] }, node: 'volume', params: [],
+      cost: function () { return 5; }
+    },
+    orifice: {
+      label: 'Orifice', group: 'Restrictions', desc: 'Fixed sharp-edged restriction. Chokes when the pressure ratio across it is large enough.',
+      w: 50, h: 40, ports: { in: [-25, 0], out: [25, 0] }, node: 'device',
+      params: [
+        { key: 'd', label: 'Bore diameter', unit: 'mm', min: 0.1, max: 100, step: 0.05, def: 2 },
+        { key: 'Cd', label: 'Discharge coefficient', unit: '', min: 0.3, max: 1, step: 0.01, def: 0.62 }
+      ],
+      cost: function () { return 10; }
+    },
+    valve: {
+      label: 'Valve', group: 'Valves', desc: 'Actuated on/off valve. It can open or close at a set time with a finite stroke.',
+      w: 50, h: 44, ports: { in: [-25, 0], out: [25, 0] }, node: 'device',
+      params: [
+        { key: 'd', label: 'Port diameter', unit: 'mm', min: 0.5, max: 150, step: 0.5, def: 6 },
+        { key: 'Cd', label: 'Discharge coefficient', unit: '', min: 0.3, max: 1, step: 0.01, def: 0.8 },
+        { key: 'init', label: 'Initially', type: 'select', options: [['open', 'Open'], ['closed', 'Closed']], def: 'closed' },
+        { key: 'tAct', label: 'Actuate at', unit: 's', min: 0, max: 3600, step: 0.1, def: 1 },
+        { key: 'stroke', label: 'Stroke time', unit: 's', min: 0.01, max: 60, step: 0.01, def: 0.2 }
+      ],
+      cost: function (p) { return Math.round(30 + 1.5 * p.d); }
+    },
+    check: {
+      label: 'Check valve', group: 'Valves', desc: 'Lets gas pass only in the arrow direction, once the cracking pressure is exceeded.',
+      w: 50, h: 40, ports: { in: [-25, 0], out: [25, 0] }, node: 'device',
+      params: [
+        { key: 'd', label: 'Port diameter', unit: 'mm', min: 0.5, max: 100, step: 0.5, def: 6 },
+        { key: 'crack', label: 'Cracking pressure', unit: 'bar', min: 0.01, max: 20, step: 0.01, def: 0.3 }
+      ],
+      cost: function (p) { return Math.round(20 + p.d); }
+    },
+    regulator: {
+      label: 'Regulator', group: 'Valves', desc: 'Pressure-reducing regulator. Throttles to hold its outlet at the set pressure; outlet pressure droops as flow rises.',
+      w: 56, h: 56, ports: { in: [-28, 0], out: [28, 0] }, node: 'device',
+      params: [
+        { key: 'set', label: 'Set pressure', unit: 'bar(a)', min: 1.2, max: 400, step: 0.1, def: 10 },
+        { key: 'd', label: 'Max. flow diameter', unit: 'mm', min: 0.5, max: 50, step: 0.1, def: 4 },
+        { key: 'droop', label: 'Droop at full open', unit: '%', min: 1, max: 30, step: 0.5, def: 5 }
+      ],
+      cost: function (p) { return Math.round(90 + 3 * p.d); }
+    },
+    relief: {
+      label: 'Relief valve', group: 'Safety', desc: 'Opens when its inlet passes the set pressure and is fully open at 10 % overpressure.',
+      w: 50, h: 50, ports: { in: [-25, 0], out: [25, 0] }, node: 'device',
+      params: [
+        { key: 'set', label: 'Set pressure', unit: 'bar(a)', min: 1.1, max: 900, step: 0.1, def: 12 },
+        { key: 'd', label: 'Flow diameter', unit: 'mm', min: 0.5, max: 80, step: 0.1, def: 4 }
+      ],
+      cost: function (p) { return Math.round(40 + 2 * p.d); }
+    },
+    cooler: {
+      label: 'Heat exchanger', group: 'Thermal', desc: 'Brings the gas passing through it to a set outlet temperature (a precooler or heater).',
+      w: 56, h: 44, ports: { in: [-28, 0], out: [28, 0] }, node: 'device',
+      params: [
+        { key: 'Tout', label: 'Outlet temperature', unit: '\u00b0C', min: -60, max: 150, step: 1, def: -20 },
+        { key: 'd', label: 'Flow diameter', unit: 'mm', min: 1, max: 100, step: 0.5, def: 10 }
+      ],
+      cost: function () { return 160; }
+    },
+    burst: {
+      label: 'Burst disc', group: 'Safety', desc: 'Ruptures once, permanently, when the pressure difference across it reaches the burst rating.',
+      w: 44, h: 44, ports: { in: [-22, 0], out: [22, 0] }, node: 'device',
+      params: [
+        { key: 'dp', label: 'Burst pressure (differential)', unit: 'bar', min: 0.5, max: 900, step: 0.5, def: 15 },
+        { key: 'd', label: 'Bore diameter', unit: 'mm', min: 1, max: 100, step: 0.5, def: 10 }
+      ],
+      cost: function (p) { return Math.round(15 + 0.5 * p.d); }
+    }
+  };
+
+  var PIPE_PARAMS = [
+    { key: 'L', label: 'Length', unit: 'm', min: 0.05, max: 2000, step: 0.05, def: 1 },
+    { key: 'D', label: 'Inner diameter', unit: 'mm', min: 0.5, max: 300, step: 0.1, def: 8 },
+    { key: 'eps', label: 'Wall roughness', unit: 'µm', min: 0, max: 500, step: 0.5, def: 15 },
+    { key: 'K', label: 'Fittings loss K', unit: '', min: 0, max: 50, step: 0.1, def: 0.5 }
+  ];
+  function pipeCost(p) { return Math.round(2 + p.L * (0.4 + 0.08 * p.D)); }
+
+  var PALETTE = ['supply', 'vent', 'tank', 'junction', 'orifice', 'valve', 'check', 'regulator', 'relief', 'burst', 'cooler'];
+
+  function defaults(type) {
+    var out = {}, list = type === 'pipe' ? PIPE_PARAMS : CATALOG[type].params;
+    list.forEach(function (p) { out[p.key] = p.def; });
+    return out;
+  }
+  function paramList(type) { return type === 'pipe' ? PIPE_PARAMS : CATALOG[type].params; }
+  function cost(type, params) { return type === 'pipe' ? pipeCost(params) : CATALOG[type].cost(params); }
+
+  // Port position in world coordinates for a placed component {x, y, rot (deg)}.
+  function portPos(comp, port) {
+    var loc = CATALOG[comp.type].ports[port];
+    var r = (comp.rot || 0) * Math.PI / 180, c = Math.round(Math.cos(r)), s = Math.round(Math.sin(r));
+    return { x: comp.x + loc[0] * c - loc[1] * s, y: comp.y + loc[0] * s + loc[1] * c };
+  }
+  // Unit outward direction of a port in world coordinates.
+  function portDir(comp, port) {
+    var loc = CATALOG[comp.type].ports[port], len = Math.hypot(loc[0], loc[1]) || 1;
+    var r = (comp.rot || 0) * Math.PI / 180, c = Math.round(Math.cos(r)), s = Math.round(Math.sin(r));
+    return { x: (loc[0] * c - loc[1] * s) / len, y: (loc[0] * s + loc[1] * c) / len };
+  }
+
+  var api = { CATALOG: CATALOG, PIPE_PARAMS: PIPE_PARAMS, PALETTE: PALETTE, defaults: defaults,
+    paramList: paramList, cost: cost, portPos: portPos, portDir: portDir };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.GSComponents = api;
+})(this);

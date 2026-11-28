@@ -1,0 +1,496 @@
+/*
+ * Transient gas-network solver.
+ *
+ * The diagram becomes a graph of
+ *   nodes  - control volumes (tanks, tees, the gas inside each device port and
+ *            half of every pipe attached to it) or fixed-pressure boundaries;
+ *   links  - resistive flow elements (pipes, orifices, valves, regulators ...)
+ *            whose mass flow is a function of the pressures at their two ends.
+ *
+ * Each time step:
+ *   1. Node pressures are found implicitly (backward Euler, Newton-Raphson):
+ *        C_i (P_i - p_i) / dt = sum of link mass flows into node i,
+ *      with C_i = V_i (d rho / d p)_T taken from the real-gas EOS.
+ *   2. Mass is updated exactly from the converged flows (conservative).
+ *   3. Energy: d(mu)/dt = sum(mdot_in h_in) - sum(mdot_out) h + Q, solved
+ *      implicitly for the node enthalpy (stable for tiny volumes). Throttling is
+ *      isenthalpic, so the real-gas EOS gives Joule-Thomson heating or cooling.
+ *   4. Temperature and pressure come back from (rho, u) through the EOS.
+ * The step size adapts to keep the tank pressure change per step small.
+ */
+(function (root) {
+  'use strict';
+
+  var isNode = typeof module !== 'undefined' && module.exports;
+  var Gas = isNode ? require('./gas.js') : root.GSGas;
+  var Flow = isNode ? require('./flow.js') : root.GSFlow;
+  var Comp = isNode ? require('./components.js') : root.GSComponents;
+
+  var BAR = 1e5, K0 = 273.15;
+  var V_PORT = 2e-6, V_TEE = 1e-5; // m^3 of gas inside a device port / a tee
+  var H_NATURAL = 20;              // W/(m^2 K) wall heat transfer coefficient
+
+  function area(dmm) { return Math.PI * 0.25 * dmm * dmm * 1e-6; }
+  function clamp01(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
+  // Clamp to [0, 1] with rounded corners (C1-continuous) so Newton sees no kinks.
+  var SW = 0.05;
+  function soft01(s) {
+    if (s <= 0) return 0;
+    if (s >= 1) return 1;
+    if (s < SW) return s * s / (2 * SW * (1 - SW));
+    if (s > 1 - SW) return 1 - (1 - s) * (1 - s) / (2 * SW * (1 - SW));
+    return (s - SW / 2) / (1 - SW);
+  }
+
+  function Network(system) {
+    this.system = system;
+    this.gas = Gas.gas(system.gas || 'air');
+    this.Tamb = system.ambientT !== undefined ? system.ambientT + K0 : Gas.T_AMB;
+    this.pamb = Gas.P_ATM;
+    this.build();
+    this.reset();
+  }
+
+  Network.prototype.build = function () {
+    var self = this, sys = this.system;
+    var nodes = this.nodes = [], links = this.links = [];
+    var compNodes = this.compNodes = {}, compLink = this.compLink = {}, pipeLink = this.pipeLink = {};
+    var compById = this.compById = {};
+
+    function addNode(o) { o.index = nodes.length; nodes.push(o); return o.index; }
+
+    sys.components.forEach(function (c) {
+      var def = Comp.CATALOG[c.type];
+      if (!def) throw new Error('Unknown component type ' + c.type);
+      var P = Object.assign(Comp.defaults(c.type), c.params || {});
+      compById[c.id] = c;
+      if (c.type === 'supply') {
+        compNodes[c.id] = { main: addNode({ fixed: true, comp: c.id, p: P.p * BAR, T: P.T + K0 }) };
+      } else if (c.type === 'vent') {
+        compNodes[c.id] = { main: addNode({ fixed: true, comp: c.id, p: P.p * BAR, T: self.Tamb }) };
+      } else if (c.type === 'tank') {
+        var V = P.V / 1000, Dt = Math.cbrt(4 * V / (3 * Math.PI));
+        compNodes[c.id] = { main: addNode({ fixed: false, comp: c.id, V: V, p: P.p0 * BAR, T: P.T0 + K0,
+          hA: P.heat === 'natural' ? H_NATURAL * 3.5 * Math.PI * Dt * Dt : 0, mawp: P.mawp * BAR, tank: true }) };
+      } else if (c.type === 'junction') {
+        compNodes[c.id] = { main: addNode({ fixed: false, comp: c.id, V: V_TEE, p: self.pamb, T: self.Tamb, hA: 0 }) };
+      } else {
+        var a = addNode({ fixed: false, comp: c.id, port: 'in', V: V_PORT, p: self.pamb, T: self.Tamb, hA: 0 });
+        var b = addNode({ fixed: false, comp: c.id, port: 'out', V: V_PORT, p: self.pamb, T: self.Tamb, hA: 0 });
+        compNodes[c.id] = { in: a, out: b };
+        var L = self.makeDevice(c, P, a, b);
+        L.index = links.length; links.push(L); compLink[c.id] = L.index;
+      }
+    });
+
+    function portNode(end) {
+      var cn = compNodes[end.c];
+      if (!cn) throw new Error('Pipe ' + end.c + ' refers to a missing component');
+      return cn.main !== undefined ? cn.main : cn[end.p];
+    }
+
+    (sys.pipes || []).forEach(function (pp) {
+      var P = Object.assign(Comp.defaults('pipe'), pp.params || {});
+      var a = portNode(pp.a), b = portNode(pp.b);
+      var pipe = { L: P.L, D: P.D / 1000, eps: P.eps * 1e-6, K: P.K };
+      var A = area(P.D), vol = A * P.L;
+      [a, b].forEach(function (n) { if (!nodes[n].fixed) nodes[n].V += 0.5 * vol; });
+      var L = { kind: 'pipe', id: pp.id, a: a, b: b, area: A, pipe: pipe,
+        flow: function (pa, pb, NA, NB) { return A * Flow.pipeFlux(pa, pb, NA, NB, pipe); } };
+      L.index = links.length; links.push(L); pipeLink[pp.id] = L.index;
+    });
+
+    this.dyn = nodes.filter(function (n) { return !n.fixed; }).map(function (n) { return n.index; });
+    // incidence: for each node, list of [link index, sign] (+1: flow a->b enters node b)
+    this.inc = nodes.map(function () { return []; });
+    links.forEach(function (L) { self.inc[L.a].push([L.index, -1]); self.inc[L.b].push([L.index, 1]); });
+  };
+
+  // Device link: mass flow a -> b given pressures and frozen upstream properties.
+  Network.prototype.makeDevice = function (c, P, a, b) {
+    var L = { kind: 'device', type: c.type, id: c.id, a: a, b: b, lift: 0, events: [] };
+    var CdA, orf = Flow.orificeFlux;
+    switch (c.type) {
+      case 'orifice':
+        CdA = P.Cd * area(P.d);
+        L.flow = function (pa, pb, A, B) { return CdA * orf(pa, pb, A, B); };
+        L.liftAt = function () { return 1; };
+        break;
+      case 'valve': {
+        CdA = P.Cd * area(P.d);
+        var x0 = P.init === 'open' ? 1 : 0, x1 = 1 - x0, t0 = P.tAct, st = Math.max(P.stroke, 1e-3);
+        L.liftAt = function (t) { return t <= t0 ? x0 : t >= t0 + st ? x1 : x0 + (x1 - x0) * (t - t0) / st; };
+        L.events = [t0, t0 + st]; L.ramp = [t0, t0 + st];
+        L.flow = function (pa, pb, A, B, t) { var x = L.liftAt(t); return x > 0 ? x * CdA * orf(pa, pb, A, B) : 0; };
+        break;
+      }
+      case 'check': {
+        CdA = 0.8 * area(P.d);
+        var crack = P.crack * BAR, band = Math.max(0.25 * crack, 0.02 * BAR);
+        L.flow = function (pa, pb, A, B) {
+          var x = soft01((pa - pb - crack) / band);
+          return x > 0 ? x * CdA * orf(pa, pb, A, B) : 0;
+        };
+        break;
+      }
+      case 'regulator': {
+        CdA = 0.8 * area(P.d);
+        var set = P.set * BAR, droop = P.droop / 100 * set, failAt = P.failOpenAt;
+        L.events = failAt !== undefined ? [failAt] : [];
+        L.flow = function (pa, pb, A, B, t) {
+          if (pa <= pb) return 0;
+          var x = (failAt !== undefined && t >= failAt) ? 1 : soft01((set - pb) / droop);
+          return x > 0 ? x * CdA * orf(pa, pb, A, B) : 0;
+        };
+        L.liftOf = function (pa, pb, t) { return (failAt !== undefined && t >= failAt) ? 1 : soft01((set - pb) / droop); };
+        break;
+      }
+      case 'relief': {
+        CdA = 0.8 * area(P.d);
+        var ps = P.set * BAR;
+        L.flow = function (pa, pb, A, B) {
+          if (pa <= pb) return 0;
+          var x = soft01((pa - ps) / (0.1 * ps));
+          return x > 0 ? x * CdA * orf(pa, pb, A, B) : 0;
+        };
+        L.liftOf = function (pa) { return soft01((pa - ps) / (0.1 * ps)); };
+        break;
+      }
+      case 'cooler': {
+        CdA = 0.9 * area(P.d);
+        L.setT = P.Tout + K0; // forward flow leaves at this temperature
+        L.flow = function (pa, pb, A, B) { return CdA * orf(pa, pb, A, B); };
+        break;
+      }
+      case 'burst': {
+        CdA = 0.7 * area(P.d);
+        L.burstDp = P.dp * BAR; L.burst = false;
+        L.flow = function (pa, pb, A, B) { return L.burst ? CdA * orf(pa, pb, A, B) : 0; };
+        break;
+      }
+      default: throw new Error('No flow model for ' + c.type);
+    }
+    return L;
+  };
+
+  Network.prototype.reset = function () {
+    var g = this.gas;
+    this.nodes.forEach(function (n) {
+      n.rho = g.density(n.p, n.T);
+      if (!n.fixed) { n.m = n.rho * n.V; }
+      n.pMax = n.p; n.TMax = n.T; n.TMin = n.T;
+      updateState(g, n);
+    });
+    this.links.forEach(function (L) { L.F = 0; L.burst = L.burstDp ? false : L.burst; });
+    this.t = 0;
+    this.dt = 1e-4;
+    this.steps = 0;
+    this.events = [];
+    this.flagged = {};
+    this.history = { t: [], p: this.nodes.map(function () { return []; }), T: this.nodes.map(function () { return []; }),
+      F: this.links.map(function () { return []; }) };
+    this.record();
+  };
+
+  function updateState(g, n) {
+    var s = g.state(n.T, n.rho);
+    n.p = s.p; n.h = s.h; n.u = s.u; n.Z = s.Z; n.drhodp = s.drhodp; n.c = s.c;
+  }
+
+  Network.prototype.record = function () {
+    var H = this.history;
+    H.t.push(this.t);
+    for (var i = 0; i < this.nodes.length; i++) { H.p[i].push(this.nodes[i].p); H.T[i].push(this.nodes[i].T); }
+    for (var j = 0; j < this.links.length; j++) H.F[j].push(this.links[j].F);
+  };
+
+  // Gaussian elimination with partial pivoting; solves J x = r in place, returns x.
+  function solveDense(J, r, n) {
+    for (var k = 0; k < n; k++) {
+      var piv = k, best = Math.abs(J[k * n + k]);
+      for (var i = k + 1; i < n; i++) { var v = Math.abs(J[i * n + k]); if (v > best) { best = v; piv = i; } }
+      if (best === 0) return null;
+      if (piv !== k) {
+        for (var c = 0; c < n; c++) { var tmp = J[k * n + c]; J[k * n + c] = J[piv * n + c]; J[piv * n + c] = tmp; }
+        var tr = r[k]; r[k] = r[piv]; r[piv] = tr;
+      }
+      for (var i2 = k + 1; i2 < n; i2++) {
+        var f = J[i2 * n + k] / J[k * n + k];
+        if (f === 0) continue;
+        for (var c2 = k; c2 < n; c2++) J[i2 * n + c2] -= f * J[k * n + c2];
+        r[i2] -= f * r[k];
+      }
+    }
+    for (var k2 = n - 1; k2 >= 0; k2--) {
+      var s = r[k2];
+      for (var c3 = k2 + 1; c3 < n; c3++) s -= J[k2 * n + c3] * r[c3];
+      r[k2] = s / J[k2 * n + k2];
+    }
+    return r;
+  }
+
+  // Attempt one implicit step of size dt. Returns a result object or null on failure.
+  Network.prototype.tryStep = function (dt) {
+    var g = this.gas, nodes = this.nodes, links = this.links, dyn = this.dyn, nd = dyn.length;
+    var t1 = this.t + dt;
+    // frozen properties for this step
+    for (var i = 0; i < nodes.length; i++) {
+      var n = nodes[i];
+      n.zrt = n.p / n.rho;
+      n.kappa = Flow.kappaEff(g, n.p, n.T);
+      n.mu = g.viscosity(n.T);
+      if (!n.fixed) n.C = n.V * n.drhodp;
+    }
+    var col = new Int32Array(nodes.length).fill(-1);
+    for (var d = 0; d < nd; d++) col[dyn[d]] = d;
+    var P = new Float64Array(nodes.length);
+    for (i = 0; i < nodes.length; i++) P[i] = nodes[i].p;
+
+    var F = new Float64Array(links.length), Fa = new Float64Array(links.length), Fb = new Float64Array(links.length);
+    var resid = new Float64Array(nd), J = new Float64Array(nd * nd);
+
+    function evalFlows(withJac) {
+      for (var l = 0; l < links.length; l++) {
+        var L = links[l], pa = P[L.a], pb = P[L.b], A = nodes[L.a], B = nodes[L.b];
+        var f0 = L.flow(pa, pb, A, B, t1);
+        F[l] = f0;
+        if (withJac) {
+          var ha = 1e-7 * pa + 1e-3, hb = 1e-7 * pb + 1e-3;
+          Fa[l] = col[L.a] >= 0 ? (L.flow(pa + ha, pb, A, B, t1) - f0) / ha : 0;
+          Fb[l] = col[L.b] >= 0 ? (L.flow(pa, pb + hb, A, B, t1) - f0) / hb : 0;
+        }
+      }
+    }
+    function residNorm() {
+      var sum = 0;
+      for (var d = 0; d < nd; d++) {
+        var k = dyn[d], n = nodes[k], r = n.C * (P[k] - n.p) / dt;
+        var inc = this_inc[k];
+        for (var q = 0; q < inc.length; q++) r -= inc[q][1] * F[inc[q][0]];
+        resid[d] = r;
+        var sc = r / (n.C * Math.max(P[k], 1e3) / dt);
+        sum += sc * sc;
+      }
+      return Math.sqrt(sum / Math.max(nd, 1));
+    }
+    var this_inc = this.inc;
+
+    var converged = nd === 0, iters = 0;
+    if (nd === 0) evalFlows(false);
+    for (iters = 0; iters < 50 && !converged; iters++) {
+      evalFlows(true);
+      var norm0 = residNorm();
+      J.fill(0);
+      for (d = 0; d < nd; d++) { var k = dyn[d]; J[d * nd + d] = nodes[k].C / dt; }
+      for (var l = 0; l < links.length; l++) {
+        var L = links[l], ca = col[L.a], cb = col[L.b];
+        // F enters b with +, leaves a with - ; residual has -sum(sign*F)
+        if (ca >= 0) { J[ca * nd + ca] += Fa[l]; if (cb >= 0) J[ca * nd + cb] += Fb[l]; }
+        if (cb >= 0) { J[cb * nd + cb] -= Fb[l]; if (ca >= 0) J[cb * nd + ca] -= Fa[l]; }
+      }
+      var rhs = new Float64Array(nd);
+      for (d = 0; d < nd; d++) rhs[d] = -resid[d];
+      var dx = solveDense(J, rhs, nd);
+      if (!dx) return null;
+      // limit the step to keep pressures positive and changes moderate
+      var lam = 1, maxRel = 0;
+      for (d = 0; d < nd; d++) {
+        var pk = P[dyn[d]], rel = Math.abs(dx[d]) / pk;
+        if (rel > maxRel) maxRel = rel;
+        if (dx[d] < 0 && -dx[d] > 0.6 * pk) lam = Math.min(lam, 0.6 * pk / -dx[d]);
+      }
+      var Pold = new Float64Array(P);
+      for (var tries = 0; tries < 8; tries++) {
+        for (d = 0; d < nd; d++) P[dyn[d]] = Pold[dyn[d]] + lam * dx[d];
+        evalFlows(false);
+        var norm1 = residNorm();
+        if (norm1 < (1 - 1e-4 * lam) * norm0 || norm1 < 1e-12) break;
+        lam *= 0.5;
+      }
+      if (maxRel * lam < 1e-9 || norm1 < 1e-11) converged = true;
+    }
+    if (!converged) return null;
+    evalFlows(false);
+
+    // mass update
+    var mNew = new Float64Array(nodes.length);
+    for (d = 0; d < nd; d++) {
+      var kk = dyn[d], s = 0, incl = this.inc[kk];
+      for (var q = 0; q < incl.length; q++) s += incl[q][1] * F[incl[q][0]];
+      mNew[kk] = nodes[kk].m + dt * s;
+      if (!(mNew[kk] > 0)) return null;
+    }
+    // energy: implicit enthalpy, Gauss-Seidel over the network
+    var hN = new Float64Array(nodes.length);
+    for (i = 0; i < nodes.length; i++) hN[i] = nodes[i].h;
+    var Tamb = this.Tamb;
+    function coolH(Lk, p) { // enthalpy at the exchanger outlet temperature and the receiving pressure
+      if (Lk._hp !== p) { Lk._hp = p; Lk._h = g.state(Lk.setT, g.density(p, Lk.setT)).h; }
+      return Lk._h;
+    }
+    for (var sweep = 0; sweep < 200; sweep++) {
+      var change = 0;
+      for (d = 0; d < nd; d++) {
+        var k2 = dyn[d], n2 = nodes[k2], incl2 = this.inc[k2];
+        var num = n2.m * n2.u + dt * n2.hA * (Tamb - n2.T) + P[k2] * n2.V, den = mNew[k2];
+        for (var q2 = 0; q2 < incl2.length; q2++) {
+          var Lk = links[incl2[q2][0]], fin = incl2[q2][1] * F[Lk.index];
+          if (fin > 0) num += dt * fin * (Lk.setT && Lk.b === k2 ? coolH(Lk, P[k2]) : hN[Lk.a === k2 ? Lk.b : Lk.a]);
+          else den -= dt * fin;
+        }
+        var hv = num / den;
+        var ch = Math.abs(hv - hN[k2]);
+        if (ch > change) change = ch;
+        hN[k2] = hv;
+      }
+      if (change < 1e-6) break;
+    }
+    // new states
+    var out = [];
+    for (d = 0; d < nd; d++) {
+      var k3 = dyn[d], n3 = nodes[k3];
+      var rho = mNew[k3] / n3.V, u = hN[k3] - P[k3] * n3.V / mNew[k3];
+      var T = g.temperature(rho, u, n3.T);
+      if (!(T > 15 && T < 3000)) return null;
+      out.push({ k: k3, m: mNew[k3], rho: rho, T: T });
+    }
+    return { out: out, F: F, iters: iters };
+  };
+
+  // Times at which the step must land exactly (valve actuation, failures).
+  Network.prototype.nextBreak = function (t) {
+    var nb = Infinity;
+    this.links.forEach(function (L) {
+      (L.events || []).forEach(function (e) { if (e > t + 1e-12 && e < nb) nb = e; });
+    });
+    return nb;
+  };
+  Network.prototype.maxDtAt = function (t) {
+    var m = Infinity;
+    this.links.forEach(function (L) {
+      if (L.ramp && t >= L.ramp[0] - 1e-12 && t < L.ramp[1]) m = Math.min(m, (L.ramp[1] - L.ramp[0]) / 8);
+    });
+    return m;
+  };
+
+  // Advance to time tEnd, recording a sample every dtOut seconds.
+  Network.prototype.advance = function (tEnd, dtOut, budgetMs) {
+    var t0 = Date.now();
+    dtOut = dtOut || 0.1;
+    while (this.t < tEnd - 1e-12) {
+      if (budgetMs && Date.now() - t0 > budgetMs) return false;
+      var nextSample = (Math.floor(this.t / dtOut + 1e-9) + 1) * dtOut;
+      var target = Math.min(tEnd, nextSample, this.nextBreak(this.t));
+      var want = Math.min(this.dt, this.maxDtAt(this.t));
+      var dt = Math.min(want, target - this.t), clipped = dt < want;
+      var res = null, failed = false;
+      for (var tries = 0; tries < 40 && !res; tries++) {
+        res = this.tryStep(dt);
+        if (res && !this.acceptable(res)) res = null;
+        if (!res) { dt *= 0.35; failed = true; }
+      }
+      if (!res) throw new Error('The solver could not converge at t = ' + this.t.toFixed(3) + ' s');
+      this.commit(res, dt);
+      // adapt the step: grow when calm, shrink when the tank states moved a lot
+      var base = (clipped && !failed) ? want : dt;
+      if (failed) this.dt = dt;
+      else if (this.lastChange < 0.025 && res.iters <= 12) this.dt = Math.min(base * 1.5, dtOut);
+      else if (this.lastChange > 0.06) this.dt = base * 0.7;
+      else this.dt = base;
+      if (this.dt < 1e-7) this.dt = 1e-7;
+      if (Math.abs(this.t - nextSample) < 1e-9 || this.t >= tEnd - 1e-12) this.record();
+    }
+    return true;
+  };
+
+  Network.prototype.acceptable = function (res) {
+    var nodes = this.nodes, worst = 0;
+    for (var i = 0; i < res.out.length; i++) {
+      var o = res.out[i], n = nodes[o.k];
+      if (n.V < 1e-4) continue; // small line volumes are stiff and handled implicitly
+      var pNew = this.gas.state(o.T, o.rho).p;
+      var rel = Math.abs(pNew - n.p) / Math.max(n.p, 1e3);
+      var dT = Math.abs(o.T - n.T);
+      worst = Math.max(worst, rel, dT / 60);
+    }
+    this._pendingChange = worst;
+    return worst <= 0.1;
+  };
+
+  Network.prototype.commit = function (res, dt) {
+    var g = this.gas, nodes = this.nodes, self = this;
+    this.lastChange = this._pendingChange || 0;
+    res.out.forEach(function (o) {
+      var n = nodes[o.k];
+      n.m = o.m; n.rho = o.rho; n.T = o.T;
+      updateState(g, n);
+      if (n.p > n.pMax) n.pMax = n.p;
+      if (n.T > n.TMax) n.TMax = n.T;
+      if (n.T < n.TMin) n.TMin = n.T;
+    });
+    for (var l = 0; l < this.links.length; l++) this.links[l].F = res.F[l];
+    this.t += dt;
+    this.steps++;
+    // discrete events
+    this.links.forEach(function (L) {
+      if (L.burstDp && !L.burst && nodes[L.a].p - nodes[L.b].p >= L.burstDp) {
+        L.burst = true;
+        self.events.push({ t: self.t, comp: L.id, kind: 'burst', msg: 'Burst disc ruptured' });
+      }
+    });
+    nodes.forEach(function (n) {
+      if (n.tank && n.p > n.mawp && !self.flagged[n.comp]) {
+        self.flagged[n.comp] = true;
+        self.events.push({ t: self.t, comp: n.comp, kind: 'overpressure', msg: 'Pressure exceeded the vessel rating' });
+      }
+    });
+  };
+
+  /* ---------- queries for the UI and missions ---------- */
+
+  // Signed net mass flow into a node (kg/s).
+  Network.prototype.netInflow = function (k, F) {
+    var s = 0, inc = this.inc[k];
+    for (var q = 0; q < inc.length; q++) s += inc[q][1] * (F ? F[inc[q][0]] : this.links[inc[q][0]].F);
+    return s;
+  };
+
+  // Probe: time series {t, v} for a quantity on a component or pipe.
+  // qty: 'p' | 'T' | 'mdot' | 'pin' | 'pout' | 'm'
+  Network.prototype.series = function (id, qty) {
+    var H = this.history, cn = this.compNodes[id], self = this;
+    if (qty === 'mdot') {
+      var li = this.compLink[id] !== undefined ? this.compLink[id] : this.pipeLink[id];
+      if (li !== undefined) return H.F[li];
+      if (cn && cn.main !== undefined) {
+        // boundary or volume: net flow out of a supply, into a vent, into a tank
+        var k = cn.main, sgn = this.compById[id].type === 'supply' ? -1 : 1;
+        return H.t.map(function (_, s) {
+          var v = 0; self.inc[k].forEach(function (e) { v += e[1] * H.F[e[0]][s]; });
+          return sgn * v;
+        });
+      }
+      return null;
+    }
+    if (!cn) {
+      // a pipe: report its upstream end
+      var pl = this.pipeLink[id];
+      if (pl === undefined) return null;
+      var L = this.links[pl];
+      return (qty === 'T' ? H.T : H.p)[L.a];
+    }
+    var node = cn.main !== undefined ? cn.main : (qty === 'pout' ? cn.out : cn.in);
+    if (qty === 'T') return H.T[node];
+    return H.p[node];
+  };
+
+  Network.prototype.nodeOf = function (id, port) {
+    var cn = this.compNodes[id];
+    if (!cn) return null;
+    return this.nodes[cn.main !== undefined ? cn.main : cn[port || 'in']];
+  };
+
+  var api = { Network: Network, BAR: BAR, K0: K0 };
+  if (isNode) module.exports = api;
+  else root.GSNetwork = api;
+})(this);
