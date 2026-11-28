@@ -26,11 +26,12 @@
       budget: 40, par: 20,
       components: [
         { id: 'shop', type: 'supply', name: 'Shop air', x: 140, y: 240, locked: true, params: { p: 8, T: 20 } },
-        { id: 'exit', type: 'vent', name: 'Atmosphere', x: 640, y: 240, locked: true, params: { p: 1.013 } }
+        { id: 'exit', type: 'vent', name: 'Atmosphere', x: 640, y: 240, locked: true, params: { p: 1.013 } },
+        { id: 'FM-1', type: 'fm', name: 'FM-1', x: 140, y: 130, locked: true, at: { c: 'shop' }, params: {} }
       ],
       pipes: [],
       objectives: [
-        { type: 'band', label: 'Supply flow 27 to 33 g/s from 2 s to 10 s', probe: { id: 'shop', qty: 'mdot' }, min: 27, max: 33, from: 2, to: 10 }
+        { type: 'band', label: 'FM-1 (supply flow) 27 to 33 g/s from 2 s to 10 s', probe: { id: 'FM-1', qty: 'mdot' }, min: 27, max: 33, from: 2, to: 10 }
       ],
       solution: {
         components: [{ id: 'o1', type: 'orifice', x: 380, y: 240, params: { d: 5.8, Cd: 0.62 } }],
@@ -43,7 +44,7 @@
       brief: 'Feed nitrogen from the 12 bar header into an empty 200 L receiver at a constant 20 g/s, even as the receiver pressure climbs.',
       concept: 'A plain pipe passes a flow that depends on the pressure difference, so the flow falls as the receiver fills. A choked restriction does not "see" the downstream pressure at all: as long as the receiver stays below the critical pressure ratio, the flow stays constant.',
       hints: [
-        'Plot the receiver pressure and the flow together. If the flow sags as the receiver fills, the restriction is not choked.',
+        'Compare FM-1 with PT-1 on the chart. If the flow sags as the receiver pressure climbs, the restriction is not choked.',
         'Choking needs the downstream pressure to stay below roughly 0.53 times the upstream pressure. Work out how high the receiver gets in 45 s.',
         'The flow scales with the effective area CₑA. Use the first run to calibrate, then scale the area by the ratio of the flow you want to the flow you got.'
       ],
@@ -51,12 +52,14 @@
       budget: 50, par: 25,
       components: [
         { id: 'header', type: 'supply', name: 'N₂ header', x: 140, y: 240, locked: true, params: { p: 12, T: 20 } },
-        { id: 'rcv', type: 'tank', name: 'Receiver', x: 640, y: 240, locked: true, params: { V: 200, p0: 1.013, T0: 20, mawp: 15, heat: 'natural' } }
+        { id: 'rcv', type: 'tank', name: 'Receiver', x: 640, y: 240, locked: true, params: { V: 200, p0: 1.013, T0: 20, mawp: 15, heat: 'natural' } },
+        { id: 'FM-1', type: 'fm', name: 'FM-1', x: 560, y: 110, locked: true, at: { c: 'rcv' }, params: {} },
+        { id: 'PT-1', type: 'pt', name: 'PT-1', x: 720, y: 110, locked: true, at: { c: 'rcv' }, params: {} }
       ],
       pipes: [],
       objectives: [
-        { type: 'band', label: 'Flow into the receiver 18 to 22 g/s from 2 s to 45 s', probe: { id: 'rcv', qty: 'mdot' }, min: 18, max: 22, from: 2, to: 45 },
-        { type: 'limit', label: 'Receiver stays below its 15 bar rating', probe: { id: 'rcv', qty: 'p' }, max: 15 }
+        { type: 'band', label: 'FM-1 (flow into the receiver) 18 to 22 g/s from 2 s to 45 s', probe: { id: 'FM-1', qty: 'mdot' }, min: 18, max: 22, from: 2, to: 45 },
+        { type: 'limit', label: 'PT-1 (receiver) stays below its 15 bar rating', probe: { id: 'PT-1', qty: 'p' }, max: 15 }
       ],
       solution: {
         components: [{ id: 'o1', type: 'orifice', x: 380, y: 240, params: { d: 3.8, Cd: 0.62 } }],
@@ -77,13 +80,15 @@
       budget: 80, par: 30,
       components: [
         { id: 'bank', type: 'supply', name: 'Gas bank', x: 140, y: 240, locked: true, params: { p: 200, T: 20 } },
-        { id: 'acc', type: 'tank', name: 'Accumulator', x: 640, y: 240, locked: true, params: { V: 50, p0: 5, T0: 20, mawp: 220, heat: 'natural' } }
+        { id: 'acc', type: 'tank', name: 'Accumulator', x: 640, y: 240, locked: true, params: { V: 50, p0: 5, T0: 20, mawp: 220, heat: 'natural' } },
+        { id: 'PT-1', type: 'pt', name: 'PT-1', x: 560, y: 110, locked: true, at: { c: 'acc' }, params: {} },
+        { id: 'TC-1', type: 'tc', name: 'TC-1', x: 720, y: 110, locked: true, at: { c: 'acc' }, params: {} }
       ],
       pipes: [],
       objectives: [
-        { type: 'final', label: 'Accumulator at least 120 bar at 600 s', probe: { id: 'acc', qty: 'p' }, min: 120 },
-        { type: 'limit', label: 'Accumulator never above 65 °C', probe: { id: 'acc', qty: 'T' }, max: 65 },
-        { type: 'limit', label: 'Accumulator never above its 220 bar rating', probe: { id: 'acc', qty: 'p' }, max: 220 }
+        { type: 'final', label: 'PT-1 (accumulator) at least 120 bar at 600 s', probe: { id: 'PT-1', qty: 'p' }, min: 120 },
+        { type: 'limit', label: 'TC-1 (accumulator) never above 65 °C', probe: { id: 'TC-1', qty: 'T' }, max: 65 },
+        { type: 'limit', label: 'PT-1 (accumulator) never above its 220 bar rating', probe: { id: 'PT-1', qty: 'p' }, max: 220 }
       ],
       solution: {
         components: [{ id: 'o1', type: 'orifice', x: 380, y: 240, params: { d: 0.72, Cd: 0.62 } }],
@@ -96,7 +101,7 @@
       brief: 'A thruster test needs helium at 20 ± 1 bar at its inlet for a 90 s burn. All you have is a 300 bar, 40 L bottle that will blow down as you use it.',
       concept: 'A pressure regulator throttles a high, falling supply down to a steady outlet pressure. It works like a spring-loaded orifice: it only opens further when the outlet pressure drops, so a real regulator "droops" below its set point as the flow rises. Size it so the droop at your flow stays small, and set it with the droop in mind.',
       hints: [
-        'Run once with a straight pipe and watch the thruster inlet pressure track the bottle as it empties.',
+        'Run once with a straight pipe and watch PT-1 track the bottle pressure as it empties. Add your own transducer on the bottle to compare.',
         'The regulator’s outlet sits a little below its set pressure when it is passing flow. A larger regulator needs to open less for the same flow.',
         'Helium has a much higher speed of sound than air, so for the same area and pressure it passes less mass but far more volume.'
       ],
@@ -105,13 +110,14 @@
       components: [
         { id: 'btl', type: 'tank', name: 'He bottle', x: 140, y: 240, locked: true, params: { V: 40, p0: 300, T0: 20, mawp: 330, heat: 'natural' } },
         { id: 'thr', type: 'orifice', name: 'Thruster injector', x: 620, y: 240, locked: true, params: { d: 2.5, Cd: 0.8 } },
-        { id: 'amb', type: 'vent', name: 'Exhaust', x: 780, y: 240, locked: true, params: { p: 1.013 } }
+        { id: 'amb', type: 'vent', name: 'Exhaust', x: 780, y: 240, locked: true, params: { p: 1.013 } },
+        { id: 'PT-1', type: 'pt', name: 'PT-1', x: 560, y: 130, locked: true, at: { c: 'thr', p: 'in' }, params: {} }
       ],
       pipes: [
         { id: 'tail', a: { c: 'thr', p: 'out' }, b: { c: 'amb', p: 'in' }, locked: true, params: { L: 0.3, D: 12 } }
       ],
       objectives: [
-        { type: 'band', label: 'Injector inlet 19 to 21 bar from 3 s to 90 s', probe: { id: 'thr', qty: 'pin' }, min: 19, max: 21, from: 3, to: 90 }
+        { type: 'band', label: 'PT-1 (injector inlet) 19 to 21 bar from 3 s to 90 s', probe: { id: 'PT-1', qty: 'p' }, min: 19, max: 21, from: 3, to: 90 }
       ],
       solution: {
         components: [{ id: 'r1', type: 'regulator', x: 380, y: 240, params: { set: 20.5, d: 4, droop: 5 } }],
@@ -124,7 +130,7 @@
       brief: 'A 40 bar supply feeds a 10 bar-rated process vessel through a regulator. Tonight the regulator will fail wide open at 20 s. Protect the vessel without dumping gas during normal running.',
       concept: 'Every vessel that can be fed from a source above its rating needs overpressure protection sized for the worst credible case. A relief valve must pass the full failed-open flow while the vessel pressure is still within its allowed accumulation. That flow is choked through the failed regulator, so you can estimate it from the regulator size and the supply pressure.',
       hints: [
-        'Run without protection first and read the flow through the failed regulator.',
+        'Run without protection first. Put a flow meter on the regulator to read its failed-open flow.',
         'A relief valve is fully open only at 10 % above its set pressure. Set it so that full lift happens below the vessel rating, but high enough that it stays shut during normal running.',
         'The relief must pass at least the failed-open flow at that pressure. Its line losses count too.'
       ],
@@ -135,7 +141,8 @@
         { id: 'reg', type: 'regulator', name: 'Regulator', x: 260, y: 240, locked: true, params: { set: 8, d: 3, droop: 5, failOpenAt: 20 } },
         { id: 'ves', type: 'tank', name: 'Process vessel', x: 460, y: 240, locked: true, params: { V: 100, p0: 7.9, T0: 20, mawp: 10, heat: 'natural' } },
         { id: 'use', type: 'orifice', name: 'Process demand', x: 640, y: 240, locked: true, params: { d: 1.5, Cd: 0.62 } },
-        { id: 'stk', type: 'vent', name: 'Stack', x: 780, y: 240, locked: true, params: { p: 1.013 } }
+        { id: 'stk', type: 'vent', name: 'Stack', x: 780, y: 240, locked: true, params: { p: 1.013 } },
+        { id: 'PT-1', type: 'pt', name: 'PT-1', x: 400, y: 380, locked: true, at: { c: 'ves' }, params: {} }
       ],
       pipes: [
         { id: 'l1', a: { c: 'sup', p: 'out' }, b: { c: 'reg', p: 'in' }, locked: true, params: { L: 1, D: 10 } },
@@ -144,8 +151,8 @@
         { id: 'l4', a: { c: 'use', p: 'out' }, b: { c: 'stk', p: 'in' }, locked: true, params: { L: 1, D: 10 } }
       ],
       objectives: [
-        { type: 'limit', label: 'Vessel never above its 10 bar rating', probe: { id: 'ves', qty: 'p' }, max: 10 },
-        { type: 'band', label: 'Vessel stays above 7.5 bar before the failure', probe: { id: 'ves', qty: 'p' }, min: 7.5, max: 10, from: 0, to: 19.9 }
+        { type: 'limit', label: 'PT-1 (vessel) never above its 10 bar rating', probe: { id: 'PT-1', qty: 'p' }, max: 10 },
+        { type: 'band', label: 'PT-1 (vessel) stays above 7.5 bar before the failure', probe: { id: 'PT-1', qty: 'p' }, min: 7.5, max: 10, from: 0, to: 19.9 }
       ],
       solution: {
         components: [{ id: 'rv', type: 'relief', x: 460, y: 80, rot: 0, params: { set: 8.8, d: 7 } },
@@ -168,14 +175,15 @@
       components: [
         { id: 'cmp', type: 'supply', name: 'Compressor', x: 120, y: 240, locked: true, params: { p: 9, T: 25 } },
         { id: 'tool', type: 'orifice', name: 'Tool', x: 660, y: 240, locked: true, params: { d: 5, Cd: 0.8 } },
-        { id: 'atm', type: 'vent', name: 'Exhaust', x: 800, y: 240, locked: true, params: { p: 1.013 } }
+        { id: 'atm', type: 'vent', name: 'Exhaust', x: 800, y: 240, locked: true, params: { p: 1.013 } },
+        { id: 'PT-1', type: 'pt', name: 'PT-1', x: 600, y: 130, locked: true, at: { c: 'tool', p: 'in' }, params: {} }
       ],
       pipes: [
         { id: 'line', a: { c: 'cmp', p: 'out' }, b: { c: 'tool', p: 'in' }, locked: true, editable: ['D', 'eps'], params: { L: 80, D: 6, eps: 1.5, K: 2 } },
         { id: 'tail', a: { c: 'tool', p: 'out' }, b: { c: 'atm', p: 'in' }, locked: true, params: { L: 0.3, D: 12 } }
       ],
       objectives: [
-        { type: 'band', label: 'Tool inlet at least 7 bar from 5 s to 30 s', probe: { id: 'tool', qty: 'pin' }, min: 7, max: 9, from: 5, to: 30 }
+        { type: 'band', label: 'PT-1 (tool inlet) at least 7 bar from 5 s to 30 s', probe: { id: 'PT-1', qty: 'p' }, min: 7, max: 9, from: 5, to: 30 }
       ],
       solution: { components: [], pipes: [], edits: { line: { D: 14 } } }
     },
@@ -192,13 +200,15 @@
       budget: 260, par: 215,
       components: [
         { id: 'disp', type: 'supply', name: 'Dispenser', x: 120, y: 240, locked: true, params: { p: 450, T: 20 } },
-        { id: 'car', type: 'tank', name: 'Vehicle tank', x: 700, y: 240, locked: true, params: { V: 120, p0: 20, T0: 20, mawp: 437, heat: 'natural' } }
+        { id: 'car', type: 'tank', name: 'Vehicle tank', x: 700, y: 240, locked: true, params: { V: 120, p0: 20, T0: 20, mawp: 437, heat: 'natural' } },
+        { id: 'PT-1', type: 'pt', name: 'PT-1', x: 620, y: 110, locked: true, at: { c: 'car' }, params: {} },
+        { id: 'TC-1', type: 'tc', name: 'TC-1', x: 780, y: 110, locked: true, at: { c: 'car' }, params: {} }
       ],
       pipes: [],
       objectives: [
-        { type: 'reach', label: 'Tank reaches 330 bar within 180 s', probe: { id: 'car', qty: 'p' }, min: 330, by: 180 },
-        { type: 'limit', label: 'Tank never above 85 °C', probe: { id: 'car', qty: 'T' }, max: 85 },
-        { type: 'limit', label: 'Tank never above 437 bar', probe: { id: 'car', qty: 'p' }, max: 437 }
+        { type: 'reach', label: 'PT-1 (tank) reaches 330 bar within 180 s', probe: { id: 'PT-1', qty: 'p' }, min: 330, by: 180 },
+        { type: 'limit', label: 'TC-1 (tank) never above 85 °C', probe: { id: 'TC-1', qty: 'T' }, max: 85 },
+        { type: 'limit', label: 'PT-1 (tank) never above 437 bar', probe: { id: 'PT-1', qty: 'p' }, max: 437 }
       ],
       solution: {
         components: [{ id: 'hx', type: 'cooler', x: 300, y: 240, params: { Tout: -40, d: 10 } },
@@ -225,7 +235,10 @@
         { id: 'hdr', type: 'junction', name: 'Line inlet', x: 320, y: 240, locked: true, params: {} },
         { id: 'mp', type: 'junction', name: 'Estate boundary', x: 520, y: 240, locked: true, params: {} },
         { id: 'cust', type: 'valve', name: 'Customer valve', x: 700, y: 240, locked: true, params: { d: 15, Cd: 0.62, init: 'open', tAct: 200, stroke: 2 } },
-        { id: 'atm', type: 'vent', name: 'Customer', x: 840, y: 240, locked: true, params: { p: 1.013 } }
+        { id: 'atm', type: 'vent', name: 'Customer', x: 840, y: 240, locked: true, params: { p: 1.013 } },
+        { id: 'PT-1', type: 'pt', name: 'PT-1', x: 320, y: 130, locked: true, at: { c: 'hdr' }, params: {} },
+        { id: 'PT-2', type: 'pt', name: 'PT-2', x: 520, y: 130, locked: true, at: { c: 'mp' }, params: {} },
+        { id: 'FM-1', type: 'fm', name: 'FM-1', x: 700, y: 130, locked: true, at: { c: 'cust' }, params: {} }
       ],
       pipes: [
         { id: 'seg1', a: { c: 'hdr', p: 'e' }, b: { c: 'mp', p: 'w' }, locked: true, existing: true, editable: ['grade', 't'],
@@ -235,9 +248,9 @@
         { id: 'tail', a: { c: 'cust', p: 'out' }, b: { c: 'atm', p: 'in' }, locked: true, params: { L: 1, D: 50 } }
       ],
       objectives: [
-        { type: 'band', label: 'Customer gets at least 1.4 kg/s from 150 s to 199 s', probe: { id: 'cust', qty: 'mdot' }, min: 1400, max: 5000, from: 150, to: 199 },
-        { type: 'rated', label: 'Open-country section (Class 1) within its design pressure', probe: { id: 'seg1' } },
-        { type: 'rated', label: 'Estate section (Class 3) within its design pressure', probe: { id: 'seg2' } }
+        { type: 'band', label: 'FM-1 (customer valve) at least 1.4 kg/s from 150 s to 199 s', probe: { id: 'FM-1', qty: 'mdot' }, min: 1400, max: 5000, from: 150, to: 199 },
+        { type: 'rated', label: 'Pipe from Line inlet to Estate boundary (Class 1) within its design pressure', probe: { id: 'seg1' } },
+        { type: 'rated', label: 'Pipe from Estate boundary to Customer valve (Class 3) within its design pressure', probe: { id: 'seg2' } }
       ],
       solution: {
         components: [{ id: 'r1', type: 'regulator', x: 210, y: 240, params: { set: 64, d: 20, droop: 5 } }],
@@ -266,16 +279,17 @@
       components: [
         { id: 'cart', type: 'supply', name: 'N₂ test cart', x: 100, y: 240, locked: true, params: { p: 200, T: 20 } },
         { id: 'reg', type: 'regulator', name: 'Test regulator', x: 280, y: 240, locked: true, editable: ['set'], params: { set: 8, d: 2.5, droop: 5, failOpenAt: 240 } },
-        { id: 'spool', type: 'tank', name: 'Spool under test', x: 520, y: 240, locked: true, params: { V: 400, p0: 1.013, T0: 20, mawp: 14.3, heat: 'natural' } }
+        { id: 'spool', type: 'tank', name: 'Spool under test', x: 520, y: 240, locked: true, params: { V: 400, p0: 1.013, T0: 20, mawp: 14.3, heat: 'natural' } },
+        { id: 'PT-1', type: 'pt', name: 'PT-1', x: 660, y: 150, locked: true, at: { c: 'spool' }, params: {} }
       ],
       pipes: [
         { id: 't1', a: { c: 'cart', p: 'out' }, b: { c: 'reg', p: 'in' }, locked: true, params: { L: 2, D: 6 } },
         { id: 't2', a: { c: 'reg', p: 'out' }, b: { c: 'spool', p: 'w' }, locked: true, params: { L: 3, D: 10 } }
       ],
       objectives: [
-        { type: 'reach', label: 'Spool reaches 11.0 bar(g) (12.0 bar(a)) within 120 s', probe: { id: 'spool', qty: 'p' }, min: 12.0, by: 120 },
-        { type: 'band', label: 'Spool held at 11.0 to 13.3 bar(g) from 120 s to 235 s', probe: { id: 'spool', qty: 'p' }, min: 12.0, max: 14.3, from: 120, to: 235 },
-        { type: 'limit', label: 'Spool never above 1.33 × design, 13.3 bar(g) (14.3 bar(a))', probe: { id: 'spool', qty: 'p' }, max: 14.3 }
+        { type: 'reach', label: 'PT-1 (spool) reaches 11.0 bar(g) (12.0 bar(a)) within 120 s', probe: { id: 'PT-1', qty: 'p' }, min: 12.0, by: 120 },
+        { type: 'band', label: 'PT-1 (spool) held at 11.0 to 13.3 bar(g) from 120 s to 235 s', probe: { id: 'PT-1', qty: 'p' }, min: 12.0, max: 14.3, from: 120, to: 235 },
+        { type: 'limit', label: 'PT-1 (spool) never above 1.33 × design, 13.3 bar(g) (14.3 bar(a))', probe: { id: 'PT-1', qty: 'p' }, max: 14.3 }
       ],
       solution: {
         components: [{ id: 'bd', type: 'burst', x: 520, y: 80, params: { dp: 12.5, d: 20 } },
@@ -334,9 +348,11 @@
   // Extremes tracked every time step (not just at samples) for single-node probes.
   function probeExtremes(net, probe) {
     if (probe.qty !== 'p' && probe.qty !== 'T') return null;
-    var cn = net.compNodes[probe.id];
-    if (!cn || cn.main === undefined) return null;
-    var n = net.nodes[cn.main];
+    var k = null, cn = net.compNodes[probe.id];
+    if (cn && cn.main !== undefined) k = cn.main;
+    else if (net.sensorNode) k = net.sensorNode(probe.id);
+    if (k === null || k === undefined) return null;
+    var n = net.nodes[k];
     if (probe.qty === 'p') return { max: n.pMax / 1e5, min: null };
     return { max: n.TMax - 273.15, min: n.TMin - 273.15 };
   }
@@ -434,7 +450,25 @@
     return cost <= m.par ? 3 : 2;
   }
 
-  var api = { MISSIONS: MISSIONS, SANDBOX: SANDBOX, startingDesign: startingDesign, solvedDesign: solvedDesign,
+  // Rebuild a saved design on top of the mission's current fixed parts, keeping the
+  // player's own parts and pipes (used when a mission's starting diagram changes).
+  function mergeDesign(m, saved) {
+    var d = startingDesign(m);
+    var ids = {}; d.components.concat(d.pipes).forEach(function (x) { ids[x.id] = 1; });
+    (saved.components || []).forEach(function (c) { if (!c.locked && !ids[c.id]) { d.components.push(c); ids[c.id] = 1; } });
+    var used = {};
+    d.pipes.forEach(function (p) { used[p.a.c + '.' + p.a.p] = used[p.b.c + '.' + p.b.p] = 1; });
+    var has = function (id) { return d.components.some(function (c) { return c.id === id; }); };
+    (saved.pipes || []).forEach(function (p) {
+      if (p.locked || ids[p.id] || !has(p.a.c) || !has(p.b.c) || used[p.a.c + '.' + p.a.p] || used[p.b.c + '.' + p.b.p]) return;
+      d.pipes.push(p); ids[p.id] = 1; used[p.a.c + '.' + p.a.p] = used[p.b.c + '.' + p.b.p] = 1;
+    });
+    if (saved.gas && m.sandbox) d.gas = saved.gas;
+    if (saved.duration && m.sandbox) d.duration = saved.duration;
+    return d;
+  }
+
+  var api = { mergeDesign: mergeDesign, MISSIONS: MISSIONS, SANDBOX: SANDBOX, startingDesign: startingDesign, solvedDesign: solvedDesign,
     evaluate: evaluate, probeSeries: probeSeries, toDisplay: toDisplay, UNITS: UNITS, designCost: designCost, stars: stars };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GSMissions = api;

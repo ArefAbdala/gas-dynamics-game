@@ -65,7 +65,7 @@ h1 { margin: 0; font-size: 20px; }
 .chip { font-size: 12px; padding: 4px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); }
 
 .parts { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
-.part { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 8px; min-width: 74px; touch-action: none; }
+.part { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 8px; min-width: 74px; touch-action: pan-x; -webkit-user-select: none; user-select: none; }
 .part svg { width: 46px; height: 34px; overflow: visible; }
 .part span { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
 
@@ -80,7 +80,7 @@ h1 { margin: 0; font-size: 20px; }
   max-width: calc(100% - 70px); flex-wrap: nowrap; background: #0f1520ee; border: 1px solid var(--accent); border-radius: 10px; padding: 5px 6px 5px 10px; z-index: 3; }
 .selbar span { font-size: 13px; font-weight: 600; margin-right: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1 1 auto; }
 .selbar button { min-height: 34px; padding: 4px 10px; font-size: 13px; }
-.scrub { position: absolute; left: 10px; right: 60px; bottom: 8px; display: flex; gap: 10px; align-items: center;
+.scrub { position: absolute; left: 232px; right: 10px; bottom: 10px; display: flex; gap: 10px; align-items: center;
   background: #0f1520dd; border: 1px solid var(--line); border-radius: 10px; padding: 4px 10px; }
 .scrub input { flex: 1; }
 .scrub span { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 64px; text-align: right; }
@@ -129,7 +129,21 @@ h1 { margin: 0; font-size: 20px; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--muted); margin-top: 4px; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend i { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
-.legend button { min-height: 22px; padding: 0 6px; font-size: 11px; border-radius: 6px; }
+.legend .lg { display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 2px 8px; font-size: 12px; border-radius: 7px; color: var(--muted); background: transparent; }
+.legend .lg b { color: var(--text); font-weight: 600; }
+.legend .lg-v { color: var(--accent); font-variant-numeric: tabular-nums; }
+.tagbtn { display: inline-flex; align-items: center; gap: 6px; }
+.tagbtn i { width: 12px; height: 3px; border-radius: 2px; display: inline-block; }
+/* instruments */
+.sym-inst { fill: #0f1520; stroke: var(--warn); stroke-width: 2; }
+.inst-text { fill: var(--warn); font-size: 11px; font-weight: 700; text-anchor: middle; dominant-baseline: middle; pointer-events: none; letter-spacing: .5px; }
+.lead { stroke: var(--warn); stroke-width: 1.3; stroke-dasharray: 4 3; fill: none; opacity: .8; pointer-events: none; }
+.lead-dot { fill: var(--warn); pointer-events: none; }
+.comp.unattached .sym-inst { stroke: var(--muted); stroke-dasharray: 3 3; }
+.comp.unattached .inst-text { fill: var(--muted); }
+.comp-pt .comp-value, .comp-tc .comp-value, .comp-fm .comp-value { fill: var(--warn); font-weight: 600; }
+.pal-sep { flex: 0 0 1px; align-self: stretch; background: var(--line); margin: 4px 2px; }
+.part.inst span { color: var(--warn); }
 
 /* side panels */
 .side { position: sticky; top: 8px; display: flex; flex-direction: column; gap: 8px; }
@@ -186,7 +200,8 @@ body.sandbox .mission-only, body:not(.sandbox) .sandbox-only { display: none !im
 
 /* Phones: keep the chart in view (pinned to the bottom) while settings are edited below the diagram. */
 @media (max-width: 960px) {
-  .app { display: flex; flex-direction: column; }
+  .app { display: flex; flex-direction: column; align-items: stretch; }
+  .app > *, .workspace > * { min-width: 0; }
   .workspace { display: contents; }
   .toolbar { order: 1; }
   .parts { order: 2; }
@@ -198,3 +213,32 @@ body.sandbox .mission-only, body:not(.sandbox) .sandbox-only { display: none !im
 }
 .selbar button { white-space: nowrap; }
 @media (max-width: 480px) { .selbar span { display: none; } }
+
+/* Touch screens: larger, easier-to-see ports (taps also snap to the nearest port). */
+@media (pointer: coarse) {
+  .port { r: 9; stroke-width: 2.5; }
+  .port.pending { r: 12; }
+}
+
+/* Instrument strip on the diagram, placement mode and target highlighting */
+.inst-tools { position: absolute; left: 10px; bottom: 10px; display: flex; gap: 6px; z-index: 2; }
+.inst-tools button { min-width: 64px; min-height: 44px; padding: 3px 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+  border-radius: 12px; border: 1.5px solid var(--warn); background: #0f1520e6; color: var(--warn); }
+.inst-tools b { font-size: 13px; letter-spacing: .5px; }
+.inst-tools span { font-size: 10px; color: var(--muted); }
+.inst-tools button[aria-pressed="true"] { background: var(--warn); color: #0b0f17; }
+.inst-tools button[aria-pressed="true"] span { color: #0b0f17; }
+.placebar { position: absolute; left: 10px; right: 64px; top: 10px; z-index: 4; justify-content: space-between; display: flex; align-items: center; gap: 10px;
+  max-width: calc(100% - 20px); background: #0f1520f2; border: 1.5px solid var(--warn); border-radius: 10px; padding: 6px 6px 6px 12px; font-size: 13px; }
+.placebar span { min-width: 0; line-height: 1.3; }
+.placebar button { flex: 0 0 auto; }
+#diagram.placing { cursor: crosshair; }
+#diagram.placing .comp:not(.target):not(.comp-pt):not(.comp-tc):not(.comp-fm), #diagram.placing .pipe:not(.target) { opacity: .35; }
+#diagram.placing .comp.target .comp-hit { stroke: var(--warn); stroke-width: 2; stroke-dasharray: 5 4; fill: #ffd16614; }
+#diagram.placing .pipe.target .pipe-hit { stroke: #ffd16633; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; margin: 2px 0 8px; }
+.seg button { border: 0; border-radius: 0; min-width: 80px; }
+.seg button[aria-pressed="true"] { background: #16314a; color: var(--accent); }
+.sym-inst { stroke-width: 2.2; }
+@media (max-width: 480px) { .inst-tools button { min-width: 48px; } .inst-tools span { display: none; } }
+@media (max-width: 480px) { .scrub { left: 176px; padding: 4px 10px; } .scrub span { display: none; } }

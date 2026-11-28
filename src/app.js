@@ -28,13 +28,14 @@
 
   var S = {
     mission: null, design: null, net: null, running: false, finished: false, idx: -1,
-    tab: 'p', probes: [], results: null, hints: 0, lastFrame: 0, sideTab: 'mission'
+    tab: 'p', results: null, hints: 0, lastFrame: 0, sideTab: 'mission'
   };
 
   /* ---------------- editor ---------------- */
   var editor = new E.Editor($('diagram'), {
     onSelect: function () { showSide('inspect'); renderInspector(); renderSelBar(); },
     onChange: function () { designChanged(); },
+    onPlace: function (type, at) { stopPlacing(); placeSensor(type, at); },
     onToast: toast
   });
 
@@ -70,13 +71,14 @@
   function restoreDesign(m) {
     var st = load(DESIGN_STORE + m.id, null);
     if (st && st.sig === signature(m) && st.design && st.design.components) return st.design;
+    if (st && st.design && st.design.components) return M.mergeDesign(m, st.design); // mission changed: keep the player's parts
     var d = M.startingDesign(m);
     if (m.sandbox) d.gas = 'n2';
     return d;
   }
 
   function loadMission(m) {
-    stopRun();
+    stopRun(); stopPlacing();
     S.mission = m;
     S.design = restoreDesign(m);
     S.net = null; S.results = null; S.finished = false; S.idx = -1; S.hints = 0;
@@ -87,7 +89,7 @@
     editor.readOnly = false;
     editor.setDesign(S.design, m);
     renderSelBar();
-    defaultProbes();
+    defaultTab();
     renderNav(); renderPalette(); renderMissionPanel(); renderInspector(); updateCost();
     $('scrubBar').hidden = true;
     $('clock').textContent = 't = 0.0 s';
@@ -102,7 +104,6 @@
     S.net = null; S.results = null; S.finished = false; S.idx = -1;
     $('scrubBar').hidden = true;
     editor.setLive(null);
-    pruneProbes();
     saveDesign(); updateCost(); renderMissionPanel(); renderInspector(); drawChart();
   }
 
@@ -110,7 +111,7 @@
   function renderPalette() {
     var pal = $('palette'); pal.innerHTML = '';
     var list = S.mission.parts || C.PALETTE;
-    if (!list.length) { pal.appendChild(h('span', { class: 'muted small' }, 'No new parts in this mission: tune the existing system.')); return; }
+    if (!list.length) pal.appendChild(h('span', { class: 'muted small' }, 'No new parts here: tune the system.'));
     list.forEach(function (type) {
       var def = C.CATALOG[type];
       var b = h('button', { class: 'part', title: def.desc, 'data-type': type });
@@ -149,8 +150,15 @@
       if (ev.type === 'pointercancel') return;
       if (S.running) { toast('Stop the test before editing.'); return; }
       var r = $('diagram').getBoundingClientRect();
+      var inside = ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom;
+      if (C.isSensor(type)) {
+        var wp = wasDrag ? editor.toWorld(ev.clientX, ev.clientY) : editor.toWorld(r.left + r.width / 2, r.top + r.height / 2);
+        if (wasDrag && !inside) return;
+        placeSensor(type, wasDrag ? editor.targetAt(type, wp.x, wp.y, editor.view.k) : attachFromSelection(type), wp.x, wp.y);
+        return;
+      }
       if (wasDrag) {
-        if (ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom) {
+        if (inside) {
           var w = editor.toWorld(ev.clientX, ev.clientY);
           editor.addComponent(type, w.x, w.y);
         }
@@ -171,48 +179,68 @@
     $('cost').innerHTML = 'Cost <b class="' + (c > m.budget ? 'over' : '') + '">' + c + '</b> · budget ' + m.budget + ' · par ' + m.par;
   }
 
-  /* ---------------- probes ---------------- */
+  /* ---------------- instruments ---------------- */
   var COLORS = ['#4cc9f0', '#f2793a', '#80ed99', '#c792ea', '#ffd166', '#ff6b9a', '#9fb7ff', '#b5e48c'];
+  var QLABEL = { p: 'Pressure', T: 'Temperature', mdot: 'Mass flow' };
   function tabOf(qty) { return qty === 'T' ? 'T' : qty === 'mdot' ? 'mdot' : 'p'; }
-  function defaultProbes() {
-    S.probes = [];
-    (S.mission.objectives || []).forEach(function (o) { addProbe(o.probe.id, o.probe.qty, true); });
-    S.design.components.forEach(function (c) {
-      if (c.type === 'tank') { addProbe(c.id, 'p', true); addProbe(c.id, 'T', true); }
-    });
-    if (S.mission.objectives && S.mission.objectives.length) S.tab = tabOf(S.mission.objectives[0].probe.qty);
-    else S.tab = 'p';
-    setChartTab(S.tab);
+  function sensors() { return S.design.components.filter(function (c) { return C.isSensor(c.type); }); }
+  function qtyOf(c) { return C.CATALOG[c.type].qty; }
+  function sensorColor(c) {
+    var same = sensors().filter(function (x) { return qtyOf(x) === qtyOf(c); });
+    return COLORS[same.indexOf(c) % COLORS.length];
   }
-  function hasProbe(id, qty) { return S.probes.some(function (p) { return p.id === id && p.qty === qty; }); }
-  function addProbe(id, qty, quiet) {
-    if (hasProbe(id, qty)) return;
-    var used = S.probes.map(function (p) { return p.color; });
-    var color = COLORS.filter(function (c) { return used.indexOf(c) < 0; })[0] || COLORS[S.probes.length % COLORS.length];
-    S.probes.push({ id: id, qty: qty, color: color });
-    if (!quiet) { setChartTab(tabOf(qty)); drawChart(); }
+  function sensorWhere(c) { return C.canAttach(c.type, c.at, S.design) ? editor.describeAt(c.at) : 'not attached'; }
+  function tagOf(id) { var c = editor.comp(id); return c ? editor.displayName(c) : id; }
+  function defaultTab() {
+    var o = (S.mission.objectives || [])[0], ss = sensors();
+    setChartTab(o ? tabOf(o.probe.qty) : ss.length ? tabOf(qtyOf(ss[0])) : 'p');
   }
-  function removeProbe(id, qty) {
-    S.probes = S.probes.filter(function (p) { return !(p.id === id && p.qty === qty); });
-    drawChart();
+  function sensorText(c, v) {
+    if (!isFinite(v)) return '–';
+    var q = qtyOf(c);
+    return q === 'p' ? fmt(v, v >= 100 ? 1 : 2) + ' bar' : q === 'T' ? fmt(v, 1) + ' °C' : fmt(v, Math.abs(v) >= 100 ? 0 : 1) + ' g/s';
   }
-  function pruneProbes() {
-    S.probes = S.probes.filter(function (p) {
-      return S.design.components.some(function (c) { return c.id === p.id; }) || S.design.pipes.some(function (q) { return q.id === p.id; });
-    });
+  // Pick an attachment for a new instrument from the current selection.
+  function attachFromSelection(type) {
+    var sel = editor.selected; if (!sel) return null;
+    var at = sel.kind === 'pipe' ? { pipe: sel.id } : { c: sel.id };
+    var c = sel.kind === 'comp' && editor.comp(sel.id);
+    if (c && C.CATALOG[c.type].node === 'device' && type !== 'fm') at.p = 'in';
+    return C.canAttach(type, at, S.design) ? at : null;
   }
-  function probeName(p) {
-    var c = editor.comp(p.id);
-    var name = c ? editor.displayName(c) : 'Pipe ' + p.id;
-    var q = { p: 'pressure', pin: 'inlet pressure', pout: 'outlet pressure', T: c && (c.type === 'tank' || c.type === 'junction' || c.type === 'supply' || c.type === 'vent') ? 'temperature' : 'inlet temperature', mdot: 'flow' }[p.qty];
-    return name + ' ' + q;
+  var KIND = { pt: 'pressure transducer', tc: 'thermocouple', fm: 'flow meter' };
+  function startPlacing(type) {
+    if (S.running) { toast('Stop the test before editing.'); return; }
+    if (editor.placing === type) { stopPlacing(); return; }
+    var at = attachFromSelection(type);
+    if (at) { stopPlacing(); placeSensor(type, at); return; }
+    editor.setPlacing(type);
+    $('placeMsg').textContent = 'Tap a highlighted part or pipe for the ' + KIND[type] + '.';
+    $('placeBar').hidden = false;
+    document.querySelectorAll('#instTools button').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-type') === type ? 'true' : 'false'); });
+  }
+  function stopPlacing() {
+    if (editor.placing) editor.setPlacing(null);
+    $('placeBar').hidden = true;
+    document.querySelectorAll('#instTools button').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); });
+  }
+  document.querySelectorAll('#instTools button').forEach(function (b) {
+    b.addEventListener('click', function () { startPlacing(b.getAttribute('data-type')); });
+  });
+  $('placeCancel').addEventListener('click', stopPlacing);
+
+  function placeSensor(type, at, x, y) {
+    var c = editor.addSensor(type, at, x, y);
+    if (!c) return;
+    toast(c.name + ' reads ' + editor.describeAt(at) + '.');
+    setChartTab(tabOf(qtyOf(c))); drawChart();
   }
 
   /* ---------------- running a test ---------------- */
   function duration() { return S.mission.sandbox ? Math.max(1, +$('duration').value || 30) : S.mission.duration; }
 
   function startRun() {
-    stopRun();
+    stopRun(); stopPlacing();
     var dsn = S.design;
     if (!dsn.components.length) { toast('Add some parts first.'); return; }
     try {
@@ -342,6 +370,11 @@
     net.nodes.forEach(function (n, k) { var v = at(H.p[k], i); if (v > pmax) pmax = v; });
     var t = H.t[i];
     S.design.components.forEach(function (c) {
+      if (C.isSensor(c.type)) {
+        var sv = M.probeSeries(net, { id: c.id, qty: qtyOf(c) });
+        live.comps[c.id] = { text: sv ? sensorText(c, at(sv, i)) : 'not attached' };
+        return;
+      }
       var cn = net.compNodes[c.id]; if (!cn) return;
       var o = {};
       if (cn.main !== undefined) {
@@ -411,15 +444,24 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, Hh);
     var unit = { p: 'bar(a)', T: '°C', mdot: 'g/s' }[S.tab];
-    var probes = S.probes.filter(function (p) { return tabOf(p.qty) === S.tab; });
-    var legend = $('legend'); legend.innerHTML = '';
-    probes.forEach(function (p) {
-      var sp = h('span', null, '<i style="background:' + p.color + '"></i>' + esc(probeName(p)) + ' ');
-      var x = h('button', { title: 'Remove from chart', 'aria-label': 'Remove ' + probeName(p) + ' from chart' }, '×');
-      x.addEventListener('click', function () { removeProbe(p.id, p.qty); });
-      sp.appendChild(x); legend.appendChild(sp);
+    var all = sensors();
+    document.querySelectorAll('.chart-tabs [role=tab]').forEach(function (b) {
+      var q = b.getAttribute('data-q'), n = all.filter(function (c) { return tabOf(qtyOf(c)) === q; }).length;
+      b.textContent = QLABEL[q] + (n ? ' (' + n + ')' : '');
     });
+    var probes = all.filter(function (c) { return tabOf(qtyOf(c)) === S.tab; }).map(function (c) {
+      return { id: c.id, qty: qtyOf(c), color: sensorColor(c), comp: c };
+    });
+    var legend = $('legend'); legend.innerHTML = '';
     var net = S.net, dur = S.net ? S.dur || duration() : duration();
+    probes.forEach(function (p) {
+      var v = net && S.idx >= 0 ? M.probeSeries(net, p) : null;
+      var sp = h('button', { class: 'lg', title: 'Select ' + p.comp.name + ' on the diagram' },
+        '<i style="background:' + p.color + '"></i><b>' + esc(editor.displayName(p.comp)) + '</b> ' + esc(sensorWhere(p.comp)) +
+        (v ? ' <span class="lg-v">' + esc(sensorText(p.comp, at(v, S.idx))) + '</span>' : ''));
+      sp.addEventListener('click', function () { editor.select({ kind: 'comp', id: p.id }); });
+      legend.appendChild(sp);
+    });
     var series = [];
     if (net) probes.forEach(function (p) {
       var s = M.probeSeries(net, p); if (s) series.push({ p: p, v: s });
@@ -459,17 +501,20 @@
         var y0 = Y(o.max !== undefined ? Math.min(o.max, hi) : hi), y1 = Y(o.min !== undefined ? Math.max(o.min, lo) : lo);
         ctx.fillStyle = 'rgba(128, 237, 153, 0.10)'; ctx.fillRect(X(o.from), y0, X(Math.min(o.to, dur)) - X(o.from), y1 - y0);
         ctx.strokeStyle = 'rgba(128, 237, 153, 0.5)'; ctx.setLineDash([4, 3]); ctx.strokeRect(X(o.from), y0, X(Math.min(o.to, dur)) - X(o.from), y1 - y0);
+        ctx.fillStyle = 'rgba(128, 237, 153, 0.9)'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+        ctx.fillText(tagOf(o.probe.id) + ' target', X(o.from) + 4, y0 + 3);
       } else if (o.type === 'limit') {
         ctx.strokeStyle = 'rgba(255, 107, 107, 0.8)'; ctx.setLineDash([6, 4]);
         var lv = o.max !== undefined ? o.max : o.min;
         ctx.beginPath(); ctx.moveTo(L, Y(lv)); ctx.lineTo(W - R, Y(lv)); ctx.stroke();
         ctx.fillStyle = 'rgba(255, 107, 107, 0.9)'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
-        ctx.fillText('limit ' + lv, L + 4, Y(lv) - 2);
+        ctx.fillText(tagOf(o.probe.id) + ' limit ' + lv, L + 4, Y(lv) - 2);
       } else if (o.type === 'reach' || o.type === 'final') {
         var tx = o.type === 'reach' ? o.by : dur, tv = o.min !== undefined ? o.min : o.max;
         ctx.strokeStyle = 'rgba(255, 209, 102, 0.8)'; ctx.setLineDash([4, 3]);
         ctx.beginPath(); ctx.moveTo(L, Y(tv)); ctx.lineTo(X(tx), Y(tv)); ctx.lineTo(X(tx), T + ph); ctx.stroke();
         ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(X(tx), Y(tv), 4, 0, 7); ctx.fill();
+        ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'; ctx.fillText(tagOf(o.probe.id) + ' ' + tv, X(tx) - 6, Y(tv) - 3);
       }
       ctx.restore();
     });
@@ -486,7 +531,8 @@
     }
     if (!probes.length) {
       ctx.fillStyle = '#8b9ab0'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('Nothing plotted here. Select a part and use its Plot buttons.', L + pw / 2, T + ph / 2);
+      ctx.fillText({ p: 'No pressure transducers yet.', T: 'No thermocouples yet.', mdot: 'No flow meters yet.' }[S.tab], L + pw / 2, T + ph / 2 - 9);
+      ctx.fillText('Select a part or pipe, then tap ' + { p: 'Pressure', T: 'Thermocouple', mdot: 'Flow meter' }[S.tab] + ' in the parts bar.', L + pw / 2, T + ph / 2 + 9);
     } else if (!net) {
       ctx.fillStyle = '#8b9ab0'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText('Run a test to see results.', L + pw / 2, T + ph / 2);
@@ -567,7 +613,7 @@
     var rs = h('button', { class: 'danger' }, 'Reset to the starting diagram');
     rs.addEventListener('click', function () {
       if (S.running) return;
-      S.design = M.startingDesign(m); editor.setDesign(S.design, m); defaultProbes(); designChanged();
+      S.design = M.startingDesign(m); editor.setDesign(S.design, m); defaultTab(); designChanged();
     });
     row2.appendChild(rs);
     p.appendChild(row2);
@@ -658,21 +704,11 @@
     p.appendChild(h('dl', { class: 'readouts', id: 'readouts' }));
     renderReadouts();
 
-    p.appendChild(h('h3', null, 'Plot'));
-    var row = h('div', { class: 'row' });
-    var qtys = isPipe ? [['mdot', 'Flow']] :
-      (C.CATALOG[type].node === 'device' ? [['pin', 'Inlet p'], ['pout', 'Outlet p'], ['T', 'Inlet T'], ['mdot', 'Flow']] :
-        type === 'supply' || type === 'vent' ? [['mdot', 'Flow']] : [['p', 'Pressure'], ['T', 'Temperature'], ['mdot', 'Net inflow']]);
-    qtys.forEach(function (q) {
-      var on = hasProbe(item.id, q[0]);
-      var b = h('button', { 'aria-pressed': on ? 'true' : 'false' }, (on ? '✓ ' : '+ ') + q[1]);
-      b.addEventListener('click', function () { if (hasProbe(item.id, q[0])) removeProbe(item.id, q[0]); else addProbe(item.id, q[0]); renderInspector(); });
-      row.appendChild(b);
-    });
-    p.appendChild(row);
+    if (!isPipe && C.isSensor(type)) renderSensorPlace(p, item);
+    else renderInstrumentButtons(p, item, isPipe);
 
     var row2 = h('div', { class: 'row' });
-    if (!isPipe && !item.locked) {
+    if (!isPipe && !item.locked && !C.isSensor(type)) {
       var rot = h('button', null, '↻ Rotate');
       rot.addEventListener('click', function () { editor.rotateSelected(); });
       rot.disabled = S.running;
@@ -687,7 +723,8 @@
     }
     p.appendChild(row2);
     var cost = C.cost(type, Object.assign(C.defaults(type), item.params));
-    if (!item.locked || (item.editable && item.editable.length)) {
+    if (!isPipe && C.isSensor(type)) p.appendChild(h('p', { class: 'small muted' }, 'Instruments are free: they never count toward cost or par.'));
+    else if (!item.locked || (item.editable && item.editable.length)) {
       var unchanged = item.existing && item.orig && Object.keys(item.orig).every(function (k) { return item.orig[k] === item.params[k]; });
       p.appendChild(h('p', { class: 'small muted' }, unchanged ? 'Already in the ground: free unless you change it (replacing it costs ' + cost + ').' : 'Cost: ' + cost));
     }
@@ -695,6 +732,71 @@
       var pd0 = C.designPressure(Object.assign(C.defaults(type), item.params));
       if (pd0 !== null) p.appendChild(h('p', { class: 'small' }, 'B31.8 design pressure: <b>' + fmt(pd0) + ' bar(g)</b>'));
     }
+  }
+
+  // Inspector for an instrument: where it reads.
+  function renderSensorPlace(p, item) {
+    p.appendChild(h('h3', null, 'Reads at'));
+    var f = h('div', { class: 'field' });
+    f.appendChild(h('label', { for: 'f_at' }, 'Location'));
+    var sel = h('select', { id: 'f_at' }), opts = [], cur = JSON.stringify(item.at || null);
+    S.design.components.forEach(function (c) {
+      if (C.isSensor(c.type)) return;
+      var def = C.CATALOG[c.type];
+      if (def.node === 'device' && item.type !== 'fm') ['in', 'out'].forEach(function (pn) { opts.push({ c: c.id, p: pn }); });
+      else opts.push({ c: c.id });
+    });
+    S.design.pipes.forEach(function (q) { opts.push({ pipe: q.id }); });
+    opts = opts.filter(function (a) { return C.canAttach(item.type, a, S.design); });
+    if (!C.canAttach(item.type, item.at, S.design)) sel.appendChild(h('option', { value: 'null' }, 'Not attached'));
+    opts.forEach(function (a) {
+      var v = JSON.stringify(a), o = h('option', { value: v }, esc(editor.describeAt(a).replace(/^pipe /, 'Pipe ')));
+      if (v === cur) o.selected = true;
+      sel.appendChild(o);
+    });
+    sel.disabled = !!item.locked || S.running;
+    sel.addEventListener('change', function () { item.at = JSON.parse(sel.value); editor.render(); designChanged(); });
+    f.appendChild(h('div', { class: 'ctl' })).appendChild(sel);
+    p.appendChild(f);
+    if (item.at && item.at.p && !item.locked) {
+      var seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Side of the part' });
+      [['in', 'Inlet'], ['out', 'Outlet']].forEach(function (o) {
+        var b = h('button', { 'aria-pressed': item.at.p === o[0] ? 'true' : 'false' }, o[1]);
+        b.disabled = S.running;
+        b.addEventListener('click', function () { item.at = { c: item.at.c, p: o[0] }; editor.render(); designChanged(); });
+        seg.appendChild(b);
+      });
+      p.appendChild(seg);
+    }
+    p.appendChild(h('p', { class: 'small muted' }, item.locked ? 'This mission checks its objectives with this instrument.' :
+      'You can also drag it onto another part, inlet, outlet or pipe.'));
+  }
+
+  // Quick-add instruments on the selected part or pipe, and list the ones already there.
+  function renderInstrumentButtons(p, item, isPipe) {
+    p.appendChild(h('h3', null, 'Instruments'));
+    var here = sensors().filter(function (c) { return c.at && (isPipe ? c.at.pipe === item.id : c.at.c === item.id); });
+    if (here.length) {
+      var ul = h('div', { class: 'row' });
+      here.forEach(function (c) {
+        var b = h('button', { class: 'tagbtn' }, '<i style="background:' + sensorColor(c) + '"></i>' + esc(editor.displayName(c)) + (c.at.p ? ' (' + c.at.p + 'let)' : ''));
+        b.addEventListener('click', function () { editor.select({ kind: 'comp', id: c.id }); });
+        ul.appendChild(b);
+      });
+      p.appendChild(ul);
+    }
+    var row = h('div', { class: 'row' }), dev = !isPipe && C.CATALOG[item.type].node === 'device';
+    var base = isPipe ? { pipe: item.id } : { c: item.id };
+    var choices = [['pt', dev ? { c: item.id, p: 'in' } : base, '+ Pressure'], ['tc', dev ? { c: item.id, p: 'in' } : base, '+ Temperature'], ['fm', base, '+ Flow']];
+    choices.forEach(function (ch) {
+      if (!C.canAttach(ch[0], ch[1], S.design)) return;
+      var b = h('button', { title: C.CATALOG[ch[0]].desc }, esc(ch[2]));
+      b.disabled = S.running;
+      b.addEventListener('click', function () { placeSensor(ch[0], ch[1]); });
+      row.appendChild(b);
+    });
+    p.appendChild(row);
+    if (dev) p.appendChild(h('p', { class: 'small muted' }, 'Pressure and temperature go on the inlet; switch an instrument to the outlet in its own settings.'));
   }
 
   function renderReadouts() {
@@ -720,6 +822,18 @@
         row('Pressure (higher end)', fmt(pg / 1e5) + ' bar(g)');
         row('Design pressure', fmt(L.pDesign / 1e5) + ' bar(g)' + (pg > L.pDesign ? ' <span class="badge hot">exceeded</span>' : ''));
       }
+    }
+    var sc = sel.kind === 'comp' && editor.comp(sel.id);
+    if (sc && C.isSensor(sc.type)) {
+      var sv = M.probeSeries(net, { id: sc.id, qty: qtyOf(sc) });
+      if (!sv) { dl.innerHTML = '<dt>Not attached in the last test.</dt><dd></dd>'; return; }
+      var seen = sv.slice(0, i + 1);
+      row('Reading', sensorText(sc, at(sv, i)));
+      row('Lowest so far', sensorText(sc, Math.min.apply(null, seen)));
+      row('Highest so far', sensorText(sc, Math.max.apply(null, seen)));
+      row('Location', esc(sensorWhere(sc)));
+      dl.innerHTML = rows.join('');
+      return;
     }
     if (sel.kind === 'pipe') {
       var li = net.pipeLink[sel.id]; if (li === undefined) { dl.innerHTML = '<dt>Not part of the last test.</dt><dd></dd>'; return; }
@@ -776,7 +890,7 @@
     if (!item) { bar.hidden = true; return; }
     bar.hidden = false;
     $('selName').textContent = sel.kind === 'pipe' ? 'Pipe (' + (item.params.D || 8) + ' mm, ' + (item.params.L || 1) + ' m)' : editor.displayName(item);
-    $('selRotate').hidden = sel.kind === 'pipe' || !!item.locked;
+    $('selRotate').hidden = sel.kind === 'pipe' || !!item.locked || C.isSensor(item.type);
     $('selDelete').hidden = !!item.locked;
     $('selDelete').disabled = $('selRotate').disabled = S.running;
   }
@@ -811,7 +925,7 @@
     if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
     if (ev.key === 'Delete' || ev.key === 'Backspace') { if (!S.running) { editor.removeSelected(); ev.preventDefault(); } }
     else if (ev.key === 'r' || ev.key === 'R') { if (!S.running) editor.rotateSelected(); }
-    else if (ev.key === 'Escape') { editor.pending = null; editor.select(null); }
+    else if (ev.key === 'Escape') { stopPlacing(); editor.pending = null; editor.select(null); }
   });
 
   /* ---------------- start ---------------- */

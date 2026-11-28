@@ -21,6 +21,12 @@
   function bowtie(g, w) {
     el('path', { d: 'M' + (-w) + ',-11 L0,0 L' + (-w) + ',11 Z M' + w + ',-11 L0,0 L' + w + ',11 Z', class: 'sym-body' }, g);
   }
+  // ISA-style instrument bubble
+  function instrument(g, letters) {
+    el('circle', { r: 16, class: 'sym-inst' }, g);
+    var t = el('text', { x: 0, y: 0.5, class: 'inst-text' }, g);
+    t.textContent = letters;
+  }
   var SYMBOL = {
     supply: function (g) {
       el('rect', { x: -30, y: -30, width: 60, height: 60, rx: 10, class: 'sym-body' }, g);
@@ -38,7 +44,10 @@
       el('rect', { x: -27, y: -42, width: 54, height: 84, rx: 23 }, cp);
       parts.fill = el('rect', { x: -27, y: 42, width: 54, height: 0, class: 'tank-fill', 'clip-path': 'url(#' + clip + ')' }, g);
     },
-    junction: function (g) { el('circle', { r: 8, class: 'sym-node' }, g); },
+    junction: function (g) {
+      el('path', { d: 'M-20,0 L20,0 M0,-20 L0,20', class: 'sym-pipe' }, g);
+      el('circle', { r: 8, class: 'sym-node' }, g);
+    },
     line: function (g, c, parts) {
       parts.run = el('path', { d: 'M-60,0 L60,0', class: 'sym-run' }, g);
       el('path', { d: 'M-52,-7 L-52,7 M52,-7 L52,7', class: 'sym-line' }, g);
@@ -74,6 +83,9 @@
       parts.disc = el('path', { d: 'M-2,-17 Q10,0 -2,17', class: 'sym-plate' }, g);
       el('circle', { r: 19, class: 'sym-ring' }, g);
     },
+    pt: function (g) { instrument(g, 'PT'); },
+    tc: function (g) { instrument(g, 'TC'); },
+    fm: function (g) { instrument(g, 'FM'); },
     cooler: function (g) {
       el('rect', { x: -22, y: -18, width: 44, height: 36, rx: 6, class: 'sym-body' }, g);
       el('path', { d: 'M-28,0 L-22,0 M22,0 L28,0', class: 'sym-pipe' }, g);
@@ -110,6 +122,7 @@
     this.world = el('g', { class: 'world' }, svg);
     this.bg = el('rect', { x: -5000, y: -5000, width: 10000, height: 10000, fill: 'url(#grid)', class: 'bg' }, this.world);
     this.gPipes = el('g', null, this.world);
+    this.gLeads = el('g', { class: 'leads' }, this.world);
     this.gComps = el('g', null, this.world);
     this.gOver = el('g', null, this.world);
     this.rubber = el('path', { class: 'rubber', d: '' }, this.gOver);
@@ -137,10 +150,11 @@
     if (!xs.length) { xs = [0, 800]; ys = [0, 480]; }
     var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
     var w = Math.max(x1 - x0, 300), h = Math.max(y1 - y0, 200);
-    var k = Math.min(r.width / (w + 80), r.height / (h + 80), 1.6);
+    var foot = 60; // keep clear of the instrument buttons along the bottom edge
+    var k = Math.min(r.width / (w + 80), (r.height - foot) / (h + 60), 1.6);
     // On phones keep symbols legible; the rest of the diagram is a pan away.
     k = Math.max(r.width < 600 ? 0.55 : 0.3, k);
-    this.view = { k: k, x: (x0 + x1) / 2 - r.width / (2 * k), y: (y0 + y1) / 2 - r.height / (2 * k) };
+    this.view = { k: k, x: (x0 + x1) / 2 - r.width / (2 * k), y: (y0 + y1) / 2 - (r.height - foot) / (2 * k) };
     this.applyView();
   };
 
@@ -196,13 +210,26 @@
     return c.name || Comp.CATALOG[c.type].label;
   };
 
+  // Human description of an instrument attachment, e.g. "Receiver" or "Regulator outlet".
+  Editor.prototype.describeAt = function (at) {
+    if (!at) return 'nothing';
+    if (at.pipe) {
+      var p = this.pipe(at.pipe); if (!p) return 'nothing';
+      var A = this.comp(p.a.c), B = this.comp(p.b.c);
+      return 'pipe ' + (A ? this.displayName(A) : '?') + ' → ' + (B ? this.displayName(B) : '?');
+    }
+    var c = this.comp(at.c); if (!c) return 'nothing';
+    return this.displayName(c) + (at.p ? (at.p === 'in' ? ' inlet' : ' outlet') : '');
+  };
+
   Editor.prototype.render = function () {
     var self = this, d = this.design;
     this.gPipes.innerHTML = ''; this.gComps.innerHTML = '';
     this.parts = { comps: {}, pipes: {} };
     if (!d) return;
     d.pipes.forEach(function (p) {
-      var g = el('g', { class: 'pipe' + (self.isSel('pipe', p.id) ? ' sel' : '') + (p.locked ? ' locked' : ''), 'data-pipe': p.id }, self.gPipes);
+      var g = el('g', { class: 'pipe' + (self.isSel('pipe', p.id) ? ' sel' : '') + (p.locked ? ' locked' : '') +
+        (self.placing && Comp.canAttach(self.placing, { pipe: p.id }, d) ? ' target' : ''), 'data-pipe': p.id }, self.gPipes);
       var path = self.pipePath(p);
       var w = Math.max(2.5, Math.min(9, 1.5 + (p.params.D || 8) / 3));
       el('path', { d: path, class: 'pipe-hit' }, g);
@@ -210,9 +237,10 @@
       var flow = el('path', { d: path, class: 'pipe-flow', 'stroke-width': Math.max(1.2, w * 0.4) }, g);
       self.parts.pipes[p.id] = { g: g, body: body, flow: flow };
     });
+    this.layoutSensors();
     d.components.forEach(function (c) {
       var def = Comp.CATALOG[c.type];
-      var g = el('g', { class: 'comp comp-' + c.type + (self.isSel('comp', c.id) ? ' sel' : '') + (c.locked ? ' locked' : ''),
+      var g = el('g', { class: 'comp comp-' + c.type + (self.isSel('comp', c.id) ? ' sel' : '') + (c.locked ? ' locked' : '') + (self.isTarget(c) ? ' target' : ''),
         'data-comp': c.id, transform: 'translate(' + c.x + ',' + c.y + ')' }, self.gComps);
       var inner = el('g', { transform: 'rotate(' + (c.rot || 0) + ')' }, g);
       el('rect', { x: -def.w / 2 - 6, y: -def.h / 2 - 6, width: def.w + 12, height: def.h + 12, rx: 10, class: 'comp-hit' }, inner);
@@ -226,15 +254,184 @@
         el('circle', { cx: pos[0], cy: pos[1], r: 6, class: 'port' + (self.portUsed(c.id, pn) ? ' used' : '') +
           (self.pending && self.pending.c === c.id && self.pending.p === pn ? ' pending' : ''), 'data-port': pn, 'data-comp': c.id }, inner);
       });
-      var ly = (Math.abs(Math.round(Math.sin((c.rot || 0) * Math.PI / 180))) ? def.w : def.h) / 2 + 16;
-      var label = el('text', { x: 0, y: ly, class: 'comp-label' }, g);
+      var ly = Comp.isSensor(c.type) ? 28 : (Math.abs(Math.round(Math.sin((c.rot || 0) * Math.PI / 180))) ? def.w : def.h) / 2 + 16;
+      var lx = 0, vy = ly + 15, anchor = null;
+      if (Comp.isSensor(c.type)) {
+        // label on the far side from the point it reads, so it never sits on the pipe
+        var dir = (self.sensorDir || {})[c.id] || 'down';
+        if (dir === 'up') { ly = -22; vy = -36; }
+        else if (dir === 'right') { lx = 22; ly = -2; vy = 12; anchor = 'start'; }
+        else { ly = 30; vy = 44; }
+      }
+      var label = el('text', { x: lx, y: ly, class: 'comp-label' }, g);
       label.textContent = self.displayName(c);
-      var val = el('text', { x: 0, y: ly + 15, class: 'comp-value' }, g);
-      if (c.locked) { var lk = el('text', { x: def.w / 2 + 2, y: -def.h / 2 + 2, class: 'lock' }, g); lk.textContent = '🔒'; }
+      var val = el('text', { x: lx, y: vy, class: 'comp-value' }, g);
+      if (anchor) { label.style.textAnchor = anchor; val.style.textAnchor = anchor; }
+      if (c.locked && !Comp.isSensor(c.type)) { var lk = el('text', { x: def.w / 2 + 2, y: -def.h / 2 + 2, class: 'lock' }, g); lk.textContent = '🔒'; }
       parts.g = g; parts.val = val;
       self.parts.comps[c.id] = parts;
     });
+    this.renderLeads();
     this.paintLive();
+  };
+
+  // Where an instrument's attachment sits on the diagram (world coordinates).
+  Editor.prototype.attachPoint = function (at) {
+    if (!at) return null;
+    if (at.pipe) {
+      var p = this.pipe(at.pipe); if (!p) return null;
+      var pts = this.pipePath(p).slice(1).split(' L').map(function (q) { var a = q.split(','); return { x: +a[0], y: +a[1] }; });
+      var len = 0, i, seg = [];
+      for (i = 1; i < pts.length; i++) { seg.push(Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y)); len += seg[i - 1]; }
+      var half = len / 2;
+      for (i = 1; i < pts.length; i++) {
+        if (half <= seg[i - 1] || i === pts.length - 1) {
+          var f = seg[i - 1] ? Math.min(1, half / seg[i - 1]) : 0;
+          return { x: pts[i - 1].x + f * (pts[i].x - pts[i - 1].x), y: pts[i - 1].y + f * (pts[i].y - pts[i - 1].y) };
+        }
+        half -= seg[i - 1];
+      }
+      return pts[0];
+    }
+    var c = this.comp(at.c); if (!c) return null;
+    return at.p ? Comp.portPos(c, at.p) : { x: c.x, y: c.y };
+  };
+
+  // Instruments are laid out automatically next to the point they read, so the
+  // diagram stays tidy and they follow their part when it moves.
+  Editor.prototype.anchorOf = function (at) {
+    if (!at) return null;
+    if (at.pipe) {
+      var q = this.attachPoint(at); if (!q) return null;
+      var p = this.pipe(at.pipe), pts = this.pipePath(p).slice(1).split(' L').map(function (s) { var a = s.split(','); return { x: +a[0], y: +a[1] }; });
+      var vertical = false;
+      for (var i = 1; i < pts.length; i++) {
+        var A = pts[i - 1], B = pts[i];
+        if (Math.min(A.x, B.x) - 0.5 <= q.x && q.x <= Math.max(A.x, B.x) + 0.5 && Math.min(A.y, B.y) - 0.5 <= q.y && q.y <= Math.max(A.y, B.y) + 0.5) { vertical = Math.abs(B.x - A.x) < Math.abs(B.y - A.y); break; }
+      }
+      return { x: q.x, y: q.y, dx: vertical ? 1 : 0, dy: vertical ? 0 : -1, gap: 44 };
+    }
+    var c = this.comp(at.c); if (!c) return null;
+    var def = Comp.CATALOG[c.type];
+    if (at.p) {
+      var pp = Comp.portPos(c, at.p), dir = Comp.portDir(c, at.p);
+      // stand off sideways from a horizontal port, and outward from a vertical one
+      return Math.abs(dir.x) > 0.5 ? { x: pp.x, y: pp.y, dx: 0, dy: -1, gap: 44 + def.h / 2 } : { x: pp.x, y: pp.y, dx: dir.x, dy: dir.y, gap: 44 };
+    }
+    // whole parts: the lead runs into the middle of the body (drawn underneath it)
+    var hh = (Math.abs(Math.round(Math.sin((c.rot || 0) * Math.PI / 180))) ? def.w : def.h) / 2;
+    return { x: c.x, y: c.y, dx: 0, dy: -1, gap: hh + 48 };
+  };
+
+  Editor.prototype.layoutSensors = function () {
+    var self = this, d = this.design, groups = {};
+    this.sensorDir = {};
+    d.components.forEach(function (c) {
+      if (!Comp.isSensor(c.type) || !Comp.canAttach(c.type, c.at, d)) return;
+      var a = self.anchorOf(c.at); if (!a) return;
+      var key = Math.round(a.x) + ',' + Math.round(a.y);
+      (groups[key] = groups[key] || { a: a, list: [] }).list.push(c);
+    });
+    Object.keys(groups).forEach(function (k) {
+      var g = groups[k], a = g.a, n = g.list.length, px = -a.dy, py = a.dx; // perpendicular for spreading
+      g.list.forEach(function (c, i) {
+        var off = (i - (n - 1) / 2) * 62;
+        c.x = Math.round(a.x + a.dx * a.gap + px * off);
+        c.y = Math.round(a.y + a.dy * a.gap + py * off);
+        self.sensorDir[c.id] = a.dx > 0.5 ? 'right' : a.dy > 0.5 ? 'down' : 'up';
+      });
+    });
+  };
+
+  // Placement mode: the next tap on a part, port or pipe attaches a new instrument.
+  Editor.prototype.setPlacing = function (type) {
+    this.placing = type || null;
+    this.svg.classList.toggle('placing', !!this.placing);
+    this.render();
+  };
+  Editor.prototype.isTarget = function (c) {
+    if (!this.placing || Comp.isSensor(c.type)) return false;
+    var def = Comp.CATALOG[c.type], d = this.design, t = this.placing;
+    if (Comp.canAttach(t, { c: c.id }, d)) return true;
+    return def.node === 'device' && Comp.canAttach(t, { c: c.id, p: 'in' }, d);
+  };
+
+  // Dashed signal leads from each instrument to the point it measures.
+  Editor.prototype.renderLeads = function () {
+    var self = this, d = this.design;
+    this.gLeads.innerHTML = '';
+    if (!d) return;
+    d.components.forEach(function (c) {
+      if (!Comp.isSensor(c.type)) return;
+      var ok = Comp.canAttach(c.type, c.at, d), q = ok && self.attachPoint(c.at);
+      var g = self.parts && self.parts.comps[c.id] && self.parts.comps[c.id].g;
+      if (g) g.classList.toggle('unattached', !q);
+      if (!q) return;
+      var dx = q.x - c.x, dy = q.y - c.y, r = Math.hypot(dx, dy) || 1;
+      el('path', { d: 'M' + (c.x + 16 * dx / r).toFixed(1) + ',' + (c.y + 16 * dy / r).toFixed(1) + ' L' + q.x.toFixed(1) + ',' + q.y.toFixed(1), class: 'lead' }, self.gLeads);
+      el('circle', { cx: q.x, cy: q.y, r: 3.5, class: 'lead-dot' }, self.gLeads);
+    });
+  };
+
+  // The best attachment for an instrument dropped at world point (x, y), or null.
+  Editor.prototype.targetAt = function (type, x, y, k) {
+    var self = this, d = this.design, best = null, bd = 34 / Math.min(1, k || 1);
+    d.components.forEach(function (c) {
+      if (Comp.isSensor(c.type)) return;
+      var def = Comp.CATALOG[c.type];
+      if (def.node === 'device') Object.keys(def.ports).forEach(function (pn) {
+        var q = Comp.portPos(c, pn), dist = Math.hypot(q.x - x, q.y - y) - 6;
+        var at = type === 'fm' ? { c: c.id } : { c: c.id, p: pn };
+        if (dist < bd && Comp.canAttach(type, at, d)) { bd = dist; best = at; }
+      });
+      var hw = (Math.abs(Math.round(Math.sin((c.rot || 0) * Math.PI / 180))) ? def.h : def.w) / 2;
+      var hh = (Math.abs(Math.round(Math.sin((c.rot || 0) * Math.PI / 180))) ? def.w : def.h) / 2;
+      var out = Math.max(Math.abs(x - c.x) - hw, Math.abs(y - c.y) - hh, 0);
+      if (out < bd && Comp.canAttach(type, { c: c.id }, d) && (out === 0 || !best)) {
+        // inside a body: device bodies resolve to the nearer port for p/T sensors
+        var at = { c: c.id };
+        if (def.node === 'device' && type !== 'fm') {
+          var pa = Object.keys(def.ports).map(function (pn) { var q = Comp.portPos(c, pn); return [Math.hypot(q.x - x, q.y - y), pn]; }).sort(function (a, b) { return a[0] - b[0]; });
+          at.p = pa[0][1];
+        }
+        if (out === 0) { bd = -1; best = at; } else if (out < bd) { bd = out; best = at; }
+      }
+    });
+    if (bd >= 0) d.pipes.forEach(function (p) {
+      var pts = self.pipePath(p).slice(1).split(' L').map(function (q) { var a = q.split(','); return { x: +a[0], y: +a[1] }; });
+      for (var i = 1; i < pts.length; i++) {
+        var A = pts[i - 1], B = pts[i], vx = B.x - A.x, vy = B.y - A.y, L2 = vx * vx + vy * vy;
+        var t = L2 ? Math.max(0, Math.min(1, ((x - A.x) * vx + (y - A.y) * vy) / L2)) : 0;
+        var dist = Math.hypot(A.x + t * vx - x, A.y + t * vy - y);
+        if (dist < bd) { bd = dist; best = { pipe: p.id }; }
+      }
+    });
+    return best;
+  };
+
+  Editor.prototype.nextTag = function (type) {
+    var pre = Comp.CATALOG[type].short, n = 1, names = {};
+    this.design.components.forEach(function (c) { if (c.name) names[c.name] = 1; });
+    while (names[pre + '-' + n]) n++;
+    return pre + '-' + n;
+  };
+
+  // Place an instrument, attached to `at` when given (else near x, y).
+  Editor.prototype.addSensor = function (type, at, x, y) {
+    if (this.readOnly) return null;
+    var q = at && this.attachPoint(at), cs = this.design.components;
+    var c = { id: this.newId(type), type: type, name: this.nextTag(type), x: 0, y: 0, rot: 0, params: {}, at: at || null };
+    var bx = q ? q.x : x, by = q ? q.y : y;
+    var tries = q ? [[0, -70], [50, -70], [-50, -70], [0, 70], [50, 70], [-50, 70], [0, -130], [60, -130], [-60, -130], [0, 130]] : [[0, 0], [50, 0], [-50, 0], [0, 50], [0, -50]];
+    function free(x, y) { return !cs.some(function (o) { return Math.abs(o.x - x) < (Comp.isSensor(o.type) ? 44 : 30 + Comp.CATALOG[o.type].w / 2) && Math.abs(o.y - y) < (Comp.isSensor(o.type) ? 44 : 30 + Comp.CATALOG[o.type].h / 2); }); }
+    var pick = tries[0];
+    for (var i = 0; i < tries.length; i++) if (free(snap(bx + tries[i][0]), snap(by + tries[i][1]))) { pick = tries[i]; break; }
+    c.x = snap(bx + pick[0]); c.y = snap(by + pick[1]);
+    cs.push(c);
+    this.render();
+    this.changed();
+    this.select({ kind: 'comp', id: c.id });
+    return c;
   };
 
   Editor.prototype.isSel = function (kind, id) { return this.selected && this.selected.kind === kind && this.selected.id === id; };
@@ -333,12 +530,16 @@
     if (s.kind === 'comp') {
       var c = this.comp(s.id);
       if (!c || c.locked) return;
+      var gone = {}; gone[s.id] = 1;
+      d.pipes.forEach(function (p) { if (p.a.c === s.id || p.b.c === s.id) gone[p.id] = 1; });
       d.components = d.components.filter(function (x) { return x.id !== s.id; });
       d.pipes = d.pipes.filter(function (p) { return p.a.c !== s.id && p.b.c !== s.id; });
+      d.components.forEach(function (x) { if (x.at && !x.locked && (gone[x.at.c] || gone[x.at.pipe])) x.at = null; });
     } else {
       var p = this.pipe(s.id);
       if (!p || p.locked) return;
       d.pipes = d.pipes.filter(function (x) { return x.id !== s.id; });
+      d.components.forEach(function (x) { if (x.at && !x.locked && x.at.pipe === s.id) x.at = null; });
     }
     this.render();
     this.changed();
@@ -349,7 +550,7 @@
     var s = this.selected;
     if (!s || s.kind !== 'comp' || this.readOnly) return;
     var c = this.comp(s.id);
-    if (!c || c.locked) return;
+    if (!c || c.locked || Comp.isSensor(c.type)) return;
     c.rot = ((c.rot || 0) + 90) % 360;
     this.changed();
     this.render();
@@ -378,10 +579,25 @@
     var self = this, svg = this.svg;
     var pointers = {}, drag = null, pinch = null;
 
-    function portAt(x, y) {
+    // Nearest port within `px` screen pixels of a client point (snap target).
+    function nearestPort(x, y, px, exclude) {
+      var r = svg.getBoundingClientRect(), v = self.view, best = null, bd = px;
+      self.design.components.forEach(function (c) {
+        Object.keys(Comp.CATALOG[c.type].ports).forEach(function (pn) {
+          if (exclude && exclude.c === c.id && exclude.p === pn) return;
+          var q = Comp.portPos(c, pn);
+          var d = Math.hypot(r.left + (q.x - v.x) * v.k - x, r.top + (q.y - v.y) * v.k - y);
+          if (d < bd) { bd = d; best = { c: c.id, p: pn }; }
+        });
+      });
+      return best;
+    }
+    function snapRadius(ev) { return ev.pointerType === 'mouse' ? 12 : 26; }
+    function portAt(x, y, ev, exclude) {
       var e = document.elementFromPoint(x, y);
-      if (e && e.classList && e.classList.contains('port')) return { c: e.getAttribute('data-comp'), p: e.getAttribute('data-port') };
-      return null;
+      if (e && e.classList && e.classList.contains('port') && !(exclude && exclude.c === e.getAttribute('data-comp') && exclude.p === e.getAttribute('data-port')))
+        return { c: e.getAttribute('data-comp'), p: e.getAttribute('data-port') };
+      return nearestPort(x, y, snapRadius(ev), exclude);
     }
 
     svg.addEventListener('pointerdown', function (ev) {
@@ -395,8 +611,16 @@
       }
       svg.setPointerCapture(ev.pointerId);
       var t = ev.target, w = self.toWorld(ev.clientX, ev.clientY);
-      if (t.classList.contains('port') && !self.readOnly) {
-        var port = { c: t.getAttribute('data-comp'), p: t.getAttribute('data-port') };
+      if (self.placing) {
+        drag = { kind: 'pan', sx: ev.clientX, sy: ev.clientY, vx: self.view.x, vy: self.view.y, moved: false, place: true };
+        return;
+      }
+      // Ports are small, so a touch near one snaps to it unless it lands squarely on a
+      // part's drawn body (which keeps parts like the tee selectable and draggable).
+      var onBody = t.closest && t.closest('[data-comp]') && !t.classList.contains('comp-hit') && !t.classList.contains('port');
+      var snapped = !self.readOnly && !t.classList.contains('port') && !onBody ? nearestPort(ev.clientX, ev.clientY, snapRadius(ev)) : null;
+      if ((t.classList.contains('port') || snapped) && !self.readOnly) {
+        var port = snapped || { c: t.getAttribute('data-comp'), p: t.getAttribute('data-port') };
         drag = { kind: 'wire', from: port, sx: ev.clientX, sy: ev.clientY, moved: false };
         return;
       }
@@ -453,6 +677,7 @@
               pp.g.querySelectorAll('path').forEach(function (e) { e.setAttribute('d', d); });
             }
           });
+          self.renderLeads();
           drag.dirty = true;
         }
       } else if (drag.kind === 'wire' && drag.moved) {
@@ -469,7 +694,7 @@
       if (d.kind === 'wire') {
         self.rubber.setAttribute('d', '');
         if (d.moved) {
-          var target = portAt(ev.clientX, ev.clientY);
+          var target = portAt(ev.clientX, ev.clientY, ev, d.from);
           if (target) self.connect(d.from, target);
         } else if (self.pending && !(self.pending.c === d.from.c && self.pending.p === d.from.p)) {
           var from = self.pending; self.pending = null;
@@ -485,7 +710,22 @@
           if (pp) self.select({ kind: 'pipe', id: pp.id });
         }
       } else if (d.kind === 'move' && d.dirty) {
+        var mc = self.comp(d.id);
+        if (mc && Comp.isSensor(mc.type)) {
+          // dropping an instrument onto a part, port or pipe attaches it there
+          var tw = self.toWorld(ev.clientX, ev.clientY), tg = self.targetAt(mc.type, tw.x, tw.y, self.view.k);
+          if (tg) {
+            mc.at = tg;
+            if (self.opts.onToast) self.opts.onToast(mc.name + ' now reads ' + self.describeAt(tg) + '.');
+          }
+          self.render();
+        }
         self.changed();
+      } else if (d.kind === 'pan' && !d.moved && d.place) {
+        var pw = self.toWorld(ev.clientX, ev.clientY);
+        var tgt = self.targetAt(self.placing, pw.x, pw.y, self.view.k * (ev.pointerType === 'mouse' ? 1 : 0.6));
+        if (tgt && self.opts.onPlace) self.opts.onPlace(self.placing, tgt);
+        else if (self.opts.onToast) self.opts.onToast('Tap a highlighted part, an inlet or outlet, or a pipe.');
       } else if (d.kind === 'pan' && !d.moved && !d.keepSel) {
         if (self.pending) { self.pending = null; self.render(); }
         self.select(null);

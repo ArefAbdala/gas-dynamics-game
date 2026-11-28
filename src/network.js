@@ -64,6 +64,7 @@
       if (!def) throw new Error('Unknown component type ' + c.type);
       var P = Object.assign(Comp.defaults(c.type), c.params || {});
       compById[c.id] = c;
+      if (def.node === 'sensor') return; // instruments do not change the flow
       if (c.type === 'supply') {
         compNodes[c.id] = { main: addNode({ fixed: true, comp: c.id, p: P.p * BAR, T: P.T + K0 }) };
       } else if (c.type === 'vent') {
@@ -483,6 +484,8 @@
   // qty: 'p' | 'T' | 'mdot' | 'pin' | 'pout' | 'm'
   Network.prototype.series = function (id, qty) {
     var H = this.history, cn = this.compNodes[id], self = this;
+    var sc = this.compById[id];
+    if (sc && Comp.isSensor(sc.type)) return this.sensorSeries(sc);
     if (qty === 'mdot') {
       var li = this.compLink[id] !== undefined ? this.compLink[id] : this.pipeLink[id];
       if (li !== undefined) return H.F[li];
@@ -506,6 +509,35 @@
     var node = cn.main !== undefined ? cn.main : (qty === 'pout' ? cn.out : cn.in);
     if (qty === 'T') return H.T[node];
     return H.p[node];
+  };
+
+  // Instrument readings (SI units). A sensor that is not attached reads nothing.
+  Network.prototype.sensorSeries = function (c) {
+    var at = c.at, H = this.history, qty = Comp.CATALOG[c.type].qty;
+    if (!at || !Comp.canAttach(c.type, at, this.system)) return null;
+    if (at.pipe) {
+      var li = this.pipeLink[at.pipe]; if (li === undefined) return null;
+      var L = this.links[li];
+      if (qty === 'mdot') return H.F[li];
+      if (qty === 'p') {
+        // isothermal friction profile: p(x)^2 falls linearly along the pipe
+        return H.t.map(function (_, s) { var a = H.p[L.a][s], b = H.p[L.b][s]; return Math.sqrt(0.5 * (a * a + b * b)); });
+      }
+      return H.t.map(function (_, s) { return H.T[H.F[li][s] >= 0 ? L.a : L.b][s]; });
+    }
+    if (qty === 'mdot') return this.series(at.c, 'mdot');
+    var k = this.sensorNode(c.id);
+    if (k === null) return null;
+    return (qty === 'T' ? H.T : H.p)[k];
+  };
+
+  // Node index a pressure or temperature sensor sits on (null for pipe or flow sensors).
+  Network.prototype.sensorNode = function (id) {
+    var c = this.compById[id];
+    if (!c || !c.at || c.at.pipe || Comp.CATALOG[c.type].qty === 'mdot') return null;
+    var cn = this.compNodes[c.at.c];
+    if (!cn) return null;
+    return cn.main !== undefined ? cn.main : cn[c.at.p || 'in'];
   };
 
   Network.prototype.nodeOf = function (id, port) {
