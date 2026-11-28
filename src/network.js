@@ -98,6 +98,8 @@
       [a, b].forEach(function (n) { if (!nodes[n].fixed) nodes[n].V += 0.5 * vol; });
       var L = { kind: 'pipe', id: pp.id, a: a, b: b, area: A, pipe: pipe,
         flow: function (pa, pb, NA, NB) { return A * Flow.pipeFlux(pa, pb, NA, NB, pipe); } };
+      var Pd = Comp.designPressure(P);
+      if (Pd !== null) L.pDesign = Pd * BAR; // B31 design pressure, Pa gauge
       L.index = links.length; links.push(L); pipeLink[pp.id] = L.index;
     });
 
@@ -160,6 +162,8 @@
       case 'line': {
         var pipe = { L: P.L, D: P.D / 1000, eps: P.eps * 1e-6, K: P.K }, A = area(P.D);
         L.area = A; L.pipe = pipe; L.volume = A * P.L;
+        var Pl = Comp.designPressure(P);
+        if (Pl !== null) L.pDesign = Pl * BAR; // B31 design pressure, Pa gauge
         L.flow = function (pa, pb, NA, NB) { return A * Flow.pipeFlux(pa, pb, NA, NB, pipe); };
         break;
       }
@@ -181,14 +185,17 @@
   };
 
   Network.prototype.reset = function () {
-    var g = this.gas;
+    var g = this.gas, nodes = this.nodes;
     this.nodes.forEach(function (n) {
       n.rho = g.density(n.p, n.T);
       if (!n.fixed) { n.m = n.rho * n.V; }
       n.pMax = n.p; n.TMax = n.T; n.TMin = n.T;
       updateState(g, n);
     });
-    this.links.forEach(function (L) { L.F = 0; L.burst = L.burstDp ? false : L.burst; });
+    this.links.forEach(function (L) {
+      L.F = 0; L.burst = L.burstDp ? false : L.burst;
+      if (L.pDesign !== undefined) L.pMax = Math.max(nodes[L.a].p, nodes[L.b].p);
+    });
     this.t = 0;
     this.dt = 1e-4;
     this.steps = 0;
@@ -449,6 +456,16 @@
       if (n.tank && n.p > n.mawp && !self.flagged[n.comp]) {
         self.flagged[n.comp] = true;
         self.events.push({ t: self.t, comp: n.comp, kind: 'overpressure', msg: 'Pressure exceeded the vessel rating' });
+      }
+    });
+    // rated pipes: track the higher end pressure against the B31 design pressure (gauge)
+    this.links.forEach(function (L) {
+      if (L.pDesign === undefined) return;
+      var p = Math.max(nodes[L.a].p, nodes[L.b].p);
+      if (p > L.pMax) L.pMax = p;
+      if (p - self.pamb > L.pDesign && !self.flagged[L.id]) {
+        self.flagged[L.id] = true;
+        self.events.push({ t: self.t, comp: L.id, kind: 'overpressure', msg: 'Pressure exceeded the pipe design pressure' });
       }
     });
   };
