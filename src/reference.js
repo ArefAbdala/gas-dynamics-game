@@ -372,7 +372,7 @@
     var w = U.scfmToKgs(P.qr, 'air') / U.LBM;
     var b = { title: 'Rated relieving capacity as a flow area',
       tex: al('p_1&=1.10\\,p_{set}', '\\dot m_r&=\\frac{\\rho_{s,air}\\,Q_r}{60}', 'C_dA&=\\frac{\\dot m_r}{p_1\\,\\psi^*\\sqrt{g_c/(Z R_{air}T_s)}}', '&\\text{rating met while } p_{in}\\le p_1'),
-      note: 'Q_r is the rated capacity in scfm of air (14.696 psia, 60 °F), stamped at 10 % overpressure. C_dA is the area that passes exactly that much air choked from p_1 at 60 °F, with Z and κ of air from the game's real-gas model (ψ* ≈ 0.685 at κ ≈ 1.4): R_air = 53.35 ft·lbf/(lbm·°R), ρ_s,air = 0.0764 lbm/ft³, g_c = 32.174. The same area is used for every gas. If more flows in than the valve can pass, its inlet climbs past p_1: the rating is exceeded.',
+      note: 'Q_r is the rated capacity in scfm of air (14.696 psia, 60 °F), stamped at 10 % overpressure. C_dA is the area that passes exactly that much air choked from p_1 at 60 °F, with Z and κ of air from the game\'s real-gas model (ψ* ≈ 0.685 at κ ≈ 1.4): R_air = 53.35 ft·lbf/(lbm·°R), ρ_s,air = 0.0764 lbm/ft³, g_c = 32.174. The same area is used for every gas. If more flows in than the valve can pass, its inlet climbs past p_1: the rating is exceeded.',
       src: [cite('kunkle'), cite('fike'), cite('shapiro')],
       sub: null };
     var lines = ['p_1&=1.1\\times' + n(P.set) + '=' + n(p1, 4) + u('psia'), '\\dot m_r&=' + n(w, 4) + u('lbm/s'),
