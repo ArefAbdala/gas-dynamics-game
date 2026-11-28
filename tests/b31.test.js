@@ -106,3 +106,21 @@ test('Pneumatic Test: an undersized disc cannot keep up with the failed regulato
   const { res } = ptVariant(d => { part(d, 'bd').params.d = 4; });
   assert.ok(!res[2].pass);
 });
+
+test('a standalone Pipe part can be rated and is checked like a drawn pipe', () => {
+  const design = { gas: 'n2', components: [
+    { id: 'sup', type: 'supply', params: { p: 80, T: 15 } },
+    { id: 'ln', type: 'line', params: { L: 50, D: 108.2, grade: 'b', t: 3.05, F: '0.5' } },
+    { id: 'v', type: 'valve', params: { d: 10, init: 'closed', tAct: 100 } }
+  ], pipes: [
+    { id: 'a', a: { c: 'sup', p: 'out' }, b: { c: 'ln', p: 'in' }, params: { L: 1, D: 50 } },
+    { id: 'b', a: { c: 'ln', p: 'out' }, b: { c: 'v', p: 'in' }, params: { L: 1, D: 50 } }
+  ] };
+  const net = new Network(design);
+  net.advance(20, 0.1);
+  const r = M.evaluate({ type: 'rated', probe: { id: 'ln' } }, net, true);
+  assert.equal(r.status, 'fail', r.detail);
+  assert.ok(net.events.some(e => e.comp === 'ln' && e.kind === 'overpressure'));
+  assert.ok(C.cost('line', Object.assign(C.defaults('line'), { L: 50, D: 108.2, grade: 'b', t: 4 })) >
+    C.cost('line', Object.assign(C.defaults('line'), { L: 50, D: 108.2, grade: 'b', t: 3.05 })));
+});

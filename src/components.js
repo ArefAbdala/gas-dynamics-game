@@ -43,6 +43,12 @@
       w: 24, h: 24, ports: { w: [-12, 0], e: [12, 0], n: [0, -12], s: [0, 12] }, node: 'volume', params: [],
       cost: function () { return 5; }
     },
+    line: {
+      label: 'Pipe', group: 'Lines', desc: 'A run of pipe you place on its own. Connect either end to other parts; an end left unconnected is capped (a dead leg).',
+      w: 120, h: 24, ports: { in: [-60, 0], out: [60, 0] }, node: 'device',
+      params: null, // uses the pipe parameters (set below)
+      cost: function (p) { return pipeCost(p); }
+    },
     orifice: {
       label: 'Orifice', group: 'Restrictions', desc: 'Fixed sharp-edged restriction. Chokes when the pressure ratio across it is large enough.',
       w: 50, h: 40, ports: { in: [-25, 0], out: [25, 0] }, node: 'device',
@@ -154,8 +160,9 @@
     if (isRated(p)) perM += 7850 * Math.PI * p.t * (p.D + p.t) * 1e-6;
     return Math.round(2 + p.L * perM);
   }
+  CATALOG.line.params = PIPE_PARAMS.map(function (q) { return Object.assign({}, q, q.key === 'L' ? { def: 5 } : {}); });
 
-  var PALETTE = ['supply', 'vent', 'tank', 'junction', 'orifice', 'valve', 'check', 'regulator', 'relief', 'burst', 'cooler'];
+  var PALETTE = ['supply', 'vent', 'tank', 'line', 'junction', 'orifice', 'valve', 'check', 'regulator', 'relief', 'burst', 'cooler'];
 
   function defaults(type) {
     var out = {}, list = type === 'pipe' ? PIPE_PARAMS : CATALOG[type].params;
