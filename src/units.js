@@ -55,7 +55,7 @@
   // design's parameters in place. Keys per part type: 'pa' absolute pressure (bar(a) ->
   // psia), 'pd' pressure difference (bar -> psi), 't' temperature (degC -> degR).
   var OLD_KEYS = {
-    supply: { p: 'pa', T: 't' }, vent: { p: 'pa' }, tank: { p0: 'pa', T0: 't', mawp: 'pa' },
+    supply: { p: 'pa', T: 't' }, vent: { p: 'pa' }, tank: { p0: 'pa', T0: 't', mawp: 'pa' }, rack: { p0: 'pa', T0: 't' },
     check: { crack: 'pd' }, regulator: { set: 'pa' }, relief: { set: 'pa' }, cooler: { Tout: 't' }, burst: { dp: 'pd' }
   };
   function round(x, n) { var f = Math.pow(10, n); return Math.round(x * f) / f; }

@@ -48,6 +48,18 @@
       ],
       cost: function () { return 5; }
     },
+    rack: {
+      label: 'K-bottle rack', group: 'Boundaries', desc: 'A rack of standard K (size 200) gas cylinders manifolded to one outlet. A finite supply: its pressure and temperature fall as it blows down, and the inspector shows how many scf are left and how many are still usable.',
+      w: 80, h: 80, ports: { out: [40, 0] }, node: 'volume',
+      params: [
+        { key: 'n', label: 'Number of bottles', unit: '', min: 1, max: 48, step: 1, def: 6 },
+        { key: 'Vw', label: 'Water volume per bottle', unit: 'ft³', min: 0.05, max: 20, step: 0.01, def: 1.55 },
+        { key: 'p0', label: 'Fill pressure', unit: 'psia', min: 15, max: 13000, step: 0.1, def: 2279.7 },
+        { key: 'T0', label: 'Fill temperature', unit: '°R', min: 380, max: 760, step: 0.01, def: 529.67 },
+        { key: 'heat', label: 'Wall heat transfer', type: 'select', options: [['adiabatic', 'None (adiabatic)'], ['natural', 'Natural convection']], def: 'natural' }
+      ],
+      cost: function (p) { return Math.round(20 + 25 * p.n); }
+    },
     tank: {
       label: 'Tank', group: 'Volumes', desc: 'Pressure vessel. Its gas mass, energy, pressure and temperature evolve as it fills or blows down.',
       w: 60, h: 90, ports: { w: [-30, 0], e: [30, 0], n: [0, -45], s: [0, 45] }, node: 'volume',
@@ -111,7 +123,7 @@
         { key: 'droop', label: 'Droop at full open', unit: '%', min: 1, max: 30, step: 0.5, def: 5 },
         { key: 'qr', label: 'Rated flow', unit: 'scfm', min: 1, max: 20000, step: 1, def: 100 }
       ],
-      cost: function (p) { return Math.round(90 + 3 * cvBoreMm(p.Cv) + 0.05 * p.qr); }
+      cost: function (p) { return Math.round(90 + 3 * cvBoreMm(p.Cv) + 2 * Math.sqrt(p.qr)); }
     },
     relief: {
       label: 'Relief valve', group: 'Safety', desc: 'Opens when its inlet passes the set pressure and is fully open at 10 % overpressure.',
@@ -198,6 +210,15 @@
     { key: 'F', label: 'Location class', type: 'select', options: DESIGN_FACTORS, def: '0.72', rated: true }
   ];
 
+  // Standard K (size 200) cylinder, Airgas specialty gas cylinder chart: DOT 3AA2265,
+  // 9 in x 51 in nominal (outside, without valve and cap), 1.55 ft3 (43.9 L) internal volume.
+  var K_BOTTLE = { OD_IN: 9, H_IN: 51, V_FT3: 1.55, SERVICE_PSIG: 2265 };
+  // Outside wall area of one bottle (m^2): side plus both ends, as a plain cylinder.
+  function bottleArea() {
+    var D = K_BOTTLE.OD_IN * U.IN, H = K_BOTTLE.H_IN * U.IN;
+    return Math.PI * D * H + 2 * Math.PI / 4 * D * D;
+  }
+
   function isRated(p) { return !!p.grade && p.grade !== 'none' && !!GRADES[p.grade]; }
 
   // B31.8 steel pipe design pressure P = (2 S t / D) F E T (para. 841.1.1), in psig, with
@@ -219,7 +240,7 @@
   }
   CATALOG.line.params = PIPE_PARAMS.map(function (q) { return Object.assign({}, q, q.key === 'L' ? { def: 5 } : {}); });
 
-  var PALETTE = ['supply', 'vent', 'tank', 'line', 'junction', 'orifice', 'valve', 'check', 'regulator', 'relief', 'burst', 'cooler'];
+  var PALETTE = ['supply', 'rack', 'vent', 'tank', 'line', 'junction', 'orifice', 'valve', 'check', 'regulator', 'relief', 'burst', 'cooler'];
 
   function defaults(type) {
     var out = {}, list = type === 'pipe' ? PIPE_PARAMS : CATALOG[type].params;
@@ -284,7 +305,7 @@
     return { x: (loc[0] * c - loc[1] * s) / len, y: (loc[0] * s + loc[1] * c) / len };
   }
 
-  var api = { CATALOG: CATALOG, PIPE_PARAMS: PIPE_PARAMS, PALETTE: PALETTE, INSTRUMENTS: INSTRUMENTS, isSensor: isSensor, canAttach: canAttach, defaults: defaults,
+  var api = { K_BOTTLE: K_BOTTLE, bottleArea: bottleArea, CATALOG: CATALOG, PIPE_PARAMS: PIPE_PARAMS, PALETTE: PALETTE, INSTRUMENTS: INSTRUMENTS, isSensor: isSensor, canAttach: canAttach, defaults: defaults,
     GRADES: GRADES, isRated: isRated, designPressure: designPressure, paramList: paramList, cost: cost, portPos: portPos, portDir: portDir,
     MM: MM, XT_DEF: XT_DEF, toInches: toInches, cvEquivalent: cvEquivalent,
     reliefCdA: reliefCdA, reliefCapacity: reliefCapacity, reliefEquivalent: reliefEquivalent };

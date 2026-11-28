@@ -35,12 +35,16 @@
     sutherland: { text: 'Sutherland\'s law, W. Sutherland, Phil. Mag. (1893). Air: µ₀ = 1.716e-5 kg/(m·s), T₀ = 273.15 K, S = 110.4 K (CFD Online wiki).', url: 'https://ftp.cfd-online.com/Wiki/Sutherland_law' },
     comsol: { text: 'COMSOL CFD Module guide, Table 5-2, Sutherland constants (T₀ = 273 K): N₂ 1.663e-5 / 107 K, O₂ 1.919e-5 / 139 K, H₂ 8.411e-6 / 97 K, air 1.716e-5 / 111 K. Helium is not listed.', url: 'https://doc.comsol.com/6.3/doc/com.comsol.help.cfd/cfd_ug_fluidflow_high_mach.08.43.html' },
     incropera: { text: 'F. P. Incropera et al., "Fundamentals of Heat and Mass Transfer", 6th ed. (2007): typical h for free convection of gases 2-25 W/(m²·K) (as tabulated by F. Morrison, Michigan Tech).', url: 'https://pages.mtu.edu/~fmorriso/cm3120/typical_values_heat_transfer_coefficient.pdf' },
+    kunkle: { text: 'Emerson (Kunkle), "Technical Reference for Safety and Relief Products": ASME Section VIII relief valves must keep the pressure from rising more than 10 percent or 3 psig, whichever is greater, above MAWP (p. 4); air, gas and vapor valves are capacity rated at 10 percent overpressure (p. 5), with catalog capacities given for air (p. 10).', url: 'https://emerson.com/documents/automation/product-brochure-technical-reference-for-safety-relief-products-kunkle-valve-en-en-5197464.pdf' },
     fike: 'Fike Technical Bulletin TB8102, "Rupture Disc Sizing" (2000): coefficient-of-discharge method K_D = 0.62 for rupture disc devices; primary overpressure 10 % or 3 psi above MAWP, whichever is greater (ASME Section VIII Div. 1).',
     b318: { text: 'ASME B31.8 para. 841.1.1 (design formula), Table 841.1.6-1 (design factor F by location class), Table 841.1.7-1 (joint factor E), Table 841.1.8-1 (temperature factor T, 1.000 at 250 °F and below). See your B31.8 study notes.', url: 'https://arefabdala.github.io/ASME-B31/study/b31-8/' },
     api5l: { text: 'API Specification 5L, line pipe, PSL1 minimum yield strength: Grade B 35,000 psi, X42 42,000, X52 52,000, X60 60,000, X70 70,000 psi (as tabulated by Project Materials).', url: 'https://blog.projectmaterials.com/pipes/pipe-materials/api-5l-pipes/' },
     isa75: 'ANSI/ISA-75.01.01 (IEC 60534-2-1 mod), "Flow Equations for Sizing Control Valves", compressible fluids: W = N6 Fp C Y √(x p1 ρ1), Y = 1 − x/(3 Fγ xT), x limited to Fγ xT (choked, Y = 0.667), Fγ = γ/1.40; N6 = 63.3 for W in lb/h, p in psia, ρ in lb/ft³ (as tabulated in Fisher Catalog 12, Section 2, Table 2).',
     iec60534: { text: 'IEC 60534-2-1:1998, Industrial-process control valves, Part 2-1 (adopted as IS/IEC 60534-2-1), clauses 8.5-8.7 (Y, xT, Fγ) and Table 2, typical xT at full rated travel ("typical only, actual values shall be stated by the manufacturer"): globe single-port contoured plug, flow-to-open 0.72, flow-to-close 0.55; 4-port characterized cage 0.75 outward; ball 70° 0.42; segmented ball 0.30; butterfly 70° 0.35.', url: 'https://law.resource.org/pub/in/bis/S05/is.iec.60534.2.1.1998.pdf' },
     atm: 'One standard atmosphere, 101.325 kPa = 14.696 psia (ISO 2533; U.S. Standard Atmosphere 1976).',
+    airgasK: { text: 'Airgas, "Specialty Gas Cylinder Dimensions" (copy kept by the University of Illinois Division of Research Safety): size 200 (K) cylinder, DOT 3AA2265, 9 in. diameter by 51 in. tall, average internal volume 1.55 ft³. The sheet notes the volumes are averages, not exact.', url: 'https://drs.illinois.edu/site-documents/SpecialtyGasCylinderDimensions.pdf' },
+    cfr173: { text: '49 CFR 173.301a(c): the pressure in a cylinder at 70 °F (21 °C) may not exceed its marked service pressure. A DOT 3AA2265 cylinder is marked for 2265 psig.', url: 'https://www.law.cornell.edu/cfr/text/49/173.301a' },
+    cfr171: { text: '49 CFR 171.8: "SCF (standard cubic foot) means one cubic foot of gas measured at 60 °F. and 14.7 psia."', url: 'https://www.law.cornell.edu/cfr/text/49/171.8' },
     codata: 'Universal gas constant R_u = 8.314462618 J/(mol·K), exact since the 2019 SI; = 1545.35 ft·lbf/(lbmol·°R).'
   };
   function cite(id) { var s = SRC[id]; return typeof s === 'string' ? { text: s } : s; }
@@ -79,6 +83,17 @@
         why: 'Only the wall area matters: A = 3.5 π D² with D = (4V / 3π)^{1/3}. A slimmer bottle has more wall per ft³ and cools faster.' },
       AMBIENT
     ],
+    rack: [
+      { key: 'n', check: 'input', why: 'How many bottles are manifolded together. They share one header, so the game treats them as one volume of n × V_w at one pressure and temperature.' },
+      { key: 'Vw', check: 'source', src: ['airgasK'], why: 'The average water volume of a size 200 (K) cylinder. Individual bottles vary by a few percent, so weigh or log yours if the margin is thin.' },
+      { key: 'p0', check: 'source', src: ['cfr173', 'airgasK'], why: 'A full K bottle at its marked service pressure, 2265 psig = 2279.7 psia. Regulations cap the pressure at 70 °F at that marking, so a bottle filled to it at 70 °F is full.' },
+      { key: 'T0', check: 'source', src: ['cfr173'], why: '70 °F, the temperature the service pressure is quoted at. A bottle that sat in the sun holds the same mass at a higher pressure.' },
+      { key: 'heat', check: 'source', src: ['incropera'], why: '"Natural convection" uses h = 20 W/(m²·K) = 3.52 Btu/(h·ft²·°R) between the gas and a wall held at ambient temperature (528 °R). The steel wall has no heat capacity in the game, so the gas cools more during a fast blowdown than in a real bottle. That strands a little more gas than real hardware would, which errs on the safe side.' },
+      { name: 'Bottle wall area', value: '9 in. × 51 in. plain cylinder, 10.9 ft² per bottle', check: 'game', src: ['airgasK'], why: 'The outside size of a K bottle, used only for the heat transfer area. The domed ends and wall thickness are ignored.' },
+      { name: 'Usable gas', value: 'gas above the pressure the downstream needs', check: 'game', why: 'The first regulator, orifice or valve on each line out of the rack sets that pressure: a regulator needs enough inlet pressure to pass its flow wide open with its outlet still at set × (1 − droop); a restriction needs p_out / r* to stay choked. The line loss from the rack to that part is added. Gas below the highest of these stays in the bottles.' },
+      { name: 'Standard cubic foot', value: '14.696 psia and 60 °F (519.67 °R)', check: 'source', src: ['cfr171'], why: 'The same base as scfm everywhere in the game, so scf in the rack and scfm through the parts add up.' },
+      AMBIENT
+    ],
     junction: [
       { name: 'Gas volume inside a tee', value: '0.61 in³ (10 mL)', check: 'game', why: 'A small control volume so the tee has one pressure. Half of each connected pipe\'s volume is added to it.' }
     ],
@@ -107,13 +122,14 @@
       { key: 'Cv', check: 'input', why: 'The regulator\'s rated Cv at full open, from its data sheet. A starting value for you to size.' },
       { key: 'xT', check: 'source', src: ['iec60534', 'isa75'], why: 'A spring-loaded regulator throttles across a poppet and seat, much like a globe valve, so the globe figure of 0.72 is used. Use the maker\'s value when it gives one.' },
       { key: 'droop', check: 'game', why: 'A simple spring-loaded regulator gives up some outlet pressure as flow rises (droop). 5 % of set pressure at full open is a round starting figure, not a catalogue value: read the flow curve of your regulator.' },
+      { key: 'qr', check: 'input', why: 'The rated (maximum) flow from the regulator\'s data sheet, in scfm of the working gas at 14.696 psia and 60 °F. The game does not limit the flow to it: it checks it. If the regulator passes more than this for 0.2 s while it is regulating, the mission fails, as a real regulator would be past its tested range. A start-up surge shorter than that, and a scripted failure, do not count. A larger rating costs more.' },
       SMOOTH, PORT_VOL, CHOKE_EXP_CV
     ],
     relief: [
       { key: 'set', check: 'input', why: 'A starting value.' },
-      { key: 'd', check: 'input', why: 'The flow diameter at full lift.' },
-      { name: 'Full lift', value: 'at 10 % above set pressure', check: 'source', src: ['fike'], why: 'ASME Section VIII lets a single relief device reach full capacity at 10 % (or 3 psi) above MAWP, so valves are built to lift fully within that overpressure.' },
-      { name: 'Discharge coefficient', value: 'C_d = 0.8 (fixed)', check: 'game', why: 'A round figure. Certified relief valves have a rated coefficient from the maker; use it when you have one.' },
+      { key: 'qr', check: 'source', src: ['kunkle', 'fike'], why: 'Relief valves are bought by rated relieving capacity, stated for air at 10 % overpressure. The game takes it in scfm of air at 14.696 psia and 60 °F with the inlet at 1.1 × set, and turns it into the flow area that passes exactly that much air there (choked, C_d = 0.8). The same area then serves any gas. If the inlet climbs above 1.1 × set for 0.2 s, the flow is more than the valve is rated for and the mission fails. A starting value for you to size.' },
+      { name: 'Full lift', value: 'at 10 % above set pressure', check: 'source', src: ['kunkle', 'fike'], why: 'ASME Section VIII lets a single relief device reach full capacity at 10 % (or 3 psi) above MAWP, so valves are built to lift fully within that overpressure.' },
+      { name: 'Discharge coefficient', value: 'C_d = 0.8 (fixed)', check: 'game', why: 'A round figure, used only to show the rated capacity as a bore. The flow area C_dA comes from the rated capacity, so C_d does not change the flow.' },
       SMOOTH, PORT_VOL, CHOKE_EXP
     ],
     burst: [
@@ -142,7 +158,7 @@
     ],
     pt: [{ name: 'On a pipe', value: 'reads the middle of the pipe', check: 'game', why: 'For isothermal friction flow p² falls linearly along the pipe, so the mid-length pressure is √((p₁² + p₂²)/2).' }],
     tc: [{ name: 'On a pipe', value: 'reads the gas entering the pipe', check: 'game', why: 'The pipe model is isothermal, so it has one gas temperature: the upstream one.' }],
-    fm: [{ name: 'Standard conditions', value: '14.696 psia and 60 °F (519.67 °R)', check: 'game', why: 'The usual US gas-industry base for a standard cubic foot. Some gas suppliers use 70 °F, which reads about 2 % higher for the same mass flow.', src: ['atm'] }]
+    fm: [{ name: 'Standard conditions', value: '14.696 psia and 60 °F (519.67 °R)', check: 'game', why: 'The usual US gas-industry base for a standard cubic foot. Some gas suppliers use 70 °F, which reads about 2 % higher for the same mass flow. Federal hazmat rules define the standard cubic foot the same way (60 °F and 14.7 psia).', src: ['atm', 'cfr171'] }]
   };
   DEFAULTS.line = DEFAULTS.pipe;
 
@@ -231,6 +247,11 @@
       Object.assign(o, upProps(o.p, o.T));
       o.V = n.V; o.m = o.rho * n.V; o.hA = n.hA; o.Tamb = net.Tamb;
       var s = net.series(id, 'mdot'); o.mdot = s ? at(s, i) : 0;
+      if (n.rack) {
+        o.bottles = n.bottles; o.m0 = g.density(H.p[cn.main][0], H.T[cn.main][0]) * n.V;
+        o.reserve = net.reserve(id, Math.min(i, H.t.length - 1));
+        o.events = net.events.filter(function (e) { return (e.kind === 'wideopen' || e.kind === 'unchoke') && e.t <= o.t; });
+      }
       return o;
     }
     return null;
@@ -344,6 +365,30 @@
     return out;
   }
 
+  // Rated relieving capacity (air, at 10 % overpressure) as a flow area, and the check on it.
+  function reliefRating(P, lv) {
+    var eq = Comp.reliefEquivalent(P.qr, P.set), p1 = 1.1 * P.set;
+    var w = U.scfmToKgs(P.qr, 'air') / U.LBM;
+    var b = { title: 'Rated relieving capacity as a flow area',
+      tex: al('p_1&=1.10\\,p_{set}', '\\dot m_r&=\\frac{\\rho_{s,air}\\,Q_r}{60}', 'C_dA&=\\frac{\\dot m_r}{p_1\\,\\psi^*\\sqrt{g_c/(R_{air}T_s)}}', '&\\text{rating met while } p_{in}\\le p_1'),
+      note: 'Q_r is the rated capacity in scfm of air (14.696 psia, 60 °F), stamped at 10 % overpressure. C_dA is the area that passes exactly that much air choked from p_1 at 60 °F: R_air = 53.35 ft·lbf/(lbm·°R), ρ_s,air = 0.0764 lbm/ft³, ψ* = 0.6847 (κ = 1.4), g_c = 32.174. The same area is used for every gas. If more flows in than the valve can pass, its inlet climbs past p_1: the rating is exceeded.',
+      src: [cite('kunkle'), cite('fike'), cite('shapiro')],
+      sub: null };
+    var lines = ['p_1&=1.1\\times' + n(P.set) + '=' + n(p1, 4) + u('psia'), '\\dot m_r&=' + n(w, 4) + u('lbm/s'),
+      'C_dA&=' + n(eq.CdA, 4) + u('in^2'), '&=\\text{a } ' + n(eq.d, 4) + u('in') + '\\text{ bore at } C_d=0.8'];
+    if (lv) lines.push('p_{in}&=' + n(psia(lv.pa)) + u('psia') + (psia(lv.pa) > p1 ? '>p_1:\\ \\text{over its rating}' : '\\le p_1'));
+    b.sub = al.apply(null, lines);
+    return b;
+  }
+
+  // Regulator rated flow and the check on it.
+  function regulatorRating(P, lv, gasId) {
+    var q = lv ? 60 * lbms(Math.max(0, lv.mdot)) / (U.rhoStd(gasId) / U.LBM * U.FT3) : null;
+    return { title: 'Rated flow', tex: al('Q_s&\\le Q_r\\quad\\text{while regulating}'),
+      note: 'Q_r is the rated flow from the data sheet in scfm of this gas. It does not limit the flow: C_v does. It is checked against the flow, held for 0.2 s, outside a scripted failure.',
+      sub: lv ? al('Q_s&=' + n(q, 4) + u('scfm'), 'Q_r&=' + n(P.qr, 4) + u('scfm') + (q > P.qr ? ':\\ \\text{over its rating}' : '')) : 'Q_r=' + n(P.qr, 4) + u('scfm') };
+  }
+
   function scfmBlock(mdot, gasId) {
     var rs = U.rhoStd(gasId) / U.LBM * U.FT3;
     var b = { title: 'Standard flow', tex: al('Q_s&=\\frac{60\\,\\dot m}{\\rho_s}', '\\rho_s&=\\frac{144\\,p_s}{Z_s R\\,T_s}'),
@@ -446,11 +491,48 @@
     ];
   }
 
+  // K-bottle rack: real-gas inventory in scf, what is usable, and the blowdown balances.
+  function rackBlocks(P, lv, gasId) {
+    var g = Gas.gas(gasId), nb = Math.max(1, Math.round(P.n)), Vw = P.Vw, V = nb * Vw;
+    var rs = U.rhoStd(gasId) / U.LBM * U.FT3, K0 = P.T0 / 1.8;
+    var rho0 = g.density(P.p0 * U.PSI, K0), Z0 = g.state(K0, rho0).Z, r0 = rho0 / U.LBM * U.FT3, m0 = r0 * V;
+    var Ab = Comp.bottleArea() / (U.FT * U.FT), hc = 20 * 0.17611, out = [];
+    out.push({ title: 'Gas in the rack at fill', tex: al('m_0&=\\rho(p_0,T_0)\\;n\\,V_w', 'V_{s0}&=\\frac{m_0}{\\rho_s}'),
+      note: 'ρ from the Peng-Robinson equation of state at the fill pressure and temperature, so compressibility Z is included (Z > 1 for helium at 2280 psia). V_w is the water volume of one bottle in ft³; V_s is in scf at 14.696 psia and 60 °F.', src: [cite('pr'), cite('airgasK'), cite('cfr171')],
+      sub: al('\\rho_0&=\\rho(' + n(P.p0, 5) + u('psia') + ',\\ ' + n(P.T0, 5) + u('^{\\circ}R') + ')', '&=' + n(r0, 4) + u('lbm/ft^3') + ',\\quad Z=' + n(Z0, 4),
+        'm_0&=' + n(r0, 4) + '\\times' + nb + '\\times' + n(Vw, 4), '&=' + n(m0, 4) + u('lbm'), 'V_{s0}&=\\frac{' + n(m0, 4) + '}{' + n(rs, 4) + '}=' + n(m0 / rs, 4) + u('scf')) });
+    var rv = lv && lv.reserve;
+    out.push({ title: 'Gas left now', tex: al('m&=\\rho(p,T)\\;n\\,V_w', 'V_s&=\\frac{m}{\\rho_s}'),
+      note: 'The rack cools as it blows down, so the same pressure holds more gas than it would at fill temperature.',
+      sub: lv ? al('t&=' + n(lv.t) + u('s'), 'p&=' + n(psia(lv.p)) + u('psia') + ',\\ T=' + n(degR(lv.T)) + u('^{\\circ}R'),
+        'm&=' + n(lv.rho / U.LBM * U.FT3, 4) + '\\times' + n(V, 4) + '=' + n(lv.m / U.LBM, 4) + u('lbm'), 'V_s&=' + n(lv.m / U.LBM / rs, 4) + u('scf')) : null });
+    out.push({ title: 'Usable gas', tex: al('m_{use}&=n\\,V_w\\big[\\rho(p,T)', '&\\qquad-\\rho(p_{need},T)\\big]', 'p_{need}&=\\max\\,(p_{in,need}+\\Delta p_{line})'),
+      note: 'p_need is the rack pressure below which the parts downstream are no longer supplied (see the two need equations below). The max runs over the first regulator, orifice or open valve on each line out of the rack; Δp_line is the loss from the rack to it.',
+      sub: rv && rv.pNeed !== null ? al('p_{need}&=' + n(psia(rv.pNeed)) + u('psia'), 'm_{use}&=' + n(lbms(rv.usable), 4) + u('lbm'), 'V_{s,use}&=' + n(lbms(rv.usable) / rs, 4) + u('scf')) :
+        rv ? '\\text{no flow out: all of it is usable}' : null });
+    out.push({ title: 'Need of a regulator', tex: al('&\\text{wide open, outlet at}', 'p_{out}&=p_{set}(1-\\delta)', 'W&=N_6\\,C_v\\,Y\\sqrt{x\\,p_{in}\\,\\rho_{in}}', 'x&=\\frac{p_{in}-p_{out}}{p_{in}}'),
+      note: 'Solved for p_in at the present flow, with the regulator\'s C_v and x_T (Y and the choking limit as in the regulator\'s own equations). Below it the regulator is wide open and its outlet falls with the rack: it has stopped regulating. W in lb/h, p in psia, ρ in lbm/ft³, N_6 = 63.3.', src: [cite('isa75')] });
+    out.push({ title: 'Need of a choked restriction', tex: al('p_{in}&\\ge\\frac{p_{out}}{r^*}', 'r^*&=\\left(\\frac{2}{\\kappa+1}\\right)^{\\kappa/(\\kappa-1)}'),
+      note: 'Below this the orifice or valve unchokes and its flow starts to follow the downstream pressure.' });
+    var ev = lv && lv.events && lv.events.length ? lv.events : null;
+    if (ev) out.push({ title: 'What happened', tex: al.apply(null, ev.map(function (e) {
+      return '&\\text{' + e.comp + (e.kind === 'wideopen' ? ' wide open' : ' unchoked') + ' at ' + fmt(e.t, 4) + ' s}';
+    })), note: 'Logged once each: the first time the part had been regulating (or choked) for half a second and then lost it.' });
+    out.push({ title: 'Mass and energy balance', tex: al('\\frac{dm}{dt}&=-\\sum\\dot m_{out}', '\\frac{d(m\\,u)}{dt}&=-\\sum\\dot m_{out}\\,h+\\dot Q'),
+      note: 'u, h from the Peng-Robinson model. Each pound that leaves carries its enthalpy with it, so the gas left behind expands and cools.',
+      sub: lv ? al('\\dot m_{out}&=' + n(lbms(lv.mdot), 4) + u('lbm/s'), '&=' + n(60 * lbms(lv.mdot) / rs, 4) + u('scfm')) : null });
+    out.push({ title: 'Wall heat transfer', tex: al('\\dot Q&=h_c A_w\\,(T_{amb}-T)', 'A_w&=n\\left(\\pi D H+\\frac{\\pi D^2}{2}\\right)'),
+      note: P.heat === 'adiabatic' ? 'This rack is set adiabatic: Q̇ = 0.' : 'h_c = 3.52 Btu/(h·ft²·°R) (20 W/(m²·K)), D = 9 in., H = 51 in., wall at the 528 °R ambient.',
+      sub: lv && P.heat !== 'adiabatic' ? al('A_w&=' + nb + '\\times' + n(Ab, 4) + '=' + n(nb * Ab, 4) + u('ft^2'), '\\dot Q&=' + n(hc, 3) + '\\times' + n(nb * Ab, 4) + '\\times(' + n(degR(lv.Tamb)) + '-' + n(degR(lv.T)) + ')', '&=' + n(hc * nb * Ab * (degR(lv.Tamb) - degR(lv.T)), 4) + u('Btu/h')) : 'A_w=' + n(nb * Ab, 4) + u('ft^2') });
+    return out;
+  }
+
   function equations(type, params, lv, gasId) {
     gasId = gasId || 'air';
     var P = Object.assign(Comp.defaults(type), params || {});
     if (type === 'pipe' || type === 'line') return pipeBlocks(P, lv, gasId);
     if (type === 'tank') return tankBlocks(P, lv, gasId);
+    if (type === 'rack') return rackBlocks(P, lv, gasId);
     if (type === 'supply') return [
       { title: 'Fixed supply', tex: 'p=p_{set},\\qquad T=T_{set}', note: 'An infinite reservoir: its pressure and temperature never change.', sub: al('p&=' + n(P.p) + u('psia'), 'T&=' + n(P.T) + u('^{\\circ}R') + '=' + n(U.rToF(P.T), 3) + u('^{\\circ}F')) },
       { title: 'Flow out', tex: '\\dot m_{out}=\\sum_{\\text{lines}}\\dot m', sub: lv ? '\\dot m_{out}=' + n(lbms(lv.mdot), 4) + u('lbm/s') : null },
@@ -469,7 +551,9 @@
     var out = [];
     var op = openingBlock(type, P, lv);
     if (op) out.push(op);
+    if (type === 'relief') { out.push(reliefRating(P, lv)); P = Object.assign({}, P, { d: Comp.reliefEquivalent(P.qr, P.set).d }); }
     out = out.concat(type === 'valve' || type === 'regulator' ? cvBlocks(type, P, lv, gasId) : nozzleBlocks(type, P, lv, gasId, CdFixed));
+    if (type === 'regulator') out.push(regulatorRating(P, lv, gasId));
     if (type === 'cooler') out.push({ title: 'Heat exchanger outlet', tex: al('T_{out}&=T_{set}', 'h_{out}&=h(p_{out},T_{set})', '\\dot Q&=\\dot m\\,(h_{out}-h_{in})'), note: 'Forward flow leaves at the set temperature whatever the duty.', sub: 'T_{set}=' + n(P.Tout) + u('^{\\circ}R') + '=' + n(U.rToF(P.Tout), 3) + u('^{\\circ}F') });
     return out;
   }
@@ -479,7 +563,7 @@
   var SYM = { frac: null, times: '×', cdot: '·', kappa: 'κ', rho: 'ρ', pi: 'π', psi: 'ψ', mu: 'μ', Delta: 'Δ', delta: 'δ',
     varepsilon: 'ε', epsilon: 'ε', alpha: 'α', beta: 'β', gamma: 'γ', omega: 'ω', lambda: 'λ', sigma: 'σ', theta: 'θ', tau: 'τ',
     eta: 'η', nu: 'ν', phi: 'φ', partial: '∂', sum: 'Σ', le: '≤', ge: '≥', approx: '≈', Rightarrow: '⇒', to: '→', pm: '±',
-    infty: '∞', circ: '°', ln: 'ln', log: 'log', max: 'max', min: 'min', quad: '  ', qquad: '    ', left: '', right: '' };
+    infty: '∞', circ: '°', big: '', ln: 'ln', log: 'log', max: 'max', min: 'min', quad: '  ', qquad: '    ', left: '', right: '' };
   var SUP = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '-': '⁻', '+': '⁺', '*': '*', '°': '°', 'n': 'ⁿ' };
   var SUB = { '0': '₀', '1': '₁', '2': '₂', '3': '₃', '4': '₄', '5': '₅', '6': '₆', '7': '₇', '8': '₈', '9': '₉' };
   function group(s, i) { // the {...} group or single character starting at s[i]; returns [text, next index]

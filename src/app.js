@@ -83,6 +83,7 @@
     stopRun(); stopPlacing();
     S.mission = m;
     S.design = restoreDesign(m);
+    disarmClearAll();
     S.net = null; S.results = null; S.finished = false; S.idx = -1; S.hints = 0;
     S.solShown = false; S.solOpen = false; S.solConfirm = false; S.solZoom = false;
     document.body.classList.toggle('sandbox', !!m.sandbox);
@@ -179,7 +180,7 @@
   function updateCost() {
     var c = M.designCost(S.design, C), m = S.mission;
     if (m.sandbox) { $('cost').innerHTML = 'Parts cost <b>' + c + '</b>'; return; }
-    $('cost').innerHTML = 'Cost <b class="' + (c > m.budget ? 'over' : '') + '">' + c + '</b> · budget ' + m.budget + ' · par ' + m.par;
+    $('cost').innerHTML = 'Cost <b>' + c + '</b>';
   }
 
   /* ---------------- instruments ---------------- */
@@ -254,11 +255,40 @@
     S.dtOut = S.dur / 400;
     S.running = true; S.finished = false; S.results = null; S.idx = -1;
     editor.readOnly = true;
-    $('runBtn').disabled = true; $('stopBtn').disabled = false;
+    runButtons(true);
     $('scrubBar').hidden = true;
     S.lastFrame = performance.now();
     requestAnimationFrame(tick);
     renderInspector(); renderSelBar();
+  }
+
+  function runButtons(running) {
+    $('runBtn').disabled = running; $('stopBtn').disabled = !running; $('clearAllBtn').disabled = running;
+    if (running) disarmClearAll();
+  }
+
+  // "Delete all" takes two taps: the first arms it for a few seconds, the second clears.
+  var clearArmed = null;
+  function disarmClearAll() {
+    clearTimeout(clearArmed); clearArmed = null;
+    var b = $('clearAllBtn'); b.textContent = '🗑 Delete all'; b.classList.remove('armed');
+  }
+  function clearAll() {
+    if (S.running) return;
+    var n = M.removableCount(S.design);
+    if (!n && !S.design.assisted) { disarmClearAll(); toast(S.mission.sandbox ? 'The diagram is already empty.' : 'Nothing to delete: only the mission\'s fixed parts are on the diagram.'); return; }
+    if (!clearArmed) {
+      var b = $('clearAllBtn'); b.classList.add('armed');
+      b.textContent = S.design.assisted ? 'Tap again to clear the suggested design' : 'Tap again to delete ' + n + (n === 1 ? ' item' : ' items');
+      clearArmed = setTimeout(disarmClearAll, 4000);
+      return;
+    }
+    disarmClearAll();
+    var wasAssisted = !!S.design.assisted;
+    S.design = M.clearedDesign(S.design, S.mission);
+    editor.setDesign(S.design, S.mission); renderSelBar(); designChanged();
+    toast(S.mission.sandbox ? 'Diagram cleared.' : wasAssisted ? 'Suggested design cleared. Your runs count toward your stars again.' :
+      'Deleted ' + n + (n === 1 ? ' item' : ' items') + '. The mission\'s fixed parts stay.');
   }
 
   function stopRun() {
@@ -266,7 +296,7 @@
     S.running = false;
     setTimeout(renderSelBar, 0);
     editor.readOnly = false;
-    $('runBtn').disabled = false; $('stopBtn').disabled = true;
+    runButtons(false);
     if (S.net && !S.finished) {
       S.idx = S.net.history.t.length - 1;
       evaluateObjectives(false);
@@ -286,7 +316,7 @@
     } catch (e) {
       toast(e.message);
       S.running = false; editor.readOnly = false;
-      $('runBtn').disabled = false; $('stopBtn').disabled = true;
+      runButtons(false);
       return;
     }
     S.idx = net.history.t.length - 1;
@@ -304,7 +334,7 @@
     S.running = false; S.finished = true;
     renderSelBar();
     editor.readOnly = false;
-    $('runBtn').disabled = false; $('stopBtn').disabled = true;
+    runButtons(false);
     evaluateObjectives(true);
     var m = S.mission;
     if (!m.sandbox) {
@@ -388,6 +418,10 @@
           o.text = fmt(psia(p), 0) + ' psia · ' + fmt(degR(T), 0) + ' °R';
           o.fillFrac = p / mawp; o.fillColor = tColor(T);
           o.alarm = p > mawp;
+        } else if (c.type === 'rack') {
+          var nk = net.nodes[cn.main], m0 = g.density(H.p[cn.main][0], H.T[cn.main][0]) * nk.V;
+          o.text = fmt(g.density(p, T) * nk.V / U.rhoStd(g.id) / U.FT3, 0) + ' scf · ' + fmt(psia(p), 0) + ' psia';
+          o.fillFrac = g.density(p, T) * nk.V / m0; o.fillColor = tColor(T);
         } else if (c.type === 'vent') {
           o.text = qTxt(seriesAt(c.id, 'mdot', i), 1);
         } else if (c.type === 'supply') {
@@ -572,32 +606,28 @@
       renderGasModel(p, S.design.gas);
       p.appendChild(h('h3', null, 'How to build'));
       p.appendChild(h('p', { class: 'small muted' }, 'Tap a part to add it (or drag it onto the diagram). Drag from one port to another to lay a pipe, or tap one port then another. Select anything to edit it in the Inspector. Run a test to simulate the transient.'));
-      var row = h('div', { class: 'row' });
-      var clr = h('button', { class: 'danger' }, 'Clear diagram');
-      clr.addEventListener('click', function () {
-        if (S.running) return;
-        S.design.components = []; S.design.pipes = [];
-        editor.setDesign(S.design, m); designChanged();
-      });
-      row.appendChild(clr);
-      p.appendChild(row);
       return;
     }
     p.appendChild(h('h2', null, esc(m.title)));
     p.appendChild(h('p', null, esc(m.brief)));
     var cost = M.designCost(S.design, C);
     p.appendChild(h('div', { class: 'budget' }, '<span>Gas <b>' + esc(G.gas(m.gas).name) + '</b></span><span>Test <b>' + m.duration + ' s</b></span>' +
-      '<span>Cost <b class="' + (cost > m.budget ? 'over' : '') + '">' + cost + '</b> / budget ' + m.budget + ' / par ' + m.par + '</span>'));
+      '<span>Cost <b>' + cost + '</b></span>'));
     p.appendChild(h('h3', null, 'Objectives'));
     p.appendChild(h('ul', { class: 'objectives', id: 'objList' }));
     renderObjectivesOnly();
+    p.appendChild(h('h3', null, 'Stars'));
+    p.appendChild(h('ul', { class: 'star-guide' },
+      '<li><span class="m-stars">' + starsStr(1) + '</span> Meet every objective</li>' +
+      '<li><span class="m-stars">' + starsStr(2) + '</span> …and cost <b>' + m.budget + '</b> or less</li>' +
+      '<li><span class="m-stars">' + starsStr(3) + '</span> …and cost <b>' + m.par + '</b> or less</li>'));
     if (S.finished && S.results) {
       var st = S.lastStars !== undefined ? S.lastStars : 0, allPass = S.results.every(function (r) { return r.pass; });
       var msg;
       if (!allPass) msg = 'Not yet. Check the failed objectives against the chart, adjust, and test again.';
-      else if (st === 1) msg = 'All objectives met, but over budget. Can you do it with less?';
-      else if (st === 2) msg = 'Within budget. Par is lower still.';
-      else msg = 'Objectives met at or under par. Nicely engineered.';
+      else if (st === 1) msg = 'All objectives met. Bring the cost down to ' + m.budget + ' or less for a second star.';
+      else if (st === 2) msg = 'Two stars. Bring the cost down to ' + m.par + ' or less for the third.';
+      else msg = 'Three stars: every objective met for ' + m.par + ' or less. Nicely engineered.';
       if (S.design.assisted) msg = 'The suggested design scores ' + st + (st === 1 ? ' star' : ' stars') + ', but it does not count toward your record. Reset to the starting diagram to earn stars with your own design.';
       p.appendChild(h('div', { class: 'result ' + (allPass ? 'win' : 'lose') }, '<div class="stars">' + starsStr(st) + '</div><div>' + msg + '</div>'));
     }
@@ -635,10 +665,11 @@
     switch (c.type) {
       case 'supply': return num(P.p) + ' psia';
       case 'tank': return num(P.V) + ' ft³';
+      case 'rack': return num(P.n) + ' × K bottle';
       case 'orifice': case 'check': return 'Ø ' + num(P.d) + ' in';
       case 'valve': return 'Cv ' + num(P.Cv);
-      case 'regulator': return 'set ' + num(P.set) + ' psia, Cv ' + num(P.Cv);
-      case 'relief': return num(P.set) + ' psia, Ø ' + num(P.d) + ' in';
+      case 'regulator': return 'set ' + num(P.set) + ' psia, Cv ' + num(P.Cv) + ', ' + num(P.qr) + ' scfm';
+      case 'relief': return num(P.set) + ' psia, ' + num(P.qr) + ' scfm';
       case 'burst': return num(P.dp) + ' psid, Ø ' + num(P.d) + ' in';
       case 'cooler': return num(P.Tout) + ' °R out';
       case 'line': return 'Ø ' + num(P.D) + ' in × ' + num(P.L) + ' m';
@@ -850,7 +881,7 @@
     }
     p.appendChild(row2);
     var cost = C.cost(type, Object.assign(C.defaults(type), item.params));
-    if (!isPipe && C.isSensor(type)) p.appendChild(h('p', { class: 'small muted' }, 'Instruments are free: they never count toward cost or par.'));
+    if (!isPipe && C.isSensor(type)) p.appendChild(h('p', { class: 'small muted' }, 'Instruments are free: they never count toward cost.'));
     else if (!item.locked || (item.editable && item.editable.length)) {
       var unchanged = item.existing && item.orig && Object.keys(item.orig).every(function (k) { return item.orig[k] === item.params[k]; });
       p.appendChild(h('p', { class: 'small muted' }, unchanged ? 'Already in the ground: free unless you change it (replacing it costs ' + cost + ').' : 'Cost: ' + cost));
@@ -1081,6 +1112,24 @@
         row('Design pressure', fmt(psia(L.pDesign), 0) + ' psig (' + fmt(psia(L.pDesign + net.pamb), 0) + ' psia)' + (pg > L.pDesign ? ' <span class="badge hot">exceeded</span>' : ''));
       }
     }
+    function scf(kg) { return fmt(kg / U.rhoStd(g.id) / U.FT3) + ' scf (' + fmt(kg / U.LBM) + ' lbm)'; }
+    function rackRows(c, nd, k, p, T, r, st) {
+      var m = r * nd.V, m0 = g.density(H.p[k][0], H.T[k][0]) * nd.V, rv = net.reserve(c.id, i);
+      row('Bottles', nd.bottles + ' × ' + fmt(nd.V / nd.bottles / U.FT3, 2) + ' ft³ = ' + fmt(nd.V / U.FT3, 2) + ' ft³ water volume');
+      row('Gas at start', scf(m0));
+      row('Gas left', scf(m) + ', Z ' + fmt(st.Z, 3));
+      row('Used so far', scf(m0 - m));
+      if (rv && rv.pNeed !== null) {
+        var who = editor.comp(rv.by), name = who ? editor.displayName(who) : rv.by;
+        row('Still usable', scf(Math.max(0, rv.usable)) + (rv.usable <= 0 ? ' <span class="badge hot">exhausted</span>' : ''));
+        row('Needed at the rack', pTxt(rv.pNeed, 1) + ' (set by ' + esc(name) + ')');
+      }
+      net.events.filter(function (e) { return (e.kind === 'wideopen' || e.kind === 'unchoke') && e.t <= t; }).forEach(function (e) {
+        var who = editor.comp(e.comp), nm = who ? editor.displayName(who) : e.comp;
+        var j = 0; while (j < H.t.length - 1 && H.t[j] < e.t) j++;
+        row(e.kind === 'wideopen' ? 'Regulator wide open' : 'Unchoked', esc(nm) + ' at ' + e.t.toFixed(1) + ' s, rack at ' + pTxt(H.p[k][j], 0));
+      });
+    }
     var sc = sel.kind === 'comp' && editor.comp(sel.id);
     if (sc && C.isSensor(sc.type)) {
       var sv = M.probeSeries(net, { id: sc.id, qty: qtyOf(sc) });
@@ -1110,7 +1159,8 @@
           row('Peak so far', pTxt(Math.max.apply(null, H.p[cn.main].slice(0, i + 1)), 1));
           row('Rating (MAWP)', pTxt(n.mawp, 0) + (p > n.mawp ? ' <span class="badge hot">exceeded</span>' : ''));
         }
-        if (c.type !== 'tank' && c.type !== 'junction') row(c.type === 'supply' ? 'Flow out' : 'Flow in', qTxt(seriesAt(sel.id, 'mdot', i)));
+        if (c.type === 'rack') rackRows(c, n, cn.main, p, T, r, s);
+        if (c.type !== 'tank' && c.type !== 'junction') row(c.type === 'supply' || c.type === 'rack' ? 'Flow out' : 'Flow in', qTxt(seriesAt(sel.id, 'mdot', i)));
         else row('Net inflow', qTxt(seriesAt(sel.id, 'mdot', i)));
       } else {
         var li2 = net.compLink[sel.id], L2 = net.links[li2], Fd = at(H.F[li2], i);
@@ -1132,6 +1182,9 @@
         row('Critical ratio', fmt(rc, 3));
         if (L2.type === 'valve') row('Opening', Math.round(100 * L2.liftAt(t)) + ' %');
         if (L2.type === 'regulator' || L2.type === 'relief' || L2.type === 'check') row('Opening', Math.round(100 * L2.liftOf(pin, pout, t)) + ' %');
+        net.events.filter(function (e) { return e.comp === sel.id && (e.kind === 'wideopen' || e.kind === 'unchoke') && e.t <= t; }).forEach(function (e) {
+          row(e.kind === 'wideopen' ? 'Went wide open' : 'Unchoked', 'at ' + e.t.toFixed(1) + ' s, inlet ' + pTxt(e.p, 0));
+        });
         if (L2.type === 'burst') {
           var ev = net.events.filter(function (e) { return e.comp === sel.id; })[0];
           row('Disc', ev && ev.t <= t ? 'ruptured at ' + ev.t.toFixed(2) + ' s' : 'intact');
@@ -1168,6 +1221,7 @@
   /* ---------------- controls ---------------- */
   $('runBtn').addEventListener('click', startRun);
   $('stopBtn').addEventListener('click', stopRun);
+  $('clearAllBtn').addEventListener('click', clearAll);
   $('zoomIn').addEventListener('click', function () { editor.zoomBy(1.25); });
   $('zoomOut').addEventListener('click', function () { editor.zoomBy(0.8); });
   $('fitBtn').addEventListener('click', function () { editor.fit(); });
