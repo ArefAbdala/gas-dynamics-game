@@ -1,59 +1,84 @@
-# Mach Lab: a compressible-flow puzzle game
+# Manifold: a pressurized gas system lab
 
-A browser game in which every level is solved by a **real compressible-flow solver**.
-Tune back pressures, throat and exit areas, and burst pressures to choke nozzles,
-park normal shocks on sensors, design perfectly expanded rocket nozzles and time
-shock-tube shocks. It works on desktop and on phones.
+Build gas systems from supplies, tanks, pipes, orifices, valves, regulators, relief
+valves, check valves, burst discs and heat exchangers, then run a **test**: a transient
+simulation with real-gas properties. Missions set engineering objectives (hold a
+pressure, deliver a mass flow, fill a vessel in time without overheating it, survive a
+regulator failure) and a budget; a free-build sandbox lets you try anything.
 
-**Play:** open `index.html` in a browser. There is no build step and no dependencies,
-and it works offline straight from the file system.
+**Play:** open `index.html` in a browser (no build step, no dependencies, works offline),
+or visit the GitHub Pages site. Desktop and phones are supported.
 
-## Levels
+## Working gases
 
-| # | Level | Physics you learn |
-|---|-------|-------------------|
-| 1 | Gentle Breeze | Isentropic subsonic flow: exit pressure = back pressure |
-| 2 | Choke Point | Choking: sonic throat, the critical back pressure |
-| 3 | Shock Placement | Normal shock position vs back pressure, stagnation-pressure loss |
-| 4 | Perfect Expansion | Area–Mach relation, over- and under-expanded nozzles, thrust |
-| 5 | Mass-Flow Contract | Choked mass flow depends only on the throat; exit Mach only on $A_e/A_t$ |
-| 6 | Sensor Strike | Shock tube (Riemann problem): shock Mach number vs $p_4/p_1$ |
-| — | Nozzle / Shock Tube Sandboxes | Free play with an exact-theory overlay |
+Air, nitrogen, oxygen, helium and hydrogen.
 
-Each level gives 1–3 stars based on how close the simulated result is to the target.
-Progress is stored in the browser.
+| Property | Model |
+|---|---|
+| p–v–T | Peng–Robinson cubic equation of state. For He and H₂ the attraction exponent (and the He co-volume) are refitted to NIST densities at 100–700 bar. Densities are within about 3 % of NIST at the pressures used in the missions. |
+| Heat capacity | Ideal-gas cp(T) polynomials (Cengel & Boles, Table A-2c) plus Peng–Robinson departure functions, so u, h, cv, cp, the speed of sound and the Joule–Thomson coefficient are all real-gas values |
+| Viscosity | Sutherland's law |
 
-## Physics
+## Parts
 
-Quasi-one-dimensional Euler equations for a calorically perfect gas ($\gamma = 1.4$):
+| Part | Model |
+|---|---|
+| Supply / Vent | Fixed-pressure boundaries (supply also fixes temperature) |
+| Tank | Control volume with mass and energy balances; optional natural-convection wall heat transfer; pressure rating checked every step |
+| Tee | Small control volume joining up to four lines |
+| Pipe | Isothermal compressible pipe equation `p₁² − p₂² = G² Z R T (fL/D + K + 1 + 2 ln(p₁/p₂))` with friction choking; Darcy *f* from 64/Re or Haaland; half the pipe volume is lumped at each end |
+| Orifice | Isentropic nozzle flow through `C_d A`, choked or unchoked. The isentropic exponent is fitted so the choked flux equals the one obtained by integrating the real-gas isentrope (in the spirit of ISO 9300's real-gas C*) |
+| Valve | Orifice whose area ramps open or closed at a set time over a stroke time |
+| Regulator | Proportional (droop) regulator sensing its outlet pressure; scripted fail-open available to missions |
+| Relief valve | Opens at the set pressure, full lift at 10 % overpressure |
+| Check valve | Forward flow only, above a cracking pressure |
+| Burst disc | Ruptures permanently at its differential rating |
+| Heat exchanger | Delivers its forward flow at a set outlet temperature |
 
-$$
-\frac{\partial (\mathbf{q}A)}{\partial t} + \frac{\partial (\mathbf{F}A)}{\partial x} =
-\begin{pmatrix} 0 \\ p\,\dfrac{dA}{dx} \\ 0 \end{pmatrix},\qquad
-\mathbf{q} = \begin{pmatrix}\rho\\ \rho u\\ E\end{pmatrix},\quad
-\mathbf{F} = \begin{pmatrix}\rho u\\ \rho u^2 + p\\ u(E+p)\end{pmatrix}
-$$
+## Solver
 
-* Finite volume, **HLLC** Riemann solver, **MUSCL** reconstruction of primitive variables
-  with the **van Albada** limiter. Its smoothness lets steady solutions with stationary
-  shocks converge; van Leer and minmod stall in a limit cycle.
-* **SSP-RK2** time stepping, CFL 0.8.
-* Boundary conditions: a subsonic reservoir inlet ($p_0$, $T_0$) and a back-pressure outlet
-  (pressure is imposed only while the exit is subsonic). The shock tube uses transmissive ends.
-* Units are non-dimensional: $p_0 = 1$, $T_0 = 1$, $R = 1$.
+Each time step (backward Euler):
 
-`src/analytic.js` holds the exact theory used for the overlay and for verification:
-isentropic relations, the area–Mach relation, normal shocks, the full steady nozzle
-solution (including where the shock sits), and an exact Riemann solver (Toro).
+1. Node pressures are solved implicitly with Newton–Raphson:
+   `C_i (P_i − p_i)/Δt = Σ ṁ_in`, with `C_i = V_i (∂ρ/∂p)_T` from the EOS.
+   Flow laws are made C¹-smooth near zero pressure difference and at valve-lift limits
+   so Newton converges through flow reversal.
+2. Mass is updated exactly from the converged flows.
+3. Energy `d(mu)/dt = Σ ṁ_in h_in − ṁ_out h + Q` is solved implicitly for each node's
+   enthalpy, so throttling is isenthalpic and real-gas Joule–Thomson heating or cooling
+   appears naturally (nitrogen cools across a regulator; hydrogen warms).
+4. Temperature and pressure are recovered from (ρ, u) through the EOS.
+
+The step size adapts to keep tank pressure changes per step small and lands exactly on
+valve and failure events.
 
 ```mermaid
 flowchart LR
-  UI[game.js<br/>controls · canvas · scoring UI] --> LV[levels.js<br/>setups · scoring · reference solutions]
-  LV --> SV[solver.js<br/>quasi-1D Euler FV solver]
-  LV --> AN[analytic.js<br/>exact gas dynamics]
-  UI --> AN
-  T[tests/] --> SV & AN & LV
+  UI[app.js<br/>runner · chart · panels] --> ED[editor.js<br/>SVG piping diagram]
+  UI --> MI[missions.js<br/>missions · objectives · scoring]
+  UI --> NW[network.js<br/>transient network solver]
+  NW --> FL[flow.js<br/>orifice · pipe friction · choking]
+  NW --> GS[gas.js<br/>Peng-Robinson real gas]
+  FL --> GS
+  ED --> CP[components.js<br/>part catalog]
+  NW --> CP
+  T[tests/] --> GS & FL & NW & MI
 ```
+
+## Missions
+
+| # | Mission | Gas | What it teaches |
+|---|---|---|---|
+| 1 | First Flow | Air | Choked orifice sizing |
+| 2 | Steady Feed | N₂ | Choked flow is independent of back pressure |
+| 3 | Topping Off | N₂ | Fill heating, wall heat transfer, hot-fill pressure loss |
+| 4 | Pressurant | He | Regulators, droop, bottle blowdown |
+| 5 | Fail Safe | N₂ | Relief valve sizing for a failed-open regulator |
+| 6 | Long Haul | Air | Pipe friction and line sizing against cost |
+| 7 | Hydrogen Fueling | H₂ | Negative Joule–Thomson coefficient, precooling |
+
+Stars: one for meeting every objective, two for staying within budget, three for coming
+in at or under par. Progress and each mission's diagram are saved in the browser.
 
 ## Verification
 
@@ -61,11 +86,14 @@ flowchart LR
 npm test          # Node ≥ 18, no install needed
 ```
 
-The tests check the solver against exact solutions:
-
-* Sod shock tube: L1 density error < 0.4 %, shock position within 0.005.
-* Steady nozzle (subsonic, weak shock, strong shock, supersonic): exit Mach within 1 %,
-  mass flow within 0.5 % and shock location within 0.01 of theory.
-* A nozzle full of gas at rest stays exactly at rest (well-balanced source term).
-* Every level's reference solution earns 3 stars, and every starting setup earns 0.
-* Shock-tube shock detection matches the exact solution for $p_4/p_1$ from 2 to 40.
+* Ideal-gas limits (cp, γ, R) and NIST densities for H₂ (350/700 bar), He, N₂ and O₂.
+* EOS round trips: p(T, ρ(p, T)) and T(ρ, u).
+* Joule–Thomson sign and size for N₂ and H₂.
+* Isentropic tables (critical ratio 0.5283, flow function 0.6847) and the real-gas C*.
+* Moody-chart friction factors; incompressible Darcy–Weisbach and Hagen–Poiseuille limits;
+  friction choking.
+* Choked orifice mass flow against the textbook formula.
+* Adiabatic tank blowdown against the closed-form isentropic solution.
+* Mass and first-law energy balance for a tank fill.
+* Regulator holding its set pressure while a bottle blows down.
+* Every mission's reference design earns 3 stars and its starting diagram does not pass.

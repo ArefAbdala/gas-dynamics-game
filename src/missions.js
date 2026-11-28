@@ -1,0 +1,344 @@
+/*
+ * Missions: a fixed starting diagram, objectives, a budget and teaching notes.
+ * Also the objective evaluator shared by the game and the tests.
+ *
+ * Probe quantities: 'p' (bar a), 'pin' / 'pout' (device inlet / outlet, bar a),
+ * 'T' (deg C), 'mdot' (g/s). Objective types:
+ *   band   value stays within [min, max] for from <= t <= to
+ *   reach  value reaches min (or falls to max) no later than `by`
+ *   limit  value never goes above max (or below min) during the whole test
+ *   final  value at the end of the test is >= min (and/or <= max)
+ */
+(function (root) {
+  'use strict';
+
+  var MISSIONS = [
+    {
+      id: 'first-flow', title: 'First Flow', gas: 'air', duration: 10,
+      brief: 'A wind-tunnel calibration rig needs a steady 30 g/s of air from the 8 bar shop supply, dumped to atmosphere. Build the line.',
+      concept: 'When the downstream pressure is below about half the upstream pressure, the gas reaches the speed of sound in the narrowest section and the flow chokes. The mass flow is then set only by the throat area, the discharge coefficient and the upstream pressure and temperature: ṁ = CₑA·p₀·√(γ/RT₀)·(2/(γ+1))^((γ+1)/(2(γ−1))).',
+      hints: [
+        'Connecting the supply straight to the vent with a pipe lets far too much air through. Something has to set the flow.',
+        'Check the pressure ratio across your restriction in the inspector. Below the critical ratio (about 0.53 for air) it is choked, and the flow scales with its area.',
+        'The pipes have pressure losses of their own. If you are a little low, a slightly larger bore or a shorter, fatter pipe helps.'
+      ],
+      parts: ['orifice', 'valve', 'junction'],
+      budget: 40, par: 20,
+      components: [
+        { id: 'shop', type: 'supply', name: 'Shop air', x: 140, y: 240, locked: true, params: { p: 8, T: 20 } },
+        { id: 'exit', type: 'vent', name: 'Atmosphere', x: 640, y: 240, locked: true, params: { p: 1.013 } }
+      ],
+      pipes: [],
+      objectives: [
+        { type: 'band', label: 'Supply flow 27 to 33 g/s from 2 s to 10 s', probe: { id: 'shop', qty: 'mdot' }, min: 27, max: 33, from: 2, to: 10 }
+      ],
+      solution: {
+        components: [{ id: 'o1', type: 'orifice', x: 380, y: 240, params: { d: 5.8, Cd: 0.62 } }],
+        pipes: [{ id: 'p1', a: { c: 'shop', p: 'out' }, b: { c: 'o1', p: 'in' }, params: { L: 1, D: 10 } },
+          { id: 'p2', a: { c: 'o1', p: 'out' }, b: { c: 'exit', p: 'in' }, params: { L: 1, D: 10 } }]
+      }
+    },
+    {
+      id: 'steady-feed', title: 'Steady Feed', gas: 'n2', duration: 45,
+      brief: 'Feed nitrogen from the 12 bar header into an empty 200 L receiver at a constant 20 g/s, even as the receiver pressure climbs.',
+      concept: 'A plain pipe passes a flow that depends on the pressure difference, so the flow falls as the receiver fills. A choked restriction does not "see" the downstream pressure at all: as long as the receiver stays below the critical pressure ratio, the flow stays constant.',
+      hints: [
+        'Plot the receiver pressure and the flow together. If the flow sags as the receiver fills, the restriction is not choked.',
+        'Choking needs the downstream pressure to stay below roughly 0.53 times the upstream pressure. Work out how high the receiver gets in 45 s.',
+        'The flow scales with the effective area CₑA. Use the first run to calibrate, then scale the area by the ratio of the flow you want to the flow you got.'
+      ],
+      parts: ['orifice', 'valve', 'junction', 'check'],
+      budget: 50, par: 25,
+      components: [
+        { id: 'header', type: 'supply', name: 'N₂ header', x: 140, y: 240, locked: true, params: { p: 12, T: 20 } },
+        { id: 'rcv', type: 'tank', name: 'Receiver', x: 640, y: 240, locked: true, params: { V: 200, p0: 1.013, T0: 20, mawp: 15, heat: 'natural' } }
+      ],
+      pipes: [],
+      objectives: [
+        { type: 'band', label: 'Flow into the receiver 18 to 22 g/s from 2 s to 45 s', probe: { id: 'rcv', qty: 'mdot' }, min: 18, max: 22, from: 2, to: 45 },
+        { type: 'limit', label: 'Receiver stays below its 15 bar rating', probe: { id: 'rcv', qty: 'p' }, max: 15 }
+      ],
+      solution: {
+        components: [{ id: 'o1', type: 'orifice', x: 380, y: 240, params: { d: 3.8, Cd: 0.62 } }],
+        pipes: [{ id: 'p1', a: { c: 'header', p: 'out' }, b: { c: 'o1', p: 'in' }, params: { L: 1, D: 10 } },
+          { id: 'p2', a: { c: 'o1', p: 'out' }, b: { c: 'rcv', p: 'w' }, params: { L: 1, D: 10 } }]
+      }
+    },
+    {
+      id: 'topping-off', title: 'Topping Off', gas: 'n2', duration: 600,
+      brief: 'Charge a 50 L nitrogen accumulator from the 200 bar gas bank. It must hold at least 120 bar after 10 minutes, and its liner must never pass 65 °C.',
+      concept: 'Filling a vessel compresses the gas already inside and turns the flow energy of the incoming gas into internal energy: an adiabatic fill ends hotter than the supply (up to γ times the supply temperature from vacuum). Heat leaks out through the walls over time, so the slower the fill, the cooler it stays. A hot vessel also loses pressure as it cools.',
+      hints: [
+        'Run a fast fill first and watch the temperature trace. Where does the peak happen?',
+        'The walls can only shed heat at a limited rate. Trade fill speed against temperature.',
+        'The pressure that counts is the one at the end, after some cooling.'
+      ],
+      parts: ['orifice', 'valve', 'regulator', 'check', 'junction'],
+      budget: 80, par: 30,
+      components: [
+        { id: 'bank', type: 'supply', name: 'Gas bank', x: 140, y: 240, locked: true, params: { p: 200, T: 20 } },
+        { id: 'acc', type: 'tank', name: 'Accumulator', x: 640, y: 240, locked: true, params: { V: 50, p0: 5, T0: 20, mawp: 220, heat: 'natural' } }
+      ],
+      pipes: [],
+      objectives: [
+        { type: 'final', label: 'Accumulator at least 120 bar at 600 s', probe: { id: 'acc', qty: 'p' }, min: 120 },
+        { type: 'limit', label: 'Accumulator never above 65 °C', probe: { id: 'acc', qty: 'T' }, max: 65 },
+        { type: 'limit', label: 'Accumulator never above its 220 bar rating', probe: { id: 'acc', qty: 'p' }, max: 220 }
+      ],
+      solution: {
+        components: [{ id: 'o1', type: 'orifice', x: 380, y: 240, params: { d: 0.72, Cd: 0.62 } }],
+        pipes: [{ id: 'p1', a: { c: 'bank', p: 'out' }, b: { c: 'o1', p: 'in' }, params: { L: 1, D: 6 } },
+          { id: 'p2', a: { c: 'o1', p: 'out' }, b: { c: 'acc', p: 'w' }, params: { L: 1, D: 6 } }]
+      }
+    },
+    {
+      id: 'pressurant', title: 'Pressurant', gas: 'he', duration: 90,
+      brief: 'A thruster test needs helium at 20 ± 1 bar at its inlet for a 90 s burn. All you have is a 300 bar, 40 L bottle that will blow down as you use it.',
+      concept: 'A pressure regulator throttles a high, falling supply down to a steady outlet pressure. It works like a spring-loaded orifice: it only opens further when the outlet pressure drops, so a real regulator "droops" below its set point as the flow rises. Size it so the droop at your flow stays small, and set it with the droop in mind.',
+      hints: [
+        'Run once with a straight pipe and watch the thruster inlet pressure track the bottle as it empties.',
+        'The regulator’s outlet sits a little below its set pressure when it is passing flow. A larger regulator needs to open less for the same flow.',
+        'Helium has a much higher speed of sound than air, so for the same area and pressure it passes less mass but far more volume.'
+      ],
+      parts: ['orifice', 'valve', 'regulator', 'check', 'junction', 'relief'],
+      budget: 180, par: 120,
+      components: [
+        { id: 'btl', type: 'tank', name: 'He bottle', x: 140, y: 240, locked: true, params: { V: 40, p0: 300, T0: 20, mawp: 330, heat: 'natural' } },
+        { id: 'thr', type: 'orifice', name: 'Thruster injector', x: 620, y: 240, locked: true, params: { d: 2.5, Cd: 0.8 } },
+        { id: 'amb', type: 'vent', name: 'Exhaust', x: 780, y: 240, locked: true, params: { p: 1.013 } }
+      ],
+      pipes: [
+        { id: 'tail', a: { c: 'thr', p: 'out' }, b: { c: 'amb', p: 'in' }, locked: true, params: { L: 0.3, D: 12 } }
+      ],
+      objectives: [
+        { type: 'band', label: 'Injector inlet 19 to 21 bar from 3 s to 90 s', probe: { id: 'thr', qty: 'pin' }, min: 19, max: 21, from: 3, to: 90 }
+      ],
+      solution: {
+        components: [{ id: 'r1', type: 'regulator', x: 380, y: 240, params: { set: 20.5, d: 4, droop: 5 } }],
+        pipes: [{ id: 'p1', a: { c: 'btl', p: 'e' }, b: { c: 'r1', p: 'in' }, params: { L: 1, D: 6 } },
+          { id: 'p2', a: { c: 'r1', p: 'out' }, b: { c: 'thr', p: 'in' }, params: { L: 1, D: 8 } }]
+      }
+    },
+    {
+      id: 'fail-safe', title: 'Fail Safe', gas: 'n2', duration: 60,
+      brief: 'A 40 bar supply feeds a 10 bar-rated process vessel through a regulator. Tonight the regulator will fail wide open at 20 s. Protect the vessel without dumping gas during normal running.',
+      concept: 'Every vessel that can be fed from a source above its rating needs overpressure protection sized for the worst credible case. A relief valve must pass the full failed-open flow while the vessel pressure is still within its allowed accumulation. That flow is choked through the failed regulator, so you can estimate it from the regulator size and the supply pressure.',
+      hints: [
+        'Run without protection first and read the flow through the failed regulator.',
+        'A relief valve is fully open only at 10 % above its set pressure. Set it so that full lift happens below the vessel rating, but high enough that it stays shut during normal running.',
+        'The relief must pass at least the failed-open flow at that pressure. Its line losses count too.'
+      ],
+      parts: ['relief', 'burst', 'orifice', 'valve', 'check', 'junction', 'vent'],
+      budget: 120, par: 75,
+      components: [
+        { id: 'sup', type: 'supply', name: '40 bar supply', x: 100, y: 240, locked: true, params: { p: 40, T: 20 } },
+        { id: 'reg', type: 'regulator', name: 'Regulator', x: 260, y: 240, locked: true, params: { set: 8, d: 3, droop: 5, failOpenAt: 20 } },
+        { id: 'ves', type: 'tank', name: 'Process vessel', x: 460, y: 240, locked: true, params: { V: 100, p0: 7.9, T0: 20, mawp: 10, heat: 'natural' } },
+        { id: 'use', type: 'orifice', name: 'Process demand', x: 640, y: 240, locked: true, params: { d: 1.5, Cd: 0.62 } },
+        { id: 'stk', type: 'vent', name: 'Stack', x: 780, y: 240, locked: true, params: { p: 1.013 } }
+      ],
+      pipes: [
+        { id: 'l1', a: { c: 'sup', p: 'out' }, b: { c: 'reg', p: 'in' }, locked: true, params: { L: 1, D: 10 } },
+        { id: 'l2', a: { c: 'reg', p: 'out' }, b: { c: 'ves', p: 'w' }, locked: true, params: { L: 1, D: 10 } },
+        { id: 'l3', a: { c: 'ves', p: 'e' }, b: { c: 'use', p: 'in' }, locked: true, params: { L: 1, D: 10 } },
+        { id: 'l4', a: { c: 'use', p: 'out' }, b: { c: 'stk', p: 'in' }, locked: true, params: { L: 1, D: 10 } }
+      ],
+      objectives: [
+        { type: 'limit', label: 'Vessel never above its 10 bar rating', probe: { id: 'ves', qty: 'p' }, max: 10 },
+        { type: 'band', label: 'Vessel stays above 7.5 bar before the failure', probe: { id: 'ves', qty: 'p' }, min: 7.5, max: 10, from: 0, to: 19.9 }
+      ],
+      solution: {
+        components: [{ id: 'rv', type: 'relief', x: 460, y: 80, rot: 0, params: { set: 8.8, d: 7 } },
+          { id: 'v2', type: 'vent', x: 620, y: 80, params: { p: 1.013 } }],
+        pipes: [{ id: 'p1', a: { c: 'ves', p: 'n' }, b: { c: 'rv', p: 'in' }, params: { L: 0.5, D: 12 } },
+          { id: 'p2', a: { c: 'rv', p: 'out' }, b: { c: 'v2', p: 'in' }, params: { L: 0.5, D: 16 } }]
+      }
+    },
+    {
+      id: 'long-haul', title: 'Long Haul', gas: 'air', duration: 30,
+      brief: 'A pneumatic tool 80 m from the compressor needs at least 7 bar at its inlet while it runs. Choose the line size: copper costs money.',
+      concept: 'Wall friction costs pressure in proportion to the friction factor, the length over diameter and the dynamic pressure ρV²/2. For a fixed mass flow, velocity scales as 1/D², so the pressure drop falls roughly as 1/D⁵. Compressible flow makes it worse: as pressure falls the gas expands and speeds up.',
+      hints: [
+        'Select the long line during or after a run and read its velocity, Reynolds number and friction factor.',
+        'Halving the diameter costs about 32 times the pressure drop. Small changes in size go a long way.',
+        'The tool draws more flow at higher inlet pressure, so the line and the tool interact. Iterate.'
+      ],
+      parts: [],
+      budget: 150, par: 125,
+      components: [
+        { id: 'cmp', type: 'supply', name: 'Compressor', x: 120, y: 240, locked: true, params: { p: 9, T: 25 } },
+        { id: 'tool', type: 'orifice', name: 'Tool', x: 660, y: 240, locked: true, params: { d: 5, Cd: 0.8 } },
+        { id: 'atm', type: 'vent', name: 'Exhaust', x: 800, y: 240, locked: true, params: { p: 1.013 } }
+      ],
+      pipes: [
+        { id: 'line', a: { c: 'cmp', p: 'out' }, b: { c: 'tool', p: 'in' }, locked: true, editable: ['D', 'eps'], params: { L: 80, D: 6, eps: 1.5, K: 2 } },
+        { id: 'tail', a: { c: 'tool', p: 'out' }, b: { c: 'atm', p: 'in' }, locked: true, params: { L: 0.3, D: 12 } }
+      ],
+      objectives: [
+        { type: 'band', label: 'Tool inlet at least 7 bar from 5 s to 30 s', probe: { id: 'tool', qty: 'pin' }, min: 7, max: 9, from: 5, to: 30 }
+      ],
+      solution: { components: [], pipes: [], edits: { line: { D: 14 } } }
+    },
+    {
+      id: 'h2-fuel', title: 'Hydrogen Fueling', gas: 'h2', duration: 180,
+      brief: 'Fill a 120 L car tank from 20 bar to at least 330 bar in three minutes. The composite tank must stay below 85 °C and below 437 bar.',
+      concept: 'Hydrogen is unusual: at room temperature it warms when it is throttled (a negative Joule-Thomson coefficient), and fast filling heats the tank by compression as well. Real fueling stations precool the gas, often to −40 °C, so the tank can be filled in minutes without overheating.',
+      hints: [
+        'Try a fill with just an orifice. How hot does the tank get when it is fast enough?',
+        'Slowing the fill does not get you there in three minutes. What else could keep the tank cool?',
+        'The dispenser is at 450 bar, above the tank rating, so the fill has to be stopped or limited somehow.'
+      ],
+      parts: ['orifice', 'valve', 'regulator', 'check', 'cooler', 'junction'],
+      budget: 260, par: 215,
+      components: [
+        { id: 'disp', type: 'supply', name: 'Dispenser', x: 120, y: 240, locked: true, params: { p: 450, T: 20 } },
+        { id: 'car', type: 'tank', name: 'Vehicle tank', x: 700, y: 240, locked: true, params: { V: 120, p0: 20, T0: 20, mawp: 437, heat: 'natural' } }
+      ],
+      pipes: [],
+      objectives: [
+        { type: 'reach', label: 'Tank reaches 330 bar within 180 s', probe: { id: 'car', qty: 'p' }, min: 330, by: 180 },
+        { type: 'limit', label: 'Tank never above 85 °C', probe: { id: 'car', qty: 'T' }, max: 85 },
+        { type: 'limit', label: 'Tank never above 437 bar', probe: { id: 'car', qty: 'p' }, max: 437 }
+      ],
+      solution: {
+        components: [{ id: 'hx', type: 'cooler', x: 300, y: 240, params: { Tout: -40, d: 10 } },
+          { id: 'o1', type: 'orifice', x: 500, y: 240, params: { d: 1.1, Cd: 0.62 } }],
+        pipes: [{ id: 'p1', a: { c: 'disp', p: 'out' }, b: { c: 'hx', p: 'in' }, params: { L: 1, D: 6 } },
+          { id: 'p2', a: { c: 'hx', p: 'out' }, b: { c: 'o1', p: 'in' }, params: { L: 1, D: 6 } },
+          { id: 'p3', a: { c: 'o1', p: 'out' }, b: { c: 'car', p: 'w' }, params: { L: 1, D: 6 } }]
+      }
+    }
+  ];
+
+  var SANDBOX = {
+    id: 'sandbox', title: 'Sandbox', gas: 'n2', duration: 30, sandbox: true,
+    brief: 'Build anything. Pick a working gas, place parts, connect ports with pipes and run a test.',
+    parts: null, components: [], pipes: [], objectives: []
+  };
+
+  /* ---------- building a system from a mission (+ player additions) ---------- */
+
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+  function startingDesign(m) {
+    return { gas: m.gas, duration: m.duration, components: clone(m.components), pipes: clone(m.pipes) };
+  }
+
+  function solvedDesign(m) {
+    var d = startingDesign(m), s = m.solution || { components: [], pipes: [] };
+    d.components = d.components.concat(clone(s.components));
+    d.pipes = d.pipes.concat(clone(s.pipes));
+    var ed = s.edits || {};
+    Object.keys(ed).forEach(function (id) {
+      d.components.concat(d.pipes).forEach(function (x) { if (x.id === id) Object.assign(x.params, ed[id]); });
+    });
+    return d;
+  }
+
+  /* ---------- objectives ---------- */
+
+  var UNITS = { p: 'bar', pin: 'bar', pout: 'bar', T: '°C', mdot: 'g/s' };
+  function toDisplay(qty, v) {
+    if (qty === 'T') return v - 273.15;
+    if (qty === 'mdot') return v * 1000;
+    return v / 1e5;
+  }
+
+  // Series of display values for a probe.
+  function probeSeries(net, probe) {
+    var raw = net.series(probe.id, probe.qty);
+    if (!raw) return null;
+    return raw.map(function (v) { return toDisplay(probe.qty, v); });
+  }
+
+  // Extremes tracked every time step (not just at samples) for single-node probes.
+  function probeExtremes(net, probe) {
+    if (probe.qty !== 'p' && probe.qty !== 'T') return null;
+    var cn = net.compNodes[probe.id];
+    if (!cn || cn.main === undefined) return null;
+    var n = net.nodes[cn.main];
+    if (probe.qty === 'p') return { max: n.pMax / 1e5, min: null };
+    return { max: n.TMax - 273.15, min: n.TMin - 273.15 };
+  }
+
+  function fmt(v) { return Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2); }
+
+  // Evaluate one objective. `final` = the test ran to its full duration.
+  function evaluate(obj, net, final) {
+    var t = net.history.t, v = probeSeries(net, obj.probe), u = UNITS[obj.probe.qty];
+    var r = { pass: false, status: 'pending', detail: '' };
+    if (!v) { r.status = 'fail'; r.detail = 'Probe not found'; return r; }
+    var tNow = t[t.length - 1];
+    if (obj.type === 'band') {
+      var lo = Infinity, hi = -Infinity, bad = null;
+      for (var i = 0; i < t.length; i++) {
+        if (t[i] < obj.from - 1e-9 || t[i] > obj.to + 1e-9) continue;
+        if (v[i] < lo) lo = v[i];
+        if (v[i] > hi) hi = v[i];
+        if (bad === null && ((obj.min !== undefined && v[i] < obj.min) || (obj.max !== undefined && v[i] > obj.max))) bad = t[i];
+      }
+      if (lo === Infinity) { r.detail = 'Window starts at ' + obj.from + ' s'; return r; }
+      r.detail = 'Range in window: ' + fmt(lo) + ' to ' + fmt(hi) + ' ' + u;
+      if (bad !== null) { r.status = 'fail'; r.detail += ' (left the band at ' + bad.toFixed(1) + ' s)'; return r; }
+      if (tNow >= obj.to - 1e-9 || final) { r.pass = true; r.status = 'pass'; }
+      return r;
+    }
+    if (obj.type === 'limit') {
+      var mx = -Infinity, mn = Infinity;
+      for (var j = 0; j < v.length; j++) { if (v[j] > mx) mx = v[j]; if (v[j] < mn) mn = v[j]; }
+      var ex = probeExtremes(net, obj.probe);
+      if (ex && ex.max !== null && ex.max > mx) mx = ex.max;
+      if (ex && ex.min !== null && ex.min < mn) mn = ex.min;
+      var broke = (obj.max !== undefined && mx > obj.max) || (obj.min !== undefined && mn < obj.min);
+      r.detail = obj.max !== undefined ? 'Peak ' + fmt(mx) + ' ' + u : 'Lowest ' + fmt(mn) + ' ' + u;
+      if (broke) { r.status = 'fail'; return r; }
+      if (final) { r.pass = true; r.status = 'pass'; }
+      return r;
+    }
+    if (obj.type === 'reach') {
+      for (var k = 0; k < v.length; k++) {
+        var ok = obj.min !== undefined ? v[k] >= obj.min : v[k] <= obj.max;
+        if (ok) {
+          r.detail = 'Reached at ' + t[k].toFixed(1) + ' s';
+          if (t[k] <= obj.by + 1e-9) { r.pass = true; r.status = 'pass'; } else r.status = 'fail';
+          return r;
+        }
+      }
+      r.detail = 'Now ' + fmt(v[v.length - 1]) + ' ' + u;
+      if (tNow > obj.by + 1e-9 || final) r.status = 'fail';
+      return r;
+    }
+    if (obj.type === 'final') {
+      var last = v[v.length - 1];
+      r.detail = (final ? 'Final ' : 'Now ') + fmt(last) + ' ' + u;
+      if (!final) return r;
+      var okF = (obj.min === undefined || last >= obj.min) && (obj.max === undefined || last <= obj.max);
+      r.pass = okF; r.status = okF ? 'pass' : 'fail';
+      return r;
+    }
+    r.detail = 'Unknown objective';
+    return r;
+  }
+
+  // Build cost of a design: player-placed parts only (locked mission parts are free).
+  function designCost(design, Comp) {
+    var c = 0;
+    design.components.forEach(function (x) { if (!x.locked) c += Comp.cost(x.type, Object.assign(Comp.defaults(x.type), x.params)); });
+    design.pipes.forEach(function (x) {
+      if (!x.locked || (x.editable && x.editable.length)) c += Comp.cost('pipe', Object.assign(Comp.defaults('pipe'), x.params));
+    });
+    return c;
+  }
+
+  // Stars: 1 = all objectives met, 2 = also within budget, 3 = also at or below par.
+  function stars(m, results, cost) {
+    if (!results.every(function (r) { return r.pass; })) return 0;
+    if (cost > m.budget) return 1;
+    return cost <= m.par ? 3 : 2;
+  }
+
+  var api = { MISSIONS: MISSIONS, SANDBOX: SANDBOX, startingDesign: startingDesign, solvedDesign: solvedDesign,
+    evaluate: evaluate, probeSeries: probeSeries, toDisplay: toDisplay, UNITS: UNITS, designCost: designCost, stars: stars };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.GSMissions = api;
+})(this);
