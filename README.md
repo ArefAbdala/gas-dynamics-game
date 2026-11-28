@@ -28,7 +28,10 @@ coefficients, heat transfer coefficient, droop, design factor and the hidden mod
 constants) says where it comes from and why, marked as checked against a source, a
 cited standard value, a game assumption or just a starting value. The Mission panel has
 the same for the gas model. Equations are typeset with KaTeX 0.16.9, vendored in
-`vendor/katex` (MIT) and loaded only when a dropdown is opened. The text lives in
+`vendor/katex` (MIT) and loaded only when a dropdown is opened. Each equation is written as short
+stacked lines so it fits the roughly 300 px panel on a phone without sideways scrolling
+(every static and live equation was typeset and measured at that width; the widest is
+about 270 px). The text lives in
 `src/reference.js`.
 
 ## Working gases

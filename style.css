@@ -250,11 +250,13 @@ details.eqbox h4 { margin: 14px 0 6px; font-size: 13px; color: var(--muted); tex
 .eqs { display: grid; gap: 10px; }
 .eq { border-top: 1px solid var(--line); padding-top: 8px; min-width: 0; }
 .eq-title { font-weight: 600; font-size: 13px; margin-bottom: 2px; }
-.tex { overflow-x: auto; overflow-y: hidden; max-width: 100%; font-size: 14px; padding: 2px 0; -webkit-overflow-scrolling: touch; }
+.tex { overflow-x: auto; overflow-y: hidden; max-width: 100%; font-size: 13px; padding: 2px 0; -webkit-overflow-scrolling: touch; }
 .tex:not(:has(.katex)) { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; white-space: pre-wrap; word-break: break-all; color: var(--muted); }
 .tex .katex-display { margin: .3em 0; text-align: left; }
 .tex .katex-display > .katex { text-align: left; }
-.tex.sub { color: var(--accent); font-size: 13px; }
+.tex.sub { color: var(--accent); font-size: 12px; }
+/* each equation is written as short stacked lines that fit a ~300 px panel; the scroll above is only a fallback */
+.tex .katex-display > .katex > .katex-html { white-space: nowrap; }
 .eq p, .defaults p { margin: 4px 0; }
 p.lag { color: var(--warn); }
 ul.srcs { margin: 4px 0 0; padding-left: 18px; font-size: 12px; color: var(--muted); }

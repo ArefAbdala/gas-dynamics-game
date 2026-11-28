@@ -187,12 +187,12 @@
       note: 'Refitted for this quantum gas far above its critical point, because the standard κ(ω) extrapolates badly there. The game\'s tests check the resulting densities against NIST reference values.' });
     rows.forEach(function (r) { r.sources = (r.src || []).map(cite); if (!r.check) r.check = r.src && r.src.length ? 'book' : 'game'; });
     return { name: g.name, rows: rows, equations: [
-      { title: 'Peng-Robinson equation of state', tex: 'p=\\frac{RT}{v-b}-\\frac{a\\,\\alpha(T)}{v^2+2bv-b^2},\\qquad Z=\\frac{pv}{RT}',
+      { title: 'Peng-Robinson equation of state', tex: al('p&=\\frac{RT}{v-b}-\\frac{a\\,\\alpha(T)}{v^2+2bv-b^2}', 'Z&=\\frac{pv}{RT}'),
         note: 'v is specific volume (ft³/lbm). It captures Z > 1 for helium and hydrogen at high pressure and the Joule-Thomson effect across throttles.', src: [cite('pr')] },
-      { title: 'Its constants', tex: 'a=0.45724\\,\\frac{R^2T_c^2}{p_c},\\quad b=0.07780\\,\\frac{RT_c}{p_c},\\quad \\alpha=\\left[1+\\kappa\\left(1-\\sqrt{T/T_c}\\right)\\right]^2,\\quad \\kappa=0.37464+1.54226\\,\\omega-0.26992\\,\\omega^2', src: [cite('pr')] },
-      { title: 'Ideal-gas heat capacity', tex: '\\bar c_p(T)=a+bT+cT^2+dT^3\\quad[\\mathrm{kJ/(kmol\\,K)},\\ T\\ \\mathrm{in\\ K}]', src: [cite('cengel')] },
+      { title: 'Its constants', tex: al('a&=0.45724\\,\\frac{R^2T_c^2}{p_c}', 'b&=0.07780\\,\\frac{RT_c}{p_c}', '\\alpha&=\\left[1+\\kappa\\left(1-\\sqrt{T/T_c}\\right)\\right]^2', '\\kappa&=0.37464+1.54226\\,\\omega', '&\\quad-0.26992\\,\\omega^2'), src: [cite('pr')] },
+      { title: 'Ideal-gas heat capacity', tex: '\\bar c_p(T)=a+bT+cT^2+dT^3', note: 'c̄_p in kJ/(kmol·K) with T in K, as tabulated; the game converts it.', src: [cite('cengel')] },
       { title: 'Viscosity (Sutherland)', tex: '\\mu=\\mu_0\\left(\\frac{T}{T_0}\\right)^{3/2}\\frac{T_0+S}{T+S}', src: (n.visc || []).map(cite) },
-      { title: 'Standard flow (scfm)', tex: 'Q_s=\\frac{60\\,\\dot m}{\\rho_s},\\qquad \\rho_s=\\frac{144\\,p_s}{Z_s\\,R\\,T_s},\\quad p_s=14.696\\ \\mathrm{psia},\\ T_s=519.67\\ ^{\\circ}\\mathrm{R}',
+      { title: 'Standard flow (scfm)', tex: al('Q_s&=\\frac{60\\,\\dot m}{\\rho_s}', '\\rho_s&=\\frac{144\\,p_s}{Z_s\\,R\\,T_s}', 'p_s&=14.696\\ \\mathrm{psia}', 'T_s&=519.67\\,{}^{\\circ}\\mathrm{R}\\ (60\\,{}^{\\circ}\\mathrm{F})'),
         note: 'ṁ in lbm/s, p_s in psia (×144 gives lbf/ft²), R in ft·lbf/(lbm·°R): ρ_s in lbm/ft³, Q_s in ft³/min.' }
     ] };
   }
@@ -249,6 +249,7 @@
     var m = /^(-?[\d.]+)e(-?\d+)$/.exec(s);
     return m ? m[1] + '\\times10^{' + m[2] + '}' : s;
   }
+  function sg(v, sig) { return v < 0 ? '-' + n(-v, sig) : '+' + n(v, sig); } // a signed term
   function u(t) { return '\\ \\mathrm{' + t.replace(/ /g, '\\,') + '}'; }
 
   var GC = U.GC, IN2 = U.IN * U.IN;
@@ -257,32 +258,45 @@
   function psia(pa) { return pa / U.PSI; }
   function degR(K) { return K * 1.8; }
 
-  /* ---------------- equation blocks ---------------- */
+  /* ---------------- equation blocks ----------------
+   * Every equation is written as a stack of short lines (an aligned block) so it fits
+   * a phone: the Inspector panel is about 300 px wide on a 375 px screen and on desktop.
+   * Widths were checked by typesetting every block (static and live) at the panel font size. */
+  function al() { return '\\begin{aligned}' + Array.prototype.join.call(arguments, '\\\\') + '\\end{aligned}'; }
+  var CLAMP = 's(z)&=\\min(1,\\max(0,z))';
+
   function nozzleBlocks(type, P, lv, gasId, CdFixed) {
     var Cd = CdFixed !== undefined ? CdFixed : P.Cd, dIn = P.d / 25.4, A = Math.PI / 4 * dIn * dIn;
     var out = [];
     var hasLift = type === 'valve' || type === 'check' || type === 'regulator' || type === 'relief' || type === 'burst';
     var x = lv && lv.lift !== undefined ? lv.lift : lv && type === 'burst' ? (lv.burst ? 1 : 0) : 1;
-    out.push({ title: 'Effective flow area', tex: (hasLift ? 'C_dA_{\\mathrm{eff}}=x\\,C_d\\,\\frac{\\pi d^2}{4}' : 'C_dA=C_d\\,\\frac{\\pi d^2}{4}'),
-      note: 'd in inches. ' + (hasLift ? 'x is the opening, 0 to 1 (below).' : ''),
-      sub: (hasLift ? n(x, 3) + '\\times' : '') + n(Cd, 3) + '\\times\\frac{\\pi(' + n(dIn, 4) + u('in') + ')^2}{4}=' + n(x * Cd * A, 4) + u('in^2') });
-    out.push({ title: 'Choking: pressure ratio against the critical ratio', tex: 'r=\\frac{p_d}{p_u},\\qquad r^*=\\left(\\frac{2}{\\kappa+1}\\right)^{\\kappa/(\\kappa-1)}\\qquad \\text{choked if } r\\le r^*',
+    var lhs = hasLift ? 'C_dA_{\\mathrm{eff}}' : 'C_dA';
+    out.push({ title: 'Effective flow area', tex: lhs + '=' + (hasLift ? 'x\\,' : '') + 'C_d\\,\\frac{\\pi d^2}{4}',
+      note: 'd in inches, area in in². ' + (hasLift ? 'x is the opening, 0 to 1 (above).' : ''),
+      sub: al(lhs + '&=' + (hasLift ? n(x, 3) + '\\times' : '') + n(Cd, 3) + '\\times\\frac{\\pi\\,(' + n(dIn, 4) + ')^2}{4}', '&=' + n(x * Cd * A, 4) + u('in^2')) });
+    var r = lv ? lv.pd / lv.pu : null, rs = lv ? Flow.criticalRatio(lv.kappa) : null;
+    out.push({ title: 'Choking: pressure ratio against the critical ratio', tex: al('r&=\\frac{p_d}{p_u}', 'r^*&=\\left(\\frac{2}{\\kappa+1}\\right)^{\\kappa/(\\kappa-1)}', '&\\text{choked if } r\\le r^*'),
       note: 'p_u, p_d upstream and downstream pressure (psia). κ is the effective isentropic exponent of the gas at the upstream state (1.40 for air at low pressure).',
-      sub: lv ? 'r=\\frac{' + n(psia(lv.pd)) + '}{' + n(psia(lv.pu)) + '}=' + n(lv.pd / lv.pu, 3) + ',\\quad \\kappa=' + n(lv.kappa, 4) +
-        ',\\quad r^*=' + n(Flow.criticalRatio(lv.kappa), 3) + '\\ \\Rightarrow\\ \\text{' + (lv.pd / lv.pu <= Flow.criticalRatio(lv.kappa) ? 'choked' : 'not choked') + '}' : null });
-    out.push({ title: 'Mass flow (compressible nozzle)', tex: '\\dot m=C_dA_{\\mathrm{eff}}\\;p_u\\sqrt{\\frac{g_c}{Z\\,R\\,T_u}}\\;\\psi(r,\\kappa)',
+      sub: lv ? al('r&=\\frac{' + n(psia(lv.pd)) + '}{' + n(psia(lv.pu)) + '}=' + n(r, 3), '\\kappa&=' + n(lv.kappa, 4) + ',\\quad r^*=' + n(rs, 3),
+        '&\\Rightarrow\\ \\text{' + (r <= rs ? 'choked' : 'not choked') + '}') : null });
+    out.push({ title: 'Mass flow (compressible nozzle)', tex: '\\dot m=C_dA_{\\mathrm{eff}}\\,p_u\\sqrt{\\frac{g_c}{Z\\,R\\,T_u}}\\;\\psi(r,\\kappa)',
       note: 'A in in², p_u in psia, R in ft·lbf/(lbm·°R), T_u in °R, g_c = 32.174 lbm·ft/(lbf·s²): ṁ in lbm/s. Z is the real-gas compressibility upstream.' });
     var Rg = Rus(gasId);
-    var mdotUS = null;
+    var mdotUS = null, ps = null;
     if (lv) {
-      var ps = Flow.psi(Math.min(1, lv.pd / lv.pu), lv.kappa);
+      ps = Flow.psi(Math.min(1, r), lv.kappa);
       mdotUS = x * Cd * A * psia(lv.pu) * Math.sqrt(GC / (lv.Z * Rg * degR(lv.Tu))) * ps;
     }
-    out.push({ title: 'Flow function', tex: '\\psi=\\begin{cases}\\sqrt{\\kappa}\\left(\\dfrac{2}{\\kappa+1}\\right)^{\\frac{\\kappa+1}{2(\\kappa-1)}} & r\\le r^*\\\\[1.2ex]\\sqrt{\\dfrac{2\\kappa}{\\kappa-1}\\left(r^{2/\\kappa}-r^{(\\kappa+1)/\\kappa}\\right)} & r>r^*\\end{cases}',
+    out.push({ title: 'Flow function', tex: al('&\\text{choked, } r\\le r^*:',
+      '&\\psi=\\sqrt{\\kappa}\\left(\\frac{2}{\\kappa+1}\\right)^{\\frac{\\kappa+1}{2(\\kappa-1)}}',
+      '&\\text{not choked, } r>r^*:',
+      '&\\psi=\\sqrt{\\frac{2\\kappa}{\\kappa-1}\\left(r^{2/\\kappa}-r^{\\frac{\\kappa+1}{\\kappa}}\\right)}'),
       note: 'Isentropic flow of a perfect gas through a converging nozzle. Very close to zero pressure difference the solver uses a smooth linear blend so flow can reverse cleanly.', src: [cite('shapiro')],
-      sub: lv ? '\\dot m=' + n(x * Cd * A, 4) + '\\times' + n(psia(lv.pu)) + '\\sqrt{\\frac{32.174}{' + n(lv.Z, 4) + '\\times' + n(Rg, 4) + '\\times' + n(degR(lv.Tu)) + '}}\\times' +
-        n(Flow.psi(Math.min(1, lv.pd / lv.pu), lv.kappa), 4) + '=' + n(mdotUS, 4) + u('lbm/s') +
-        '\\quad(\\text{solver, this step: }' + n(lbms(Math.abs(lv.mdot)), 4) + u('lbm/s') + ')' : null,
+      sub: lv ? al('\\psi&=' + n(ps, 4),
+        '\\dot m&=' + n(x * Cd * A, 4) + '\\times' + n(psia(lv.pu)),
+        '&\\quad\\times\\sqrt{\\frac{32.174}{' + n(lv.Z, 4) + '\\times' + n(Rg, 4) + '\\times' + n(degR(lv.Tu)) + '}}\\times' + n(ps, 4),
+        '&=' + n(mdotUS, 4) + u('lbm/s'),
+        '&\\text{solver, this step: }' + n(lbms(Math.abs(lv.mdot)), 4) + u('lbm/s')) : null,
       lag: lv && mdotUS > 0 && Math.abs(lbms(Math.abs(lv.mdot)) / mdotUS - 1) > 0.05 ?
         'The two differ because the solver balances mass and energy over each time step, while this line takes the pressures recorded at the end of it. They agree in steady flow; they part most where an opening changes sharply with a fraction of a psi, as in a regulator near shut-off.' : null });
     out.push(scfmBlock(lv ? lv.mdot : null, gasId));
@@ -291,33 +305,33 @@
 
   function scfmBlock(mdot, gasId) {
     var rs = U.rhoStd(gasId) / U.LBM * U.FT3;
-    var b = { title: 'Standard flow', tex: 'Q_s=\\frac{60\\,\\dot m}{\\rho_s},\\qquad \\rho_s=\\frac{144\\,p_s}{Z_s R\\,T_s}',
+    var b = { title: 'Standard flow', tex: al('Q_s&=\\frac{60\\,\\dot m}{\\rho_s}', '\\rho_s&=\\frac{144\\,p_s}{Z_s R\\,T_s}'),
       note: 'Q_s in scfm (standard ft³/min) with ṁ in lbm/s. Standard conditions p_s = 14.696 psia, T_s = 60 °F = 519.67 °R; Z_s from the equation of state. For this gas ρ_s = ' + fmt(rs, 4) + ' lbm/ft³.' };
     if (mdot !== null && mdot !== undefined) {
       var m = lbms(Math.abs(mdot));
-      b.sub = 'Q_s=\\frac{60\\times' + n(m, 4) + '\\ \\mathrm{lbm/s}}{' + n(rs, 4) + '\\ \\mathrm{lbm/ft^3}}=' + n(60 * m / rs, 4) + u('scfm');
+      b.sub = al('Q_s&=\\frac{60\\times' + n(m, 4) + '}{' + n(rs, 4) + '}', '&=' + n(60 * m / rs, 4) + u('scfm'));
     }
     return b;
   }
 
-  function sTex() { return 's(z)=\\min(1,\\max(0,z))\\ \\text{(corners rounded)}'; }
-
   function openingBlock(type, P, lv) {
-    if (type === 'valve') return { title: 'Opening against time', tex: 'x(t)=\\begin{cases}x_0 & t\\le t_a\\\\ x_0+(x_1-x_0)\\dfrac{t-t_a}{t_s} & t_a<t<t_a+t_s\\\\ x_1 & t\\ge t_a+t_s\\end{cases}',
-      note: 'x₀ = 1 if initially open, else 0; x₁ = 1 − x₀; t_a actuation time, t_s stroke time.',
-      sub: lv ? 't=' + n(lv.t) + u('s') + ',\\quad x=' + n(lv.lift, 3) : 't_a=' + n(P.tAct) + u('s') + ',\\ t_s=' + n(P.stroke) + u('s') };
+    var clampNote = 's clamps to 0-1, with its corners slightly rounded so the solver never meets a kink.';
+    if (type === 'valve') return { title: 'Opening against time', tex: al('x(t)&=x_0+(x_1-x_0)\\,s\\!\\left(\\frac{t-t_a}{t_s}\\right)', CLAMP),
+      note: 'x₀ = 1 if initially open, else 0; x₁ = 1 − x₀; t_a actuation time, t_s stroke time. Here s is a plain linear ramp, clamped to 0-1.',
+      sub: lv ? al('t&=' + n(lv.t) + u('s'), 'x&=' + n(lv.lift, 3)) : al('t_a&=' + n(P.tAct) + u('s'), 't_s&=' + n(P.stroke) + u('s')) };
     if (type === 'check') {
       var b = Math.max(0.25 * P.crack, 2000 / U.PSI);
-      return { title: 'Opening of a check valve', tex: 'x=s\\!\\left(\\frac{(p_{in}-p_{out})-\\Delta p_{crack}}{\\max(0.25\\,\\Delta p_{crack},\\ 0.29\\ \\mathrm{psi})}\\right),\\qquad ' + sTex(),
-        sub: lv ? 'x=s\\!\\left(\\frac{' + n(psia(lv.pa - lv.pb), 4) + '-' + n(P.crack) + '}{' + n(b, 3) + '}\\right)=' + n(lv.lift === undefined ? 0 : lv.lift, 3) : null };
+      return { title: 'Opening of a check valve', tex: al('x&=s\\!\\left(\\frac{\\Delta p-\\Delta p_{crack}}{b}\\right)', 'b&=\\max(0.25\\,\\Delta p_{crack},\\ 0.29)', CLAMP),
+        note: 'Δp = p_in − p_out in psi; b is the extra pressure difference for full lift, in psi. ' + clampNote,
+        sub: lv ? al('x&=s\\!\\left(\\frac{' + n(psia(lv.pa - lv.pb), 4) + '-' + n(P.crack) + '}{' + n(b, 3) + '}\\right)', '&=' + n(lv.lift === undefined ? 0 : lv.lift, 3)) : null };
     }
-    if (type === 'regulator') return { title: 'Opening of a pressure-reducing regulator', tex: 'x=s\\!\\left(\\frac{p_{set}-p_{out}}{\\delta\\,p_{set}}\\right),\\qquad ' + sTex(),
-      note: 'δ is the droop at full open (fraction). The outlet sits δ·p_set below set at full flow.' + (P.failOpenAt !== undefined ? ' Scripted fault: x = 1 from t = ' + P.failOpenAt + ' s.' : ''),
-      sub: lv ? 'x=s\\!\\left(\\frac{' + n(P.set) + '-' + n(psia(lv.pb)) + '}{' + n(P.droop / 100, 3) + '\\times' + n(P.set) + '}\\right)=' + n(lv.lift, 3) : null };
-    if (type === 'relief') return { title: 'Opening of a relief valve', tex: 'x=s\\!\\left(\\frac{p_{in}-p_{set}}{0.10\\,p_{set}}\\right),\\qquad ' + sTex(),
-      note: 'Shut below set, fully open at 10 % overpressure. A real valve also reseats lower (blowdown); the game has none.',
-      sub: lv ? 'x=s\\!\\left(\\frac{' + n(psia(lv.pa)) + '-' + n(P.set) + '}{' + n(0.1 * P.set, 4) + '}\\right)=' + n(lv.lift, 3) : null };
-    if (type === 'burst') return { title: 'Rupture', tex: 'x=\\begin{cases}0 & \\text{until } p_{in}-p_{out}\\ge\\Delta p_{burst}\\\\ 1 & \\text{from then on}\\end{cases}',
+    if (type === 'regulator') return { title: 'Opening of a pressure-reducing regulator', tex: al('x&=s\\!\\left(\\frac{p_{set}-p_{out}}{\\delta\\,p_{set}}\\right)', CLAMP),
+      note: 'δ is the droop at full open (fraction). The outlet sits δ·p_set below set at full flow. ' + clampNote + (P.failOpenAt !== undefined ? ' Scripted fault: x = 1 from t = ' + P.failOpenAt + ' s.' : ''),
+      sub: lv ? al('x&=s\\!\\left(\\frac{' + n(P.set) + '-' + n(psia(lv.pb)) + '}{' + n(P.droop / 100, 3) + '\\times' + n(P.set) + '}\\right)', '&=' + n(lv.lift, 3)) : null };
+    if (type === 'relief') return { title: 'Opening of a relief valve', tex: al('x&=s\\!\\left(\\frac{p_{in}-p_{set}}{0.10\\,p_{set}}\\right)', CLAMP),
+      note: 'Shut below set, fully open at 10 % overpressure. A real valve also reseats lower (blowdown); the game has none. ' + clampNote,
+      sub: lv ? al('x&=s\\!\\left(\\frac{' + n(psia(lv.pa)) + '-' + n(P.set) + '}{' + n(0.1 * P.set, 4) + '}\\right)', '&=' + n(lv.lift, 3)) : null };
+    if (type === 'burst') return { title: 'Rupture', tex: al('x&=0\\ \\text{ until } p_{in}-p_{out}\\ge\\Delta p_{burst}', 'x&=1\\ \\text{ from then on}'),
       note: 'The disc ruptures once and stays open.', sub: lv ? 'x=' + (lv.burst ? '1\\ (\\text{ruptured})' : '0\\ (\\text{intact})') : null };
     return null;
   }
@@ -331,35 +345,40 @@
     var mu = lv ? lv.mu / U.LBM * U.FT : null; // lbm/(ft s)
     var Re = lv ? G * Dft / mu : null;
     var f = lv ? Flow.frictionFactor(Re, epsD) : null;
+    var still = lv && m < 1e-6; // no flow: friction, the pipe balance and velocity have nothing to show
     out.push({ title: 'Reynolds number', tex: 'Re=\\frac{G\\,D}{\\mu}=\\frac{4\\,\\dot m}{\\pi D\\,\\mu}',
       note: 'G = ṁ/A mass flux (lbm/(ft²·s)), D in ft, µ in lbm/(ft·s) from Sutherland\'s law at the inlet temperature.',
-      sub: lv ? 'Re=\\frac{4\\times' + n(m, 4) + '}{\\pi\\times' + n(Dft, 4) + '\\times' + n(mu, 4) + '}=' + n(Re, 4) : null });
-    out.push({ title: 'Darcy friction factor', tex: 'f=\\begin{cases}\\dfrac{64}{Re} & Re\\le 2000\\\\[1.2ex] \\left[-1.8\\log_{10}\\!\\left(\\left(\\dfrac{\\varepsilon/D}{3.7}\\right)^{1.11}+\\dfrac{6.9}{Re}\\right)\\right]^{-2} & Re\\ge 4000\\end{cases}',
+      sub: lv ? al('Re&=\\frac{4\\times' + n(m, 4) + '}{\\pi\\times' + n(Dft, 4) + '\\times' + n(mu, 4) + '}', '&=' + n(Re, 4)) : null });
+    out.push({ title: 'Darcy friction factor', tex: al('&\\text{laminar, } Re\\le 2000:\\quad f=\\frac{64}{Re}',
+      '&\\text{turbulent, } Re\\ge 4000 \\text{ (Haaland):}',
+      '&\\frac{1}{\\sqrt f}=-1.8\\log_{10}\\!\\left[\\left(\\frac{\\varepsilon/D}{3.7}\\right)^{1.11}\\!+\\frac{6.9}{Re}\\right]'),
       note: 'Laminar Hagen-Poiseuille and the Haaland fit to Colebrook. Between Re 2000 and 4000 the two are blended smoothly.', src: [cite('haaland')],
-      sub: lv ? '\\varepsilon/D=\\frac{' + n(P.eps) + u('\\mu m') + '}{' + n(P.D) + u('mm') + '}=' + n(epsD, 3) + ',\\quad f=' + n(f, 4) : '\\varepsilon/D=' + n(epsD, 3) });
+      sub: lv ? al('\\varepsilon/D&=\\frac{' + n(P.eps) + u('\\mu m') + '}{' + n(P.D) + u('mm') + '}=' + n(epsD, 3), still ? '&\\text{no flow, so no } f' : 'f&=' + n(f, 4)) : '\\varepsilon/D=' + n(epsD, 3) });
     var Kt = lv ? f * LftV / Dft + P.K + 1 : null;
     var xc = lv ? Flow.chokeRatio(Kt) : null, chk = lv ? lv.pd < lv.pu / xc : false;
     var p1 = lv ? psia(lv.pu) * 144 : null, p2 = lv ? psia(chk ? lv.pu / xc : lv.pd) * 144 : null;
-    out.push({ title: 'Isothermal compressible pipe flow', tex: 'p_1^2-p_2^2=\\frac{G^2\\,Z R\\,T}{g_c}\\left[f\\frac{L}{D}+K+1+2\\ln\\frac{p_1}{p_2}\\right]',
+    var rhs = lv ? G * G * lv.Z * Rg * degR(lv.Tu) / GC * (Kt + 2 * Math.log(p1 / p2)) : null;
+    out.push({ title: 'Isothermal compressible pipe flow', tex: al('p_1^2-p_2^2&=\\frac{G^2\\,Z R\\,T}{g_c}', '&\\quad\\times\\left[f\\frac{L}{D}+K+1+2\\ln\\frac{p_1}{p_2}\\right]'),
       note: 'p in lbf/ft² (psia × 144), G in lbm/(ft²·s), R in ft·lbf/(lbm·°R), T in °R, g_c = 32.174. K is the fittings loss; the +1 is the velocity head spent accelerating gas out of the upstream volume.' + (chk ? ' The pipe is choked now, so p₂ here is the choked exit pressure p₂* (below).' : ''), src: [cite('crane'), cite('shapiro')],
-      sub: lv ? '(' + n(p1, 5) + ')^2-(' + n(p2, 5) + ')^2=' + n(p1 * p1 - p2 * p2, 4) + '\\quad\\text{vs}\\quad \\frac{(' + n(G, 4) + ')^2\\times' + n(lv.Z, 4) + '\\times' + n(Rg, 4) + '\\times' + n(degR(lv.Tu)) + '}{32.174}\\left[' +
-        n(f * LftV / Dft, 4) + '+' + n(P.K, 3) + '+1+' + n(2 * Math.log(p1 / p2), 4) + '\\right]=' + n(G * G * lv.Z * Rg * degR(lv.Tu) / GC * (Kt + 2 * Math.log(p1 / p2)), 4) : null,
-      lag: lv && Math.abs((p1 * p1 - p2 * p2) / (G * G * lv.Z * Rg * degR(lv.Tu) / GC * (Kt + 2 * Math.log(p1 / p2))) - 1) > 0.05 ?
+      sub: still ? al('\\dot m&=0\\ \\text{(no flow)}', '&\\Rightarrow\\ p_1=p_2') : lv ? al('\\text{left: }&(' + n(p1, 5) + ')^2-(' + n(p2, 5) + ')^2', '&=' + n(p1 * p1 - p2 * p2, 4),
+        '\\text{right: }&\\frac{(' + n(G, 4) + ')^2\\times' + n(lv.Z, 4) + '\\times' + n(Rg, 4) + '}{32.174}',
+        '&\\quad\\times' + n(degR(lv.Tu)),
+        '&\\quad\\times\\left[' + n(f * LftV / Dft, 4) + '+' + n(P.K, 3) + '+1' + sg(2 * Math.log(p1 / p2), 4) + '\\right]', '&=' + n(rhs, 4)) : null,
+      lag: lv && !still && Math.abs((p1 * p1 - p2 * p2) / rhs - 1) > 0.05 ?
         'The two sides differ because the solver balances mass and energy over each time step, while this line takes the pressures recorded at the end of it. They agree in steady flow; they part most in a long line that is still packing, where a fraction of a psi changes the flow.' : null });
-    var x = xc;
-    out.push({ title: 'Friction choking', tex: 'K_t+2\\ln X=X^2-1,\\qquad K_t=f\\frac{L}{D}+K+1,\\qquad p_2^*=\\frac{p_1}{X}',
+    out.push({ title: 'Friction choking', tex: al('K_t+2\\ln X&=X^2-1', 'K_t&=f\\frac{L}{D}+K+1', 'p_2^*&=\\frac{p_1}{X}'),
       note: 'If the downstream pressure is below p₂*, the pipe exit chokes: the exit stays at p₂* and the flow stops depending on what is downstream.',
-      sub: lv ? 'K_t=' + n(Kt, 4) + ',\\ X=' + n(x, 4) + ',\\ p_2^*=' + n(psia(lv.pu) / x) + u('psia') + '\\ \\Rightarrow\\ \\text{' + (chk ? 'choked' : 'not choked') + '}' : null });
+      sub: still ? '\\text{no flow}' : lv ? al('K_t&=' + n(Kt, 4) + ',\\quad X=' + n(xc, 4), 'p_2^*&=' + n(psia(lv.pu) / xc) + u('psia'), '&\\Rightarrow\\ \\text{' + (chk ? 'choked' : 'not choked') + '}') : null });
     if (lv) {
       var rhoUS = lv.rho / U.LBM * U.FT3, V = G / rhoUS, c = lv.c / 0.3048;
       out.push({ title: 'Inlet velocity and Mach number', tex: 'V=\\frac{G}{\\rho},\\qquad M=\\frac{V}{c}',
-        sub: 'V=\\frac{' + n(G, 4) + '}{' + n(rhoUS, 4) + '}=' + n(V, 4) + u('ft/s') + ',\\quad M=\\frac{' + n(V, 4) + '}{' + n(c, 4) + '}=' + n(V / c, 3) });
+        sub: still ? 'V=0,\\qquad M=0' : al('V&=\\frac{' + n(G, 4) + '}{' + n(rhoUS, 4) + '}=' + n(V, 4) + u('ft/s'), 'M&=\\frac{' + n(V, 4) + '}{' + n(c, 4) + '}=' + n(V / c, 3)) });
     }
     if (Comp.isRated(P)) {
       var S = Comp.GRADES[P.grade].smys, OD = P.D + 2 * P.t, Pd = Comp.designPressure(P);
       out.push({ title: 'ASME B31.8 design pressure', tex: 'P=\\frac{2\\,S\\,t}{D_o}\\,F\\,E\\,T',
         note: 'S = SMYS (psi), t wall, D_o = D + 2t outside diameter (same length unit), so P is in psig. E = T = 1.', src: [cite('b318'), cite('api5l')],
-        sub: 'P=\\frac{2\\times' + n(S) + '\\times' + n(P.t) + '}{' + n(OD, 4) + '}\\times' + P.F + '=' + n(Pd, 4) + u('psig') + '=' + n(Pd + U.P_ATM_PSIA, 4) + u('psia') });
+        sub: al('P&=\\frac{2\\times' + n(S) + '\\times' + n(P.t) + '}{' + n(OD, 4) + '}\\times' + P.F, '&=' + n(Pd, 4) + u('psig'), '&=' + n(Pd + U.P_ATM_PSIA, 4) + u('psia')) });
     }
     out.push(scfmBlock(lv ? lv.mdot : null, gasId));
     return out;
@@ -368,21 +387,22 @@
   function tankBlocks(P, lv, gasId) {
     var Vft = P.V / 1000 / U.FT3, D = Math.cbrt(4 * Vft / (3 * Math.PI)), Aw = 3.5 * Math.PI * D * D;
     var hc = 20 * 0.17611; // Btu/(h ft2 degR)
-    var out = [
+    var heatSub = [ 'V&=' + n(Vft, 4) + u('ft^3') + ',\\quad D=' + n(D, 4) + u('ft'), 'A_w&=' + n(Aw, 4) + u('ft^2') ];
+    if (lv && P.heat !== 'adiabatic') heatSub.push('\\dot Q&=' + n(hc, 3) + '\\times' + n(Aw, 4) + '\\times(' + n(degR(lv.Tamb)) + '-' + n(degR(lv.T)) + ')',
+      '&=' + n(hc * Aw * (degR(lv.Tamb) - degR(lv.T)), 4) + u('Btu/h'));
+    return [
       { title: 'Mass balance', tex: '\\frac{dm}{dt}=\\sum\\dot m_{in}-\\sum\\dot m_{out}',
-        sub: lv ? 'm=' + n(lv.m / U.LBM, 4) + u('lbm') + ',\\quad \\frac{dm}{dt}=' + n(lbms(lv.mdot), 4) + u('lbm/s') : null },
-      { title: 'Energy balance (first law, open system)', tex: '\\frac{d(m\\,u)}{dt}=\\sum\\dot m_{in}h_{in}-\\sum\\dot m_{out}\\,h+\\dot Q',
+        sub: lv ? al('m&=' + n(lv.m / U.LBM, 4) + u('lbm'), '\\frac{dm}{dt}&=' + n(lbms(lv.mdot), 4) + u('lbm/s')) : null },
+      { title: 'Energy balance (first law, open system)', tex: al('\\frac{d(m\\,u)}{dt}&=\\sum\\dot m_{in}h_{in}', '&\\quad-\\sum\\dot m_{out}\\,h+\\dot Q'),
         note: 'u, h from the Peng-Robinson model. Filling compresses the gas already inside, so an adiabatic fill heats the vessel; throttling into it is isenthalpic.' },
-      { title: 'Wall heat transfer', tex: '\\dot Q=h_c A_w\\,(T_{amb}-T),\\qquad A_w=3.5\\,\\pi D^2,\\quad D=\\left(\\frac{4V}{3\\pi}\\right)^{1/3}',
+      { title: 'Wall heat transfer', tex: al('\\dot Q&=h_c A_w\\,(T_{amb}-T)', 'A_w&=3.5\\,\\pi D^2', 'D&=\\left(\\frac{4V}{3\\pi}\\right)^{1/3}'),
         note: P.heat === 'adiabatic' ? 'This tank is set adiabatic: Q̇ = 0.' : 'h_c = 20 W/(m²·K) = 3.52 Btu/(h·ft²·°R); wall held at the 528 °R ambient.',
-        sub: 'V=' + n(Vft, 4) + u('ft^3') + ',\\ D=' + n(D, 4) + u('ft') + ',\\ A_w=' + n(Aw, 4) + u('ft^2') +
-          (lv && P.heat !== 'adiabatic' ? ',\\ \\dot Q=' + n(hc, 3) + '\\times' + n(Aw, 4) + '\\times(' + n(degR(lv.Tamb)) + '-' + n(degR(lv.T)) + ')=' + n(hc * Aw * (degR(lv.Tamb) - degR(lv.T)), 4) + u('Btu/h') : '') },
-      { title: 'State of the gas', tex: 'p=\\frac{RT}{v-b}-\\frac{a\\,\\alpha(T)}{v^2+2bv-b^2},\\qquad v=\\frac{V}{m},\\qquad Z=\\frac{pv}{RT}',
+        sub: al.apply(null, heatSub) },
+      { title: 'State of the gas', tex: al('p&=\\frac{RT}{v-b}-\\frac{a\\,\\alpha(T)}{v^2+2bv-b^2}', 'v&=\\frac{V}{m},\\qquad Z=\\frac{pv}{RT}'),
         src: [cite('pr')],
-        sub: lv ? 'p=' + n(psia(lv.p)) + u('psia') + ',\\ T=' + n(degR(lv.T)) + u('^{\\circ}R') + ',\\ \\rho=' + n(lv.rho / U.LBM * U.FT3, 4) + u('lbm/ft^3') + ',\\ Z=' + n(lv.Z, 4) : null },
-      { title: 'Rating check', tex: 'p\\le \\mathrm{MAWP}', sub: 'MAWP=' + n(P.mawp) + u('psia') + (lv ? ',\\ p=' + n(psia(lv.p)) + u('psia') : '') }
+        sub: lv ? al('p&=' + n(psia(lv.p)) + u('psia') + ',\\quad T=' + n(degR(lv.T)) + u('^{\\circ}R'), '\\rho&=' + n(lv.rho / U.LBM * U.FT3, 4) + u('lbm/ft^3') + ',\\quad Z=' + n(lv.Z, 4)) : null },
+      { title: 'Rating check', tex: 'p\\le \\mathrm{MAWP}', sub: al('\\mathrm{MAWP}&=' + n(P.mawp) + u('psia')).replace('\\end{aligned}', lv ? '\\\\p&=' + n(psia(lv.p)) + u('psia') + '\\end{aligned}' : '\\end{aligned}') }
     ];
-    return out;
   }
 
   function equations(type, params, lv, gasId) {
@@ -391,7 +411,7 @@
     if (type === 'pipe' || type === 'line') return pipeBlocks(P, lv, gasId);
     if (type === 'tank') return tankBlocks(P, lv, gasId);
     if (type === 'supply') return [
-      { title: 'Fixed supply', tex: 'p=p_{set},\\quad T=T_{set}\\quad(\\text{held constant})', note: 'An infinite reservoir: its pressure and temperature never change.', sub: 'p=' + n(P.p) + u('psia') + ',\\ T=' + n(P.T) + u('^{\\circ}R') + '=' + n(U.rToF(P.T), 3) + u('^{\\circ}F') },
+      { title: 'Fixed supply', tex: 'p=p_{set},\\qquad T=T_{set}', note: 'An infinite reservoir: its pressure and temperature never change.', sub: al('p&=' + n(P.p) + u('psia'), 'T&=' + n(P.T) + u('^{\\circ}R') + '=' + n(U.rToF(P.T), 3) + u('^{\\circ}F')) },
       { title: 'Flow out', tex: '\\dot m_{out}=\\sum_{\\text{lines}}\\dot m', sub: lv ? '\\dot m_{out}=' + n(lbms(lv.mdot), 4) + u('lbm/s') : null },
       scfmBlock(lv ? lv.mdot : null, gasId)];
     if (type === 'vent') return [
@@ -399,17 +419,17 @@
       { title: 'Flow in', tex: '\\dot m_{in}=\\sum_{\\text{lines}}\\dot m', sub: lv ? '\\dot m_{in}=' + n(lbms(lv.mdot), 4) + u('lbm/s') : null },
       scfmBlock(lv ? lv.mdot : null, gasId)];
     if (type === 'junction') return [
-      { title: 'Conservation of mass at the tee', tex: 'C\\,\\frac{dp}{dt}=\\sum\\dot m,\\qquad C=V\\left(\\frac{\\partial\\rho}{\\partial p}\\right)_T', note: 'With its tiny volume the tee settles almost at once, so in steady flow Σṁ = 0.' }];
+      { title: 'Conservation of mass at the tee', tex: al('C\\,\\frac{dp}{dt}&=\\sum\\dot m', 'C&=V\\left(\\frac{\\partial\\rho}{\\partial p}\\right)_T'), note: 'With its tiny volume the tee settles almost at once, so in steady flow Σṁ = 0.' }];
     if (type === 'pt') return [
-      { title: 'Pressure reading', tex: 'p_{PT}=p_{\\text{node}}\\quad\\text{or, on a pipe,}\\quad p_{PT}=\\sqrt{\\frac{p_1^2+p_2^2}{2}}', note: 'Absolute pressure in psia. On a pipe: mid-length of an isothermal friction profile.' }];
-    if (type === 'tc') return [{ title: 'Temperature reading', tex: 'T_{TC}=T_{\\text{node}}\\quad\\text{or, on a pipe,}\\quad T_{TC}=T_{\\text{inlet}}', note: 'In °R; °F = °R − 459.67.' }];
+      { title: 'Pressure reading', tex: al('\\text{at a node: }&p_{PT}=p', '\\text{on a pipe: }&p_{PT}=\\sqrt{\\frac{p_1^2+p_2^2}{2}}'), note: 'Absolute pressure in psia. On a pipe: mid-length of an isothermal friction profile.' }];
+    if (type === 'tc') return [{ title: 'Temperature reading', tex: al('\\text{at a node: }&T_{TC}=T', '\\text{on a pipe: }&T_{TC}=T_{\\text{inlet}}'), note: 'In °R; °F = °R − 459.67.' }];
     if (type === 'fm') return [scfmBlock(null, gasId)];
     var CdFixed = { check: 0.8, regulator: 0.8, relief: 0.8, cooler: 0.9, burst: 0.7 }[type];
     var out = [];
     var op = openingBlock(type, P, lv);
     if (op) out.push(op);
     out = out.concat(nozzleBlocks(type, P, lv, gasId, CdFixed));
-    if (type === 'cooler') out.push({ title: 'Heat exchanger outlet', tex: 'T_{out}=T_{set},\\qquad h_{out}=h(p_{out},T_{set}),\\qquad \\dot Q=\\dot m\\,(h_{out}-h_{in})', note: 'Forward flow leaves at the set temperature whatever the duty.', sub: 'T_{set}=' + n(P.Tout) + u('^{\\circ}R') + '=' + n(U.rToF(P.Tout), 3) + u('^{\\circ}F') });
+    if (type === 'cooler') out.push({ title: 'Heat exchanger outlet', tex: al('T_{out}&=T_{set}', 'h_{out}&=h(p_{out},T_{set})', '\\dot Q&=\\dot m\\,(h_{out}-h_{in})'), note: 'Forward flow leaves at the set temperature whatever the duty.', sub: 'T_{set}=' + n(P.Tout) + u('^{\\circ}R') + '=' + n(U.rToF(P.Tout), 3) + u('^{\\circ}F') });
     return out;
   }
 
