@@ -10,11 +10,14 @@
  *   final  value at the end of the test is >= min (and/or <= max)
  *   choked a restriction (probe.id) stays choked for from <= t <= to
  *   rated  a B31-rated pipe stays within its design pressure
+ *   ratings every regulator and relief valve stays within its data-sheet rating
+ *           (added to each mission that has, or offers, either part)
  */
 (function (root) {
   'use strict';
 
   var U = (typeof module !== 'undefined' && module.exports) ? require('./units.js') : root.GSUnits;
+  var Comp = (typeof module !== 'undefined' && module.exports) ? require('./components.js') : root.GSComponents;
   var Flow = (typeof module !== 'undefined' && module.exports) ? require('./flow.js') : root.GSFlow;
 
   var MISSIONS = [
@@ -31,25 +34,25 @@
       budget: 40, par: 20,
       components: [
         { id: 'shop', type: 'supply', name: 'Shop air', x: 140, y: 240, locked: true, params: { p: 115, T: 528 } },
-        { id: 'dis', type: 'line', name: 'Discharge line', x: 540, y: 240, locked: true, params: { L: 2, D: 25, eps: 45, K: 0.5 } },
+        { id: 'dis', type: 'line', name: 'Discharge line', x: 540, y: 240, locked: true, params: { L: 2, D: 1, eps: 0.0018, K: 0.5 } },
         { id: 'exit', type: 'vent', name: 'Atmosphere', x: 720, y: 240, locked: true, params: { p: 14.696 } },
         { id: 'FM-1', type: 'fm', name: 'FM-1', x: 540, y: 130, locked: true, at: { c: 'dis' }, params: {} }
       ],
       pipes: [
-        { id: 'tail', a: { c: 'dis', p: 'out' }, b: { c: 'exit', p: 'in' }, locked: true, params: { L: 0.3, D: 25 } }
+        { id: 'tail', a: { c: 'dis', p: 'out' }, b: { c: 'exit', p: 'in' }, locked: true, params: { L: 0.3, D: 1 } }
       ],
       objectives: [
         { type: 'band', label: 'FM-1 (discharge line to atmosphere) 45 to 55 scfm from 2 s to 10 s', probe: { id: 'FM-1', qty: 'mdot' }, min: 45, max: 55, from: 2, to: 10 }
       ],
       solution: {
-        components: [{ id: 'o1', type: 'orifice', x: 340, y: 240, params: { d: 5.75, Cd: 0.62 } }],
-        pipes: [{ id: 'p1', a: { c: 'shop', p: 'out' }, b: { c: 'o1', p: 'in' }, params: { L: 1, D: 10 } },
-          { id: 'p2', a: { c: 'o1', p: 'out' }, b: { c: 'dis', p: 'in' }, params: { L: 1, D: 10 } }]
+        components: [{ id: 'o1', type: 'orifice', x: 340, y: 240, params: { d: 0.226, Cd: 0.62 } }],
+        pipes: [{ id: 'p1', a: { c: 'shop', p: 'out' }, b: { c: 'o1', p: 'in' }, params: { L: 1, D: 0.4 } },
+          { id: 'p2', a: { c: 'o1', p: 'out' }, b: { c: 'dis', p: 'in' }, params: { L: 1, D: 0.4 } }]
       }
     },
     {
       id: 'steady-feed', title: 'Steady Feed', gas: 'n2', duration: 45,
-      brief: 'Feed nitrogen from the 175 psia header into an empty 200 L receiver at a constant 35 scfm, even as the receiver pressure climbs.',
+      brief: 'Feed nitrogen from the 175 psia header into an empty 7.06 ft³ receiver at a constant 35 scfm, even as the receiver pressure climbs.',
       concept: 'A plain pipe passes a flow that depends on the pressure difference, so the flow falls as the receiver fills. A choked restriction does not "see" the downstream pressure at all: as long as the receiver stays below the critical pressure ratio, the flow stays constant.',
       hints: [
         'Compare FM-1 with PT-1 on the chart. If the flow sags as the receiver pressure climbs, the restriction is not choked.',
@@ -60,7 +63,7 @@
       budget: 50, par: 25,
       components: [
         { id: 'header', type: 'supply', name: 'N₂ header', x: 140, y: 240, locked: true, params: { p: 175, T: 528 } },
-        { id: 'rcv', type: 'tank', name: 'Receiver', x: 640, y: 240, locked: true, params: { V: 200, p0: 14.696, T0: 528, mawp: 220, heat: 'natural' } },
+        { id: 'rcv', type: 'tank', name: 'Receiver', x: 640, y: 240, locked: true, params: { V: 7.063, p0: 14.696, T0: 528, mawp: 220, heat: 'natural' } },
         { id: 'FM-1', type: 'fm', name: 'FM-1', x: 560, y: 110, locked: true, at: { c: 'rcv' }, params: {} },
         { id: 'PT-1', type: 'pt', name: 'PT-1', x: 720, y: 110, locked: true, at: { c: 'rcv' }, params: {} }
       ],
@@ -70,14 +73,14 @@
         { type: 'limit', label: 'PT-1 (receiver) stays below its 220 psia rating', probe: { id: 'PT-1', qty: 'p' }, max: 220 }
       ],
       solution: {
-        components: [{ id: 'o1', type: 'orifice', x: 380, y: 240, params: { d: 3.8, Cd: 0.62 } }],
-        pipes: [{ id: 'p1', a: { c: 'header', p: 'out' }, b: { c: 'o1', p: 'in' }, params: { L: 1, D: 10 } },
-          { id: 'p2', a: { c: 'o1', p: 'out' }, b: { c: 'rcv', p: 'w' }, params: { L: 1, D: 10 } }]
+        components: [{ id: 'o1', type: 'orifice', x: 380, y: 240, params: { d: 0.15, Cd: 0.62 } }],
+        pipes: [{ id: 'p1', a: { c: 'header', p: 'out' }, b: { c: 'o1', p: 'in' }, params: { L: 1, D: 0.4 } },
+          { id: 'p2', a: { c: 'o1', p: 'out' }, b: { c: 'rcv', p: 'w' }, params: { L: 1, D: 0.4 } }]
       }
     },
     {
       id: 'topping-off', title: 'Topping Off', gas: 'n2', duration: 600,
-      brief: 'Charge a 50 L nitrogen accumulator from the 3000 psia gas bank. It must hold at least 1750 psia after 10 minutes, and its liner must never pass 610 °R (150 °F).',
+      brief: 'Charge a 1.77 ft³ nitrogen accumulator from the 3000 psia gas bank. It must hold at least 1750 psia after 10 minutes, and its liner must never pass 610 °R (150 °F).',
       concept: 'Filling a vessel compresses the gas already inside and turns the flow energy of the incoming gas into internal energy: an adiabatic fill ends hotter than the supply (up to γ times the supply temperature from vacuum). Heat leaks out through the walls over time, so the slower the fill, the cooler it stays. A hot vessel also loses pressure as it cools.',
       hints: [
         'Run a fast fill first and watch the temperature trace. Where does the peak happen?',
@@ -88,7 +91,7 @@
       budget: 80, par: 30,
       components: [
         { id: 'bank', type: 'supply', name: 'Gas bank', x: 140, y: 240, locked: true, params: { p: 3000, T: 528 } },
-        { id: 'acc', type: 'tank', name: 'Accumulator', x: 640, y: 240, locked: true, params: { V: 50, p0: 75, T0: 528, mawp: 3300, heat: 'natural' } },
+        { id: 'acc', type: 'tank', name: 'Accumulator', x: 640, y: 240, locked: true, params: { V: 1.766, p0: 75, T0: 528, mawp: 3300, heat: 'natural' } },
         { id: 'PT-1', type: 'pt', name: 'PT-1', x: 560, y: 110, locked: true, at: { c: 'acc' }, params: {} },
         { id: 'TC-1', type: 'tc', name: 'TC-1', x: 720, y: 110, locked: true, at: { c: 'acc' }, params: {} }
       ],
@@ -99,9 +102,9 @@
         { type: 'limit', label: 'PT-1 (accumulator) never above its 3300 psia rating', probe: { id: 'PT-1', qty: 'p' }, max: 3300 }
       ],
       solution: {
-        components: [{ id: 'o1', type: 'orifice', x: 380, y: 240, params: { d: 0.72, Cd: 0.62 } }],
-        pipes: [{ id: 'p1', a: { c: 'bank', p: 'out' }, b: { c: 'o1', p: 'in' }, params: { L: 1, D: 6 } },
-          { id: 'p2', a: { c: 'o1', p: 'out' }, b: { c: 'acc', p: 'w' }, params: { L: 1, D: 6 } }]
+        components: [{ id: 'o1', type: 'orifice', x: 380, y: 240, params: { d: 0.0285, Cd: 0.62 } }],
+        pipes: [{ id: 'p1', a: { c: 'bank', p: 'out' }, b: { c: 'o1', p: 'in' }, params: { L: 1, D: 0.25 } },
+          { id: 'p2', a: { c: 'o1', p: 'out' }, b: { c: 'acc', p: 'w' }, params: { L: 1, D: 0.25 } }]
       }
     },
     {
@@ -114,23 +117,23 @@
         'The rack gets very cold as it blows down, so leave a margin. A larger regulator needs less pressure drop at full open, which strands a little less gas.'
       ],
       parts: ['line', 'orifice', 'valve', 'regulator', 'check', 'junction', 'relief'],
-      budget: 260, par: 215,
+      budget: 260, par: 225,
       components: [
         { id: 'btl', type: 'rack', name: 'He K-bottle rack', x: 140, y: 240, locked: true, paid: true, editable: ['n'], params: { n: 2, Vw: 1.55, p0: 2279.7, T0: 529.67, heat: 'natural' } },
-        { id: 'thr', type: 'orifice', name: 'Thruster injector', x: 620, y: 240, locked: true, params: { d: 2.5, Cd: 0.8 } },
+        { id: 'thr', type: 'orifice', name: 'Thruster injector', x: 620, y: 240, locked: true, params: { d: 0.0984, Cd: 0.8 } },
         { id: 'amb', type: 'vent', name: 'Exhaust', x: 780, y: 240, locked: true, params: { p: 14.696 } },
         { id: 'PT-1', type: 'pt', name: 'PT-1', x: 560, y: 130, locked: true, at: { c: 'thr', p: 'in' }, params: {} }
       ],
       pipes: [
-        { id: 'tail', a: { c: 'thr', p: 'out' }, b: { c: 'amb', p: 'in' }, locked: true, params: { L: 0.3, D: 12 } }
+        { id: 'tail', a: { c: 'thr', p: 'out' }, b: { c: 'amb', p: 'in' }, locked: true, params: { L: 0.3, D: 0.5 } }
       ],
       objectives: [
         { type: 'band', label: 'PT-1 (injector inlet) 285 to 315 psia from 3 s to 270 s', probe: { id: 'PT-1', qty: 'p' }, min: 285, max: 315, from: 3, to: 270 }
       ],
       solution: {
-        components: [{ id: 'r1', type: 'regulator', x: 380, y: 240, params: { set: 307, d: 4, droop: 5 } }],
-        pipes: [{ id: 'p1', a: { c: 'btl', p: 'out' }, b: { c: 'r1', p: 'in' }, params: { L: 1, D: 6 } },
-          { id: 'p2', a: { c: 'r1', p: 'out' }, b: { c: 'thr', p: 'in' }, params: { L: 1, D: 8 } }],
+        components: [{ id: 'r1', type: 'regulator', x: 380, y: 240, params: { set: 307, Cv: 0.5, xT: 0.72, droop: 5, qr: 120 } }],
+        pipes: [{ id: 'p1', a: { c: 'btl', p: 'out' }, b: { c: 'r1', p: 'in' }, params: { L: 1, D: 0.25 } },
+          { id: 'p2', a: { c: 'r1', p: 'out' }, b: { c: 'thr', p: 'in' }, params: { L: 1, D: 0.315 } }],
         edits: { btl: { n: 3 } }
       }
     },
@@ -147,27 +150,27 @@
       budget: 120, par: 75,
       components: [
         { id: 'sup', type: 'supply', name: '600 psia supply', x: 100, y: 240, locked: true, params: { p: 600, T: 528 } },
-        { id: 'reg', type: 'regulator', name: 'Regulator', x: 260, y: 240, locked: true, params: { set: 120, d: 3, droop: 5, failOpenAt: 20 } },
-        { id: 'ves', type: 'tank', name: 'Process vessel', x: 460, y: 240, locked: true, params: { V: 100, p0: 119, T0: 528, mawp: 150, heat: 'natural' } },
-        { id: 'use', type: 'orifice', name: 'Process demand', x: 640, y: 240, locked: true, params: { d: 1.5, Cd: 0.62 } },
+        { id: 'reg', type: 'regulator', name: 'Regulator', x: 260, y: 240, locked: true, params: { set: 120, Cv: 0.29, xT: 0.72, droop: 5, qr: 25, failOpenAt: 20 } },
+        { id: 'ves', type: 'tank', name: 'Process vessel', x: 460, y: 240, locked: true, params: { V: 3.531, p0: 119, T0: 528, mawp: 150, heat: 'natural' } },
+        { id: 'use', type: 'orifice', name: 'Process demand', x: 640, y: 240, locked: true, params: { d: 0.06, Cd: 0.62 } },
         { id: 'stk', type: 'vent', name: 'Stack', x: 780, y: 240, locked: true, params: { p: 14.696 } },
         { id: 'PT-1', type: 'pt', name: 'PT-1', x: 400, y: 380, locked: true, at: { c: 'ves' }, params: {} }
       ],
       pipes: [
-        { id: 'l1', a: { c: 'sup', p: 'out' }, b: { c: 'reg', p: 'in' }, locked: true, params: { L: 1, D: 10 } },
-        { id: 'l2', a: { c: 'reg', p: 'out' }, b: { c: 'ves', p: 'w' }, locked: true, params: { L: 1, D: 10 } },
-        { id: 'l3', a: { c: 'ves', p: 'e' }, b: { c: 'use', p: 'in' }, locked: true, params: { L: 1, D: 10 } },
-        { id: 'l4', a: { c: 'use', p: 'out' }, b: { c: 'stk', p: 'in' }, locked: true, params: { L: 1, D: 10 } }
+        { id: 'l1', a: { c: 'sup', p: 'out' }, b: { c: 'reg', p: 'in' }, locked: true, params: { L: 1, D: 0.4 } },
+        { id: 'l2', a: { c: 'reg', p: 'out' }, b: { c: 'ves', p: 'w' }, locked: true, params: { L: 1, D: 0.4 } },
+        { id: 'l3', a: { c: 'ves', p: 'e' }, b: { c: 'use', p: 'in' }, locked: true, params: { L: 1, D: 0.4 } },
+        { id: 'l4', a: { c: 'use', p: 'out' }, b: { c: 'stk', p: 'in' }, locked: true, params: { L: 1, D: 0.4 } }
       ],
       objectives: [
         { type: 'limit', label: 'PT-1 (vessel) never above its 150 psia rating', probe: { id: 'PT-1', qty: 'p' }, max: 150 },
         { type: 'band', label: 'PT-1 (vessel) stays above 110 psia before the failure', probe: { id: 'PT-1', qty: 'p' }, min: 110, max: 150, from: 0, to: 19.9 }
       ],
       solution: {
-        components: [{ id: 'rv', type: 'relief', x: 460, y: 80, rot: 0, params: { set: 130, d: 7 } },
+        components: [{ id: 'rv', type: 'relief', x: 460, y: 80, rot: 0, params: { set: 130, qr: 130 } },
           { id: 'v2', type: 'vent', x: 620, y: 80, params: { p: 14.696 } }],
-        pipes: [{ id: 'p1', a: { c: 'ves', p: 'n' }, b: { c: 'rv', p: 'in' }, params: { L: 0.5, D: 12 } },
-          { id: 'p2', a: { c: 'rv', p: 'out' }, b: { c: 'v2', p: 'in' }, params: { L: 0.5, D: 16 } }]
+        pipes: [{ id: 'p1', a: { c: 'ves', p: 'n' }, b: { c: 'rv', p: 'in' }, params: { L: 0.5, D: 0.5 } },
+          { id: 'p2', a: { c: 'rv', p: 'out' }, b: { c: 'v2', p: 'in' }, params: { L: 0.5, D: 0.625 } }]
       }
     },
     {
@@ -183,22 +186,22 @@
       budget: 150, par: 125,
       components: [
         { id: 'cmp', type: 'supply', name: 'Compressor', x: 120, y: 240, locked: true, params: { p: 130, T: 537 } },
-        { id: 'tool', type: 'orifice', name: 'Tool', x: 660, y: 240, locked: true, params: { d: 5, Cd: 0.8 } },
+        { id: 'tool', type: 'orifice', name: 'Tool', x: 660, y: 240, locked: true, params: { d: 0.2, Cd: 0.8 } },
         { id: 'atm', type: 'vent', name: 'Exhaust', x: 800, y: 240, locked: true, params: { p: 14.696 } },
         { id: 'PT-1', type: 'pt', name: 'PT-1', x: 600, y: 130, locked: true, at: { c: 'tool', p: 'in' }, params: {} }
       ],
       pipes: [
-        { id: 'line', a: { c: 'cmp', p: 'out' }, b: { c: 'tool', p: 'in' }, locked: true, editable: ['D', 'eps'], params: { L: 80, D: 6, eps: 1.5, K: 2 } },
-        { id: 'tail', a: { c: 'tool', p: 'out' }, b: { c: 'atm', p: 'in' }, locked: true, params: { L: 0.3, D: 12 } }
+        { id: 'line', a: { c: 'cmp', p: 'out' }, b: { c: 'tool', p: 'in' }, locked: true, editable: ['D', 'eps'], params: { L: 80, D: 0.25, eps: 0.00006, K: 2 } },
+        { id: 'tail', a: { c: 'tool', p: 'out' }, b: { c: 'atm', p: 'in' }, locked: true, params: { L: 0.3, D: 0.5 } }
       ],
       objectives: [
         { type: 'band', label: 'PT-1 (tool inlet) at least 100 psia from 5 s to 30 s', probe: { id: 'PT-1', qty: 'p' }, min: 100, max: 130, from: 5, to: 30 }
       ],
-      solution: { components: [], pipes: [], edits: { line: { D: 14 } } }
+      solution: { components: [], pipes: [], edits: { line: { D: 0.55 } } }
     },
     {
       id: 'h2-fuel', title: 'Hydrogen Fueling', gas: 'h2', duration: 180,
-      brief: 'Fill a 120 L car tank from 300 psia to at least 4800 psia in three minutes. The composite tank must stay below 645 °R (85 °C) and below 6340 psia.',
+      brief: 'Fill a 4.24 ft³ car tank from 300 psia to at least 4800 psia in three minutes. The composite tank must stay below 645 °R (85 °C) and below 6340 psia.',
       concept: 'Hydrogen is unusual: at room temperature it warms when it is throttled (a negative Joule-Thomson coefficient), and fast filling heats the tank by compression as well. Real fueling stations precool the gas, often to −40 °F (420 °R, which is also −40 °C), so the tank can be filled in minutes without overheating.',
       hints: [
         'Try a fill with just an orifice. How hot does the tank get when it is fast enough?',
@@ -209,7 +212,7 @@
       budget: 260, par: 215,
       components: [
         { id: 'disp', type: 'supply', name: 'Dispenser', x: 120, y: 240, locked: true, params: { p: 6500, T: 528 } },
-        { id: 'car', type: 'tank', name: 'Vehicle tank', x: 700, y: 240, locked: true, params: { V: 120, p0: 300, T0: 528, mawp: 6340, heat: 'natural' } },
+        { id: 'car', type: 'tank', name: 'Vehicle tank', x: 700, y: 240, locked: true, params: { V: 4.238, p0: 300, T0: 528, mawp: 6340, heat: 'natural' } },
         { id: 'PT-1', type: 'pt', name: 'PT-1', x: 620, y: 110, locked: true, at: { c: 'car' }, params: {} },
         { id: 'TC-1', type: 'tc', name: 'TC-1', x: 780, y: 110, locked: true, at: { c: 'car' }, params: {} }
       ],
@@ -220,11 +223,11 @@
         { type: 'limit', label: 'PT-1 (tank) never above 6340 psia', probe: { id: 'PT-1', qty: 'p' }, max: 6340 }
       ],
       solution: {
-        components: [{ id: 'hx', type: 'cooler', x: 300, y: 240, params: { Tout: 420, d: 10 } },
-          { id: 'o1', type: 'orifice', x: 500, y: 240, params: { d: 1.1, Cd: 0.62 } }],
-        pipes: [{ id: 'p1', a: { c: 'disp', p: 'out' }, b: { c: 'hx', p: 'in' }, params: { L: 1, D: 6 } },
-          { id: 'p2', a: { c: 'hx', p: 'out' }, b: { c: 'o1', p: 'in' }, params: { L: 1, D: 6 } },
-          { id: 'p3', a: { c: 'o1', p: 'out' }, b: { c: 'car', p: 'w' }, params: { L: 1, D: 6 } }]
+        components: [{ id: 'hx', type: 'cooler', x: 300, y: 240, params: { Tout: 420, d: 0.4 } },
+          { id: 'o1', type: 'orifice', x: 500, y: 240, params: { d: 0.043, Cd: 0.62 } }],
+        pipes: [{ id: 'p1', a: { c: 'disp', p: 'out' }, b: { c: 'hx', p: 'in' }, params: { L: 1, D: 0.25 } },
+          { id: 'p2', a: { c: 'hx', p: 'out' }, b: { c: 'o1', p: 'in' }, params: { L: 1, D: 0.25 } },
+          { id: 'p3', a: { c: 'o1', p: 'out' }, b: { c: 'car', p: 'w' }, params: { L: 1, D: 0.25 } }]
       }
     },
     {
@@ -238,12 +241,12 @@
         'A regulator droops as flow rises, so set it too low and the customer goes short. Relaying the Class 3 section with a heavier wall also works. Compare the cost.'
       ],
       parts: ['line', 'regulator', 'relief', 'orifice', 'valve', 'check', 'junction'],
-      budget: 4200, par: 200,
+      budget: 4200, par: 375,
       components: [
         { id: 'cs', type: 'supply', name: 'Compressor station', x: 100, y: 240, locked: true, params: { p: 1160, T: 519 } },
         { id: 'hdr', type: 'junction', name: 'Line inlet', x: 320, y: 240, locked: true, params: {} },
         { id: 'mp', type: 'junction', name: 'Estate boundary', x: 520, y: 240, locked: true, params: {} },
-        { id: 'cust', type: 'valve', name: 'Customer valve', x: 700, y: 240, locked: true, params: { d: 15, Cd: 0.62, init: 'open', tAct: 200, stroke: 2 } },
+        { id: 'cust', type: 'valve', name: 'Customer valve', x: 700, y: 240, locked: true, params: { Cv: 5.5, xT: 0.72, init: 'open', tAct: 200, stroke: 2 } },
         { id: 'atm', type: 'vent', name: 'Customer', x: 840, y: 240, locked: true, params: { p: 14.696 } },
         { id: 'PT-1', type: 'pt', name: 'PT-1', x: 320, y: 130, locked: true, at: { c: 'hdr' }, params: {} },
         { id: 'PT-2', type: 'pt', name: 'PT-2', x: 520, y: 130, locked: true, at: { c: 'mp' }, params: {} },
@@ -251,10 +254,10 @@
       ],
       pipes: [
         { id: 'seg1', a: { c: 'hdr', p: 'e' }, b: { c: 'mp', p: 'w' }, locked: true, existing: true, editable: ['grade', 't'],
-          params: { L: 400, D: 108.2, eps: 45, K: 0.5, grade: 'b', t: 3.05, F: '0.72' } },
+          params: { L: 400, D: 4.26, eps: 0.0018, K: 0.5, grade: 'b', t: 0.12, F: '0.72' } },
         { id: 'seg2', a: { c: 'mp', p: 'e' }, b: { c: 'cust', p: 'in' }, locked: true, existing: true, editable: ['grade', 't'],
-          params: { L: 200, D: 108.2, eps: 45, K: 0.5, grade: 'b', t: 3.05, F: '0.5' } },
-        { id: 'tail', a: { c: 'cust', p: 'out' }, b: { c: 'atm', p: 'in' }, locked: true, params: { L: 1, D: 50 } }
+          params: { L: 200, D: 4.26, eps: 0.0018, K: 0.5, grade: 'b', t: 0.12, F: '0.5' } },
+        { id: 'tail', a: { c: 'cust', p: 'out' }, b: { c: 'atm', p: 'in' }, locked: true, params: { L: 1, D: 2 } }
       ],
       objectives: [
         { type: 'band', label: 'FM-1 (customer valve) at least 2500 scfm from 150 s to 199 s', probe: { id: 'FM-1', qty: 'mdot' }, min: 2500, max: 9000, from: 150, to: 199 },
@@ -262,15 +265,15 @@
         { type: 'rated', label: 'Pipe from Estate boundary to Customer valve (Class 3) within its design pressure', probe: { id: 'seg2' } }
       ],
       solution: {
-        components: [{ id: 'r1', type: 'regulator', x: 210, y: 240, params: { set: 925, d: 20, droop: 5 } }],
-        pipes: [{ id: 'p1', a: { c: 'cs', p: 'out' }, b: { c: 'r1', p: 'in' }, params: { L: 2, D: 50 } },
-          { id: 'p2', a: { c: 'r1', p: 'out' }, b: { c: 'hdr', p: 'w' }, params: { L: 2, D: 50 } }]
+        components: [{ id: 'r1', type: 'regulator', x: 210, y: 240, params: { set: 925, Cv: 13, xT: 0.72, droop: 5, qr: 10000 } }],
+        pipes: [{ id: 'p1', a: { c: 'cs', p: 'out' }, b: { c: 'r1', p: 'in' }, params: { L: 2, D: 2 } },
+          { id: 'p2', a: { c: 'r1', p: 'out' }, b: { c: 'hdr', p: 'w' }, params: { L: 2, D: 2 } }]
       },
       // The other fix B31.8 allows: relay the Class 3 section with a heavier wall. It works but costs far more.
       altSolution: {
         components: [],
-        pipes: [{ id: 'p1', a: { c: 'cs', p: 'out' }, b: { c: 'hdr', p: 'w' }, params: { L: 5, D: 50 } }],
-        edits: { seg2: { t: 4 } }
+        pipes: [{ id: 'p1', a: { c: 'cs', p: 'out' }, b: { c: 'hdr', p: 'w' }, params: { L: 5, D: 2 } }],
+        edits: { seg2: { t: 0.157 } }
       }
     },
     {
@@ -287,13 +290,13 @@
       budget: 120, par: 45,
       components: [
         { id: 'cart', type: 'supply', name: 'N₂ test cart', x: 100, y: 240, locked: true, params: { p: 3000, T: 528 } },
-        { id: 'reg', type: 'regulator', name: 'Test regulator', x: 280, y: 240, locked: true, editable: ['set'], params: { set: 115, d: 2.5, droop: 5, failOpenAt: 240 } },
-        { id: 'spool', type: 'tank', name: 'Spool under test', x: 520, y: 240, locked: true, params: { V: 400, p0: 14.696, T0: 528, mawp: 214.2, heat: 'natural' } },
+        { id: 'reg', type: 'regulator', name: 'Test regulator', x: 280, y: 240, locked: true, editable: ['set'], params: { set: 115, Cv: 0.2, xT: 0.72, droop: 5, qr: 200, failOpenAt: 240 } },
+        { id: 'spool', type: 'tank', name: 'Spool under test', x: 520, y: 240, locked: true, params: { V: 14.13, p0: 14.696, T0: 528, mawp: 214.2, heat: 'natural' } },
         { id: 'PT-1', type: 'pt', name: 'PT-1', x: 660, y: 150, locked: true, at: { c: 'spool' }, params: {} }
       ],
       pipes: [
-        { id: 't1', a: { c: 'cart', p: 'out' }, b: { c: 'reg', p: 'in' }, locked: true, params: { L: 2, D: 6 } },
-        { id: 't2', a: { c: 'reg', p: 'out' }, b: { c: 'spool', p: 'w' }, locked: true, params: { L: 3, D: 10 } }
+        { id: 't1', a: { c: 'cart', p: 'out' }, b: { c: 'reg', p: 'in' }, locked: true, params: { L: 2, D: 0.25 } },
+        { id: 't2', a: { c: 'reg', p: 'out' }, b: { c: 'spool', p: 'w' }, locked: true, params: { L: 3, D: 0.4 } }
       ],
       objectives: [
         { type: 'reach', label: 'PT-1 (spool) reaches 179.7 psia (165 psig, 1.1 × design) within 120 s', probe: { id: 'PT-1', qty: 'p' }, min: 179.7, by: 120 },
@@ -301,10 +304,10 @@
         { type: 'limit', label: 'PT-1 (spool) never above 214.2 psia (199.5 psig, 1.33 × design)', probe: { id: 'PT-1', qty: 'p' }, max: 214.2 }
       ],
       solution: {
-        components: [{ id: 'bd', type: 'burst', x: 520, y: 80, params: { dp: 188, d: 20 } },
+        components: [{ id: 'bd', type: 'burst', x: 520, y: 80, params: { dp: 188, d: 0.8 } },
           { id: 'v1', type: 'vent', x: 680, y: 80, params: { p: 14.696 } }],
-        pipes: [{ id: 'p1', a: { c: 'spool', p: 'n' }, b: { c: 'bd', p: 'in' }, params: { L: 0.5, D: 25 } },
-          { id: 'p2', a: { c: 'bd', p: 'out' }, b: { c: 'v1', p: 'in' }, params: { L: 0.5, D: 25 } }],
+        pipes: [{ id: 'p1', a: { c: 'spool', p: 'n' }, b: { c: 'bd', p: 'in' }, params: { L: 0.5, D: 1 } },
+          { id: 'p2', a: { c: 'bd', p: 'out' }, b: { c: 'v1', p: 'in' }, params: { L: 0.5, D: 1 } }],
         edits: { reg: { set: 189 } }
       }
     },
@@ -318,29 +321,38 @@
         'After a run the rack shows when the regulator went wide open and when the nozzle unchoked, and at what rack pressure. That pressure, at the rack\'s cold end temperature, is what you strand in the bottles.'
       ],
       parts: ['line', 'regulator', 'orifice', 'valve', 'check', 'junction'],
-      budget: 280, par: 240,
+      budget: 280, par: 250,
       components: [
         { id: 'rack', type: 'rack', name: 'N₂ K-bottle rack', x: 120, y: 240, locked: true, paid: true, editable: ['n'], params: { n: 2, Vw: 1.55, p0: 2279.7, T0: 529.67, heat: 'natural' } },
-        { id: 'noz', type: 'orifice', name: 'Sonic nozzle', x: 500, y: 240, locked: true, editable: ['d'], params: { d: 4, Cd: 0.62 } },
+        { id: 'noz', type: 'orifice', name: 'Sonic nozzle', x: 500, y: 240, locked: true, editable: ['d'], params: { d: 0.157, Cd: 0.62 } },
         { id: 'enc', type: 'vent', name: 'Enclosure (15 psig)', x: 800, y: 240, locked: true, params: { p: 29.7 } },
         { id: 'FM-1', type: 'fm', name: 'FM-1', x: 500, y: 110, locked: true, at: { c: 'noz' }, params: {} },
         { id: 'PT-1', type: 'pt', name: 'PT-1', x: 400, y: 110, locked: true, at: { c: 'noz', p: 'in' }, params: {} }
       ],
       pipes: [
-        { id: 'purge', a: { c: 'noz', p: 'out' }, b: { c: 'enc', p: 'in' }, locked: true, params: { L: 10, D: 12 } }
+        { id: 'purge', a: { c: 'noz', p: 'out' }, b: { c: 'enc', p: 'in' }, locked: true, params: { L: 10, D: 0.5 } }
       ],
       objectives: [
         { type: 'band', label: 'FM-1 (purge flow) 43 to 47 scfm from 10 s to 900 s', probe: { id: 'FM-1', qty: 'mdot' }, min: 43, max: 47, from: 10, to: 900 },
         { type: 'choked', label: 'Sonic nozzle stays choked from 10 s to 900 s', probe: { id: 'noz' }, from: 10, to: 900 }
       ],
       solution: {
-        components: [{ id: 'r1', type: 'regulator', x: 310, y: 240, params: { set: 120, d: 6, droop: 5 } }],
-        pipes: [{ id: 'p1', a: { c: 'rack', p: 'out' }, b: { c: 'r1', p: 'in' }, params: { L: 2, D: 6 } },
-          { id: 'p2', a: { c: 'r1', p: 'out' }, b: { c: 'noz', p: 'in' }, params: { L: 1, D: 10 } }],
-        edits: { rack: { n: 4 }, noz: { d: 5.1 } }
+        components: [{ id: 'r1', type: 'regulator', x: 310, y: 240, params: { set: 120, Cv: 1.1, xT: 0.72, droop: 5, qr: 50 } }],
+        pipes: [{ id: 'p1', a: { c: 'rack', p: 'out' }, b: { c: 'r1', p: 'in' }, params: { L: 2, D: 0.25 } },
+          { id: 'p2', a: { c: 'r1', p: 'out' }, b: { c: 'noz', p: 'in' }, params: { L: 1, D: 0.4 } }],
+        edits: { rack: { n: 4 }, noz: { d: 0.2 } }
       }
     }
   ];
+
+  // A part run past its data-sheet rating fails the mission: a regulator passing more than its
+  // rated flow, or a relief valve whose inlet climbs above 110 % of set because the flow is
+  // more than its rated relieving capacity.
+  var RATINGS = { type: 'ratings', label: 'Regulators and relief valves stay within their rated flow', probe: {} };
+  MISSIONS.forEach(function (m) {
+    var has = function (t) { return (m.parts || []).indexOf(t) >= 0 || m.components.some(function (c) { return c.type === t; }); };
+    if (has('regulator') || has('relief')) m.objectives.push(RATINGS);
+  });
 
   var SANDBOX = {
     id: 'sandbox', title: 'Sandbox', gas: 'n2', duration: 30, sandbox: true,
@@ -353,8 +365,9 @@
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
   function startingDesign(m) {
-    // units: 'us' marks the parameters as psia / degR, so a saved copy is never converted again
-    var d = { gas: m.gas, duration: m.duration, units: 'us', components: clone(m.components), pipes: clone(m.pipes) };
+    // units: 'us' marks the parameters as psia / degR, and sizes: 'in-ft3' marks diameters as inches and volumes as ft3
+    // (valves and regulators by Cv), so a saved copy is never converted again
+    var d = { gas: m.gas, duration: m.duration, units: 'us', sizes: 'in-ft3', components: clone(m.components), pipes: clone(m.pipes) };
     // pipes already in the ground are paid for only if the player changes them
     d.pipes.forEach(function (x) { if (x.existing) x.orig = clone(x.params); });
     return d;
@@ -437,6 +450,7 @@
       return r;
     }
     if (obj.type === 'choked') return evalChoked(obj, net, final, r);
+    if (obj.type === 'ratings') return evalRatings(net, final, r);
     var t = net.history.t, v = probeSeries(net, obj.probe), u = UNITS[obj.probe.qty];
     if (!v) { r.status = 'fail'; r.detail = 'Probe not found'; return r; }
     var tNow = t[t.length - 1];
@@ -511,6 +525,27 @@
     return r;
   }
 
+  // Every regulator and relief valve stays within its rating (see Network.trackRatings).
+  function evalRatings(net, final, r) {
+    var gid = net.gas && net.gas.id, over = net.events.filter(function (e) { return e.kind === 'overrated'; });
+    var parts = net.links.filter(function (L) { return L.kind === 'device' && (L.type === 'regulator' || L.type === 'relief'); });
+    if (!parts.length) { r.detail = 'No regulator or relief valve in the design'; if (final) { r.pass = true; r.status = 'pass'; } return r; }
+    if (over.length) {
+      var e = over[0], L = net.links[net.compLink[e.comp]];
+      r.status = 'fail';
+      r.detail = e.type === 'regulator'
+        ? e.comp + ' passed ' + fmt(U.kgsToScfm(e.val, gid)) + ' scfm at ' + e.t.toFixed(1) + ' s, rated ' + fmt(L.qr) + ' scfm'
+        : e.comp + ' inlet reached ' + fmt(U.paToPsia(e.val)) + ' psia at ' + e.t.toFixed(1) + ' s, above 110 % of its ' + fmt(U.paToPsia(L.setP)) + ' psia set: more than its ' + fmt(L.qr) + ' scfm capacity';
+      return r;
+    }
+    r.detail = parts.map(function (L) {
+      if (L.type === 'relief') return L.id + ' inlet peak ' + fmt(U.paToPsia(L.held || 0)) + ' psia, limit ' + fmt(1.1 * U.paToPsia(L.setP)) + ' psia';
+      return L.id + ' peak ' + fmt(U.kgsToScfm(L.held || 0, gid)) + ' of ' + fmt(L.qr) + ' scfm';
+    }).join(', ');
+    if (final) { r.pass = true; r.status = 'pass'; }
+    return r;
+  }
+
   function sameParams(a, b) {
     return Object.keys(a).concat(Object.keys(b)).every(function (k) { return a[k] === b[k]; });
   }
@@ -561,10 +596,15 @@
       var d = saved.design;
       if (!d.units) d.units = 'us';          // saved before designs were marked: already in psia / degR
       var fixed = U.repairDesign(d);         // converted a second time by mistake: undo it
+      if (Comp.toInches(d)) fixed = true;    // saved with sizes in mm: to inches and Cv, once
       // a repaired design or a changed mission takes the mission's own fixed parts and keeps the player's
       return saved.sig === signature(m) && !fixed ? d : mergeDesign(m, d);
     }
-    if (old && old.design && old.design.components) return mergeDesign(m, U.migrateDesign(old.design));
+    if (old && old.design && old.design.components) {
+      var od = U.migrateDesign(old.design);
+      Comp.toInches(od);
+      return mergeDesign(m, od);
+    }
     var s = startingDesign(m);
     if (m.sandbox) s.gas = 'n2';
     return s;

@@ -3,6 +3,7 @@
 const U = require('../src/units.js');
 // Part parameters are in psia and degR; these tests were written in bar and deg C.
 const bar = x => x * 1e5 / U.PSI, degC = x => (x + 273.15) * 1.8;
+const mm = x => x / 25.4; // sizes are entered in inches
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Network } = require('../src/network.js');
@@ -19,37 +20,37 @@ function run(m, design) {
 }
 
 test('design pressure matches the B31.8 worked example (NPS 24, X60, 0.375 in. wall, Class 2)', () => {
-  // OD 24.0 in. = 609.6 mm, wall 0.375 in. = 9.525 mm; expected 2 (60,000)(0.375)/24 (0.6) = 1,125 psig
-  const P = C.designPressure(pipe({ D: 609.6 - 2 * 9.525, t: 9.525, grade: 'x60', F: '0.6' }));
+  // OD 24.0 in., wall 0.375 in.; expected 2 (60,000)(0.375)/24 (0.6) = 1,125 psig
+  const P = C.designPressure(pipe({ D: 24 - 2 * 0.375, t: 0.375, grade: 'x60', F: '0.6' }));
   assert.ok(Math.abs(P - 1125) < 1e-9, `got ${P} psig`);
 });
 
 test('design pressure scales with the design factor and is null when unrated', () => {
-  const base = { D: 108.2, t: 3.05, grade: 'b' };
+  const base = { D: 4.26, t: 0.12, grade: 'b' };
   const p72 = C.designPressure(pipe(Object.assign({ F: '0.72' }, base)));
   const p50 = C.designPressure(pipe(Object.assign({ F: '0.5' }, base)));
   assert.ok(Math.abs(p50 / p72 - 0.5 / 0.72) < 1e-12);
-  assert.ok(Math.abs(p50 - 2 * 35000 * 3.05 / 114.3 * 0.5) < 1e-9);
-  assert.equal(C.designPressure(pipe({ D: 108.2, t: 3.05 })), null);
+  assert.ok(Math.abs(p50 - 2 * 35000 * 0.12 / 4.5 * 0.5) < 1e-9);
+  assert.equal(C.designPressure(pipe({ D: 4.26, t: 0.12 })), null);
 });
 
 test('unrated pipe cost is unchanged and a heavier wall costs more', () => {
-  assert.equal(C.cost('pipe', pipe({ L: 80, D: 14 })), Math.round(2 + 80 * (0.4 + 0.08 * 14)));
-  const thin = C.cost('pipe', pipe({ L: 200, D: 108.2, grade: 'b', t: 3.05 }));
-  const thick = C.cost('pipe', pipe({ L: 200, D: 108.2, grade: 'b', t: 4 }));
+  assert.equal(C.cost('pipe', pipe({ L: 80, D: mm(14) })), Math.round(2 + 80 * (0.4 + 0.08 * 14)));
+  const thin = C.cost('pipe', pipe({ L: 200, D: 4.26, grade: 'b', t: 0.12 }));
+  const thick = C.cost('pipe', pipe({ L: 200, D: 4.26, grade: 'b', t: 0.157 }));
   assert.ok(thick > thin);
 });
 
 test('an existing pipe is free until the player changes it', () => {
   const d = M.startingDesign(line);
   const before = M.designCost(d, C);
-  d.pipes.find(p => p.id === 'seg2').params.t = 4;
+  d.pipes.find(p => p.id === 'seg2').params.t = 0.157;
   assert.ok(M.designCost(d, C) > before + 1000);
 });
 
 test('Code Line: a straight connection overpressures the Class 3 section', () => {
   const d = M.startingDesign(line);
-  d.pipes.push({ id: 'p1', a: { c: 'cs', p: 'out' }, b: { c: 'hdr', p: 'w' }, params: { L: 5, D: 50 } });
+  d.pipes.push({ id: 'p1', a: { c: 'cs', p: 'out' }, b: { c: 'hdr', p: 'w' }, params: { L: 5, D: 2 } });
   const { net, res } = run(line, d);
   assert.ok(res[0].pass, 'flow should be met');
   assert.ok(res[1].pass, 'Class 1 section is fine at station pressure');
@@ -59,9 +60,9 @@ test('Code Line: a straight connection overpressures the Class 3 section', () =>
 
 test('Code Line: a fixed orifice fails once the customer shuts in', () => {
   const d = M.startingDesign(line);
-  d.components.push({ id: 'o1', type: 'orifice', x: 210, y: 240, params: { d: 17, Cd: 0.62 } });
-  d.pipes.push({ id: 'p1', a: { c: 'cs', p: 'out' }, b: { c: 'o1', p: 'in' }, params: { L: 2, D: 50 } },
-    { id: 'p2', a: { c: 'o1', p: 'out' }, b: { c: 'hdr', p: 'w' }, params: { L: 2, D: 50 } });
+  d.components.push({ id: 'o1', type: 'orifice', x: 210, y: 240, params: { d: mm(17), Cd: 0.62 } });
+  d.pipes.push({ id: 'p1', a: { c: 'cs', p: 'out' }, b: { c: 'o1', p: 'in' }, params: { L: 2, D: 2 } },
+    { id: 'p2', a: { c: 'o1', p: 'out' }, b: { c: 'hdr', p: 'w' }, params: { L: 2, D: 2 } });
   const { net, res } = run(line, d);
   assert.ok(!res[2].pass, 'line packs to station pressure with no flow');
   const ev = net.events.find(e => e.comp === 'seg2');
@@ -106,24 +107,24 @@ test('Pneumatic Test: a disc rated below the hold pressure ruptures during the t
 });
 
 test('Pneumatic Test: an undersized disc cannot keep up with the failed regulator', () => {
-  const { res } = ptVariant(d => { part(d, 'bd').params.d = 4; });
+  const { res } = ptVariant(d => { part(d, 'bd').params.d = mm(4); });
   assert.ok(!res[2].pass);
 });
 
 test('a standalone Pipe part can be rated and is checked like a drawn pipe', () => {
   const design = { gas: 'n2', components: [
     { id: 'sup', type: 'supply', params: { p: bar(80), T: degC(15) } },
-    { id: 'ln', type: 'line', params: { L: 50, D: 108.2, grade: 'b', t: 3.05, F: '0.5' } },
-    { id: 'v', type: 'valve', params: { d: 10, init: 'closed', tAct: 100 } }
+    { id: 'ln', type: 'line', params: { L: 50, D: 4.26, grade: 'b', t: 0.12, F: '0.5' } },
+    { id: 'v', type: 'valve', params: { Cv: 3, init: 'closed', tAct: 100 } }
   ], pipes: [
-    { id: 'a', a: { c: 'sup', p: 'out' }, b: { c: 'ln', p: 'in' }, params: { L: 1, D: 50 } },
-    { id: 'b', a: { c: 'ln', p: 'out' }, b: { c: 'v', p: 'in' }, params: { L: 1, D: 50 } }
+    { id: 'a', a: { c: 'sup', p: 'out' }, b: { c: 'ln', p: 'in' }, params: { L: 1, D: 2 } },
+    { id: 'b', a: { c: 'ln', p: 'out' }, b: { c: 'v', p: 'in' }, params: { L: 1, D: 2 } }
   ] };
   const net = new Network(design);
   net.advance(20, 0.1);
   const r = M.evaluate({ type: 'rated', probe: { id: 'ln' } }, net, true);
   assert.equal(r.status, 'fail', r.detail);
   assert.ok(net.events.some(e => e.comp === 'ln' && e.kind === 'overpressure'));
-  assert.ok(C.cost('line', Object.assign(C.defaults('line'), { L: 50, D: 108.2, grade: 'b', t: 4 })) >
-    C.cost('line', Object.assign(C.defaults('line'), { L: 50, D: 108.2, grade: 'b', t: 3.05 })));
+  assert.ok(C.cost('line', Object.assign(C.defaults('line'), { L: 50, D: 4.26, grade: 'b', t: 0.157 })) >
+    C.cost('line', Object.assign(C.defaults('line'), { L: 50, D: 4.26, grade: 'b', t: 0.12 })));
 });

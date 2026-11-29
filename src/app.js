@@ -628,6 +628,10 @@
       else if (st === 1) msg = 'All objectives met. Bring the cost down to ' + m.budget + ' or less for a second star.';
       else if (st === 2) msg = 'Two stars. Bring the cost down to ' + m.par + ' or less for the third.';
       else msg = 'Three stars: every objective met for ' + m.par + ' or less. Nicely engineered.';
+      var over = S.net ? S.net.events.filter(function (e) { return e.kind === 'overrated'; }) : [];
+      if (over.length) msg += ' ' + over.map(function (e) {
+        return tagOf(e.comp) + (e.type === 'regulator' ? ' passed more than its rated flow' : ' could not pass the flow within its rated capacity') + ' at ' + e.t.toFixed(1) + ' s';
+      }).join('; ') + ': size it for the flow it has to pass.';
       if (S.design.assisted) msg = 'The suggested design scores ' + st + (st === 1 ? ' star' : ' stars') + ', but it does not count toward your record. Reset to the starting diagram to earn stars with your own design.';
       p.appendChild(h('div', { class: 'result ' + (allPass ? 'win' : 'lose') }, '<div class="stars">' + starsStr(st) + '</div><div>' + msg + '</div>'));
     }
@@ -664,19 +668,20 @@
     var P = c.params || {};
     switch (c.type) {
       case 'supply': return num(P.p) + ' psia';
-      case 'tank': return num(P.V) + ' L';
+      case 'tank': return num(P.V) + ' ft³';
       case 'rack': return num(P.n) + ' × K bottle';
-      case 'orifice': case 'valve': case 'check': return 'Ø ' + num(P.d) + ' mm';
-      case 'regulator': return 'set ' + num(P.set) + ' psia';
-      case 'relief': return num(P.set) + ' psia, Ø ' + num(P.d) + ' mm';
-      case 'burst': return num(P.dp) + ' psid, Ø ' + num(P.d) + ' mm';
+      case 'orifice': case 'check': return 'Ø ' + num(P.d) + ' in';
+      case 'valve': return 'Cv ' + num(P.Cv);
+      case 'regulator': return 'set ' + num(P.set) + ' psia, Cv ' + num(P.Cv) + ', ' + num(P.qr) + ' scfm';
+      case 'relief': return num(P.set) + ' psia, ' + num(P.qr) + ' scfm';
+      case 'burst': return num(P.dp) + ' psid, Ø ' + num(P.d) + ' in';
       case 'cooler': return num(P.Tout) + ' °R out';
-      case 'line': return 'Ø ' + num(P.D) + ' mm × ' + num(P.L) + ' m';
+      case 'line': return 'Ø ' + num(P.D) + ' in × ' + num(P.L) + ' m';
       default: return '';
     }
   }
   function pipeSpec(P) {
-    return 'Ø ' + num(P.D) + ' mm × ' + num(P.L) + ' m' + (P.grade && P.grade !== 'none' && P.t ? ', ' + num(P.t) + ' mm wall' : '');
+    return 'Ø ' + num(P.D) + ' in × ' + num(P.L) + ' m' + (P.grade && P.grade !== 'none' && P.t ? ', ' + num(P.t) + ' in wall' : '');
   }
   function solutionDiagram(m) {
     var fig = h('figure', { class: 'sol-diagram' });
@@ -847,6 +852,17 @@
       f.appendChild(ctl);
       p.appendChild(f);
     });
+    if (type === 'valve' || type === 'regulator') {
+      var Pv = Object.assign(C.defaults(type), item.params), eq = C.cvEquivalent(Pv.Cv, Pv.xT);
+      p.appendChild(h('p', { class: 'small muted' }, 'Same choked flow as an orifice with C<sub>d</sub>A = ' + fmt(eq.CdA, 4) + ' in² (Ø ' + fmt(eq.d, 3) +
+        ' in at C<sub>d</sub> 0.8), for air or nitrogen' + (type === 'regulator' ? ' at full open' : '') + '.'));
+    }
+    if (type === 'regulator') p.appendChild(h('p', { class: 'small muted' }, 'Rated flow is a data-sheet limit, not a flow limit: if the regulator passes more for 0.2 s while it is regulating, the mission fails.'));
+    if (type === 'relief') {
+      var Pr = Object.assign(C.defaults(type), item.params), re = C.reliefEquivalent(Pr.qr, Pr.set);
+      p.appendChild(h('p', { class: 'small muted' }, 'Rated in scfm of air at 10 % overpressure (' + fmt(1.1 * Pr.set, 1) + ' psia inlet, ASME VIII): a flow area C<sub>d</sub>A = ' + fmt(re.CdA, 4) +
+        ' in² (Ø ' + fmt(re.d, 3) + ' in at C<sub>d</sub> 0.8). If its inlet climbs above ' + fmt(1.1 * Pr.set, 1) + ' psia for 0.2 s, the flow is past its rating and the mission fails.'));
+    }
     if (!isPipe && item.params.failOpenAt !== undefined) {
       p.appendChild(h('p', { class: 'small', style: 'color:var(--warn)' }, 'Scripted fault: this regulator fails wide open at ' + item.params.failOpenAt + ' s.'));
     }
@@ -1001,7 +1017,7 @@
   function renderGasModel(p, gasId) {
     var info = R.gasInfo(gasId), d = h('details', { class: 'eqbox' });
     d.appendChild(h('summary', null, 'Gas model, units & sources'));
-    d.appendChild(h('p', { class: 'small' }, 'Pressures are in psia (absolute), pressure differences in psi, temperatures in °R (°F + 459.67) and gas flow in scfm: standard cubic feet per minute at 14.696 psia and 60 °F (519.67 °R). Lengths stay in mm and m, volumes in L. The solver works in SI internally and converts at the edges.'));
+    d.appendChild(h('p', { class: 'small' }, 'Pressures are in psia (absolute), pressure differences in psi, temperatures in °R (°F + 459.67) and gas flow in scfm: standard cubic feet per minute at 14.696 psia and 60 °F (519.67 °R). Diameters and wall thicknesses are in inches, pipe lengths in m and volumes in ft³. Valves and regulators are sized by their flow coefficient Cv. The solver works in SI internally and converts at the edges.'));
     d.appendChild(h('h4', null, esc(info.name) + ' properties'));
     var ul = h('ul', { class: 'defaults' });
     info.rows.forEach(function (x) {
@@ -1179,6 +1195,19 @@
         net.events.filter(function (e) { return e.comp === sel.id && (e.kind === 'wideopen' || e.kind === 'unchoke') && e.t <= t; }).forEach(function (e) {
           row(e.kind === 'wideopen' ? 'Went wide open' : 'Unchoked', 'at ' + e.t.toFixed(1) + ' s, inlet ' + pTxt(e.p, 0));
         });
+        // data-sheet ratings: a regulator's rated flow, a relief valve's capacity at 110 % of set
+        if (L2.type === 'regulator') {
+          var qNow = U.kgsToScfm(Math.max(0, Fd), g.id), failedNow = L2.events.length && t >= L2.events[0];
+          row('Rated flow', fmt(qNow, qNow >= 100 ? 0 : 1) + ' of ' + fmt(L2.qr, 0) + ' scfm' + (failedNow ? ' <span class="badge">failed open</span>' :
+            qNow > L2.qr ? ' <span class="badge hot">over rating</span>' : ' <span class="badge ok">' + Math.round(100 * qNow / L2.qr) + ' %</span>'));
+        }
+        if (L2.type === 'relief') {
+          var pLim = 1.1 * L2.setP;
+          row('Rated capacity', fmt(L2.qr, 0) + ' scfm air, inlet limit ' + pTxt(pLim, 1) + (pin > pLim ? ' <span class="badge hot">over capacity</span>' : ' <span class="badge ok">within</span>'));
+        }
+        net.events.filter(function (e) { return e.comp === sel.id && e.kind === 'overrated' && e.t <= t; }).forEach(function (e) {
+          row('Past its rating', 'at ' + e.t.toFixed(1) + ' s');
+        });
         if (L2.type === 'burst') {
           var ev = net.events.filter(function (e) { return e.comp === sel.id; })[0];
           row('Disc', ev && ev.t <= t ? 'ruptured at ' + ev.t.toFixed(2) + ' s' : 'intact');
@@ -1194,7 +1223,7 @@
     var item = sel && (sel.kind === 'pipe' ? editor.pipe(sel.id) : editor.comp(sel.id));
     if (!item) { bar.hidden = true; return; }
     bar.hidden = false;
-    $('selName').textContent = sel.kind === 'pipe' ? 'Pipe (' + (item.params.D || 8) + ' mm, ' + (item.params.L || 1) + ' m)' : editor.displayName(item);
+    $('selName').textContent = sel.kind === 'pipe' ? 'Pipe (' + (item.params.D || C.defaults('pipe').D) + ' in, ' + (item.params.L || 1) + ' m)' : editor.displayName(item);
     $('selRotate').hidden = sel.kind === 'pipe' || !!item.locked || C.isSensor(item.type);
     $('selDelete').hidden = !!item.locked;
     $('selDelete').disabled = $('selRotate').disabled = S.running;

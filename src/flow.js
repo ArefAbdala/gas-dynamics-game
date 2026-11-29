@@ -5,6 +5,8 @@
  *               Real-gas effects enter through an effective isentropic exponent
  *               fitted so the choked flux equals the one found by integrating the
  *               real-gas isentrope (in the spirit of ISO 9300's real-gas C*).
+ *  cvFlow       valve rated by a flow coefficient Cv (ISA-75.01.01 / IEC 60534-2-1:
+ *               expansion factor Y, choked at x = F_gamma x_T).
  *  pipeFlux     compressible flow in a pipe with wall friction (isothermal pipe
  *               equation with acceleration term and friction choking; Darcy
  *               friction factor from Haaland or 64/Re).
@@ -127,6 +129,44 @@
     return pa > pb ? G : -G;
   }
 
+  /* ---------- flow coefficient Cv (ISA-75.01.01 / IEC 60534-2-1) ---------- */
+
+  // Compressible flow through a valve rated by Cv:
+  //   W = N6 Cv Y sqrt(x p1 rho1),  x = (p1 - p2) / p1,  Y = 1 - x / (3 Fg xT),
+  // x limited to Fg xT (choked, Y = 2/3), Fg = kappa / 1.4. US form: N6 = 63.3 for W in
+  // lb/h, p in psia, rho in lbm/ft^3. In SI (kg/s, Pa, kg/m^3) N6 becomes N6_SI.
+  var N6_US = 63.3;
+  var N6_SI = N6_US * 0.45359237 / 3600 / Math.sqrt(6894.757293168361 * 0.45359237 / Math.pow(0.3048, 3));
+  var X_LIN = 5e-4; // below this x the flow is a C1 quadratic, linear at x -> 0 (as psi above)
+
+  // phi(x) = Y sqrt(x), with x limited to xc = Fg xT.
+  function cvPhiRaw(x, xc) { var xe = Math.min(x, xc); return Math.sqrt(xe) * (1 - xe / (3 * xc)); }
+  function cvPhi(x, xc) {
+    if (x <= 0) return 0;
+    if (x >= X_LIN || xc <= X_LIN) return cvPhiRaw(x, xc);
+    var h = 1e-9, f0 = cvPhiRaw(X_LIN, xc), d0 = (cvPhiRaw(X_LIN + h, xc) - cvPhiRaw(X_LIN - h, xc)) / (2 * h);
+    var b = (d0 * X_LIN - f0) / (X_LIN * X_LIN), a = d0 - 2 * b * X_LIN;
+    return x * (a + b * x);
+  }
+  // Choked pressure-drop ratio Fg xT for the upstream gas.
+  function cvChokeX(kappa, xT) { return kappa / 1.4 * xT; }
+
+  // Signed mass flow (kg/s) per unit Cv from a to b. Upstream density rho1 = p1 / zrt.
+  function cvFlow(pa, pb, A, B, xT) {
+    if (pa === pb) return 0;
+    var up = upstream(pa, pb, A, B), pu = Math.max(pa, pb), pd = Math.min(pa, pb);
+    var W = N6_SI * pu / Math.sqrt(up.zrt) * cvPhi((pu - pd) / pu, cvChokeX(up.kappa, xT));
+    return pa > pb ? W : -W;
+  }
+
+  // Effective area C_dA (m^2) of an isentropic nozzle with the same choked flow as Cv:
+  //   C_dA psi*(kappa) = N6 Cv (2/3) sqrt(Fg xT).
+  function cvToArea(Cv, xT, kappa) {
+    kappa = kappa || 1.4;
+    return N6_SI * Cv * (2 / 3) * Math.sqrt(cvChokeX(kappa, xT)) / psiStar(kappa);
+  }
+  function areaToCv(CdA, xT, kappa) { return CdA / cvToArea(1, xT, kappa); }
+
   /* ---------- pipe friction ---------- */
 
   // Darcy friction factor: laminar 64/Re, turbulent Haaland, blended 2000-4000.
@@ -207,6 +247,7 @@
   var api = {
     psi: psi, psiStar: psiStar, criticalRatio: criticalRatio, realChoke: realChoke,
     kappaEff: kappaEff, kappaFromPsi: kappaFromPsi, orificeFlux: orificeFlux,
+    N6_US: N6_US, N6_SI: N6_SI, cvPhi: cvPhi, cvChokeX: cvChokeX, cvFlow: cvFlow, cvToArea: cvToArea, areaToCv: areaToCv,
     frictionFactor: frictionFactor, chokeRatio: chokeRatio, frictionFlux: frictionFlux, pipeFlux: pipeFlux
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
