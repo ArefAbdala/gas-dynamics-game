@@ -1,0 +1,133 @@
+/*
+ * ASME B31 code checks: the rules from the B31 study guide that a Manifold design can
+ * break and the solver can evaluate. The network logs each violation the moment it
+ * happens (an event with a `rule`); this module turns those events into warnings that
+ * name the code and paragraph, say what was violated and by how much, and explain the
+ * rule in plain words with the numbers put into its equation.
+ *
+ * Paragraph numbers are the ones the study guide gives. No Code text is reproduced.
+ *
+ *   b31.8-design    B31.8 para. 841.1.1      rated pipe above its design pressure
+ *   b31.8-temp      B31.8 Table 841.1.8-1    gas from a source above 250 degF fed into a rated pipe (T = 1.000 no longer holds)
+ *   b31.3-test-max  B31.3 para. 345.5.4      pneumatic leak test above 1.33 x design pressure
+ *   b31.3-test-min  B31.3 para. 345.5.4      pneumatic leak test below 1.1 x design pressure in the hold
+ */
+(function (root) {
+  'use strict';
+
+  var isNode = typeof module !== 'undefined' && module.exports;
+  var U = isNode ? require('./units.js') : root.GSUnits;
+  var Comp = isNode ? require('./components.js') : root.GSComponents;
+  var R = isNode ? require('./reference.js') : root.GSRef;
+  var al = R.tex.al, n = R.tex.n, u = R.tex.u;
+
+  var RULES = {
+    'b31.8-design': { code: 'ASME B31.8', para: 'para. 841.1.1', title: 'Pipe above its design pressure' },
+    'b31.8-temp': { code: 'ASME B31.8', para: 'Table 841.1.8-1', title: 'Gas above 250 °F in a rated pipe' },
+    'b31.3-test-max': { code: 'ASME B31.3', para: 'para. 345.5.4', title: 'Pneumatic test above 1.33 × design pressure' },
+    'b31.3-test-min': { code: 'ASME B31.3', para: 'para. 345.5.4', title: 'Pneumatic test below 1.1 × design pressure' }
+  };
+
+  function f(v, d) { return R.fmt(v, d || 4); }
+  function psi(pa) { return pa / U.PSI; }
+  function pct(over, limit) { return f(100 * over / limit, 3) + ' %'; }
+
+  // The design part or pipe behind an event: its parameters and a name for it.
+  function partOf(design, id) {
+    var x = null;
+    (design.components || []).concat(design.pipes || []).forEach(function (c) { if (c.id === id) x = c; });
+    return x;
+  }
+  function nameOf(design, id) {
+    var x = partOf(design, id);
+    if (!x) return id;
+    if (x.name) return x.name;
+    if (x.a && x.b) {
+      var a = partOf(design, x.a.c), b = partOf(design, x.b.c);
+      return 'Pipe from ' + ((a && a.name) || x.a.c) + ' to ' + ((b && b.name) || x.b.c);
+    }
+    return (Comp.CATALOG[x.type] && Comp.CATALOG[x.type].label) || id;
+  }
+  function pipeParams(design, id) {
+    var x = partOf(design, id);
+    if (!x) return null;
+    return Object.assign(Comp.defaults(x.a ? 'pipe' : x.type), x.params || {});
+  }
+  function classOf(F) {
+    return { '0.8': 'Location Class 1 Division 1', '0.72': 'Location Class 1 Division 2', '0.6': 'Location Class 2',
+      '0.5': 'Location Class 3', '0.4': 'Location Class 4' }[String(F)] || 'design factor ' + F;
+  }
+
+  // One warning per violation, in the order they happened.
+  function violations(net) {
+    var design = net.system || { components: [], pipes: [] };
+    var out = [];
+    (net.events || []).forEach(function (e) {
+      if (!e.rule || !RULES[e.rule]) return;
+      var rule = RULES[e.rule], w = { rule: e.rule, code: rule.code, para: rule.para, title: rule.title, t: e.t, comp: e.comp, name: nameOf(design, e.comp) };
+      var li, L;
+      if (e.rule === 'b31.8-design' || e.rule === 'b31.8-temp') {
+        li = net.pipeLink[e.comp] !== undefined ? net.pipeLink[e.comp] : net.compLink[e.comp];
+        L = net.links[li];
+      }
+      if (e.rule === 'b31.8-design') {
+        var P = pipeParams(design, e.comp), S = Comp.GRADES[P.grade].smys, tIn = P.t, OD = P.D + 2 * P.t; // inches
+        var lim = psi(L.pDesign), peak = psi(L.pMax - net.pamb), over = peak - lim;
+        w.limit = lim; w.peak = peak; w.over = over; w.unit = 'psig';
+        w.what = w.name + ' reached ' + f(peak) + ' psig at its worst against a design pressure of ' + f(lim) + ' psig: ' +
+          f(over, 3) + ' psi (' + pct(over, lim) + ') over. It first went over at ' + e.t.toFixed(1) + ' s.';
+        w.explain = 'B31.8 rates steel gas pipe by its design pressure, P = (2St/D) × F × E × T, where S is the specified minimum yield strength, ' +
+          't the wall thickness, D the outside diameter, F the design factor of the location class, E the longitudinal joint factor and T the temperature derating factor. ' +
+          'This pipe is ' + Comp.GRADES[P.grade].label.replace(/ \(.*\)/, '') + ', ' + f(tIn, 3) + ' in. wall, ' + f(OD, 4) + ' in. outside diameter, in ' + classOf(P.F) +
+          ' (F = ' + P.F + '), with E = 1 and T = 1. The pressure inside it must never go above that rating. Hold the pressure feeding it at or below the rating ' +
+          '(a regulator locks up at its set pressure; a fixed restriction lowers the pressure only while gas flows), or give the pipe a heavier wall or a stronger grade.';
+        w.tex = al('P&=\\frac{2\\,S\\,t}{D_o}\\,F\\,E\\,T', '&=\\frac{2\\times' + n(S) + '\\times' + n(tIn, 4) + '}{' + n(OD, 4) + '}\\times' + P.F,
+          '&=' + n(lim) + u('psig'), 'p_{\\max}&=' + n(peak) + u('psig'), '&=P+' + n(over, 3) + u('psi'));
+      } else if (e.rule === 'b31.8-temp') {
+        var TL = U.kToR(e.limit), Tp = U.kToR(e.value), dT = Tp - TL, src = nameOf(design, e.source);
+        w.limit = TL; w.peak = Tp; w.over = dT; w.unit = '°R'; w.source = e.source;
+        w.what = w.name + ' carries gas from ' + src + ' at ' + f(Tp) + ' °R (' + f(U.rToF(Tp), 4) + ' °F), ' + f(dT, 3) + ' °R above the 709.67 °R (250 °F) ' +
+          'its rating assumes. The gas first flowed through it at ' + e.t.toFixed(1) + ' s.';
+        w.explain = 'B31.8 lowers the design pressure of steel pipe above 250 °F with the temperature derating factor T, which is 1.000 only at 250 °F and below. ' +
+          'Manifold rates every pipe with T = 1, so no gas hotter than 250 °F (709.67 °R) may be fed into a rated pipe; with hotter gas its real design pressure is lower than the one shown. ' +
+          'Bring the source down to 250 °F or less, or put a heat exchanger between it and the pipe.';
+        w.tex = al('T&=1.000\\ \\text{at}\\ T_g\\le 709.67\\,{}^{\\circ}\\mathrm{R}', 'T_g&=' + n(Tp) + '\\,{}^{\\circ}\\mathrm{R}', '&=709.67+' + n(dT, 3) + '\\,{}^{\\circ}\\mathrm{R}');
+      } else {
+        var ct = net.codeTest, Pd = psi(ct.design), hiG = ct.hi * Pd, loG = ct.lo * Pd, atm = U.P_ATM_PSIA;
+        var win = 'B31.3 lets a system be leak tested with gas instead of water at no less than ' + ct.lo + ' times its design pressure and no more than ' + ct.hi +
+          ' times, with extra precautions, because a gas charge stores far more energy than water. ' + w.name + ' is designed for ' + f(Pd) + ' psig, so the test window is ' +
+          f(loG) + ' to ' + f(hiG) + ' psig (' + f(loG + atm) + ' to ' + f(hiG + atm) + ' psia). Design and test pressures are gauge; the regulator is set in psia.';
+        if (e.rule === 'b31.3-test-max') {
+          var pk = psi(ct.pMax), ov = pk - hiG;
+          w.limit = hiG; w.peak = pk; w.over = ov; w.unit = 'psig';
+          w.what = w.name + ' reached ' + f(pk) + ' psig (' + f(pk + atm) + ' psia) against the ' + f(hiG) + ' psig upper limit: ' + f(ov, 3) + ' psi (' + pct(ov, hiG) +
+            ') over. It first went over at ' + e.t.toFixed(1) + ' s.';
+          w.explain = win + ' Set the regulator inside the window and protect the part against a failed-open regulator with a relief device that opens below the upper limit.';
+          w.tex = al('p_{\\max}&=' + ct.hi + '\\,P_d', '&=' + ct.hi + '\\times' + n(Pd) + '=' + n(hiG) + u('psig'), 'p_{\\text{peak}}&=' + n(pk) + u('psig'), '&=p_{\\max}+' + n(ov, 3) + u('psi'));
+        } else {
+          var lo = psi(ct.holdMin), sh = loG - lo;
+          w.limit = loG; w.peak = lo; w.over = sh; w.unit = 'psig';
+          w.what = w.name + ' fell to ' + f(lo) + ' psig (' + f(lo + atm) + ' psia) during the hold, from ' + ct.from + ' s to ' + ct.to + ' s, against the ' + f(loG) +
+            ' psig lower limit: ' + f(sh, 3) + ' psi (' + pct(sh, loG) + ') short. It first fell below at ' + e.t.toFixed(1) + ' s.';
+          w.explain = win + ' A test below the window does not prove the part at the pressure the code asks for. Bring it up to at least ' + f(loG) + ' psig before the hold starts and keep it there.';
+          w.tex = al('p_{\\min}&=' + ct.lo + '\\,P_d', '&=' + ct.lo + '\\times' + n(Pd) + '=' + n(loG) + u('psig'), 'p_{\\text{low}}&=' + n(lo) + u('psig'), '&=p_{\\min}-' + n(sh, 3) + u('psi'));
+        }
+      }
+      w.label = w.code + ' ' + w.para + ': ' + w.title;
+      out.push(w);
+    });
+    return out;
+  }
+
+  // Do the B31 checks apply to this design? They do whenever a pipe is rated or the
+  // design is under a code pressure test.
+  function applies(design) {
+    if (design.test) return true;
+    var rated = function (x) { return (x.a ? true : x.type === 'line') && Comp.isRated(Object.assign(Comp.defaults(x.a ? 'pipe' : 'line'), x.params || {})); };
+    return (design.pipes || []).some(rated) || (design.components || []).some(function (c) { return c.type === 'line' && rated(c); });
+  }
+
+  var api = { RULES: RULES, violations: violations, applies: applies };
+  if (isNode) module.exports = api;
+  else root.GSCodes = api;
+})(this);

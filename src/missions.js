@@ -12,6 +12,8 @@
  *   rated  a B31-rated pipe stays within its design pressure
  *   ratings every regulator and relief valve stays within its data-sheet rating
  *           (added to each mission that has, or offers, either part)
+ *   code   no ASME B31 code violation (src/codes.js) during the test; added by
+ *          objectivesFor() whenever the B31 checks apply to the design
  */
 (function (root) {
   'use strict';
@@ -19,6 +21,7 @@
   var U = (typeof module !== 'undefined' && module.exports) ? require('./units.js') : root.GSUnits;
   var Comp = (typeof module !== 'undefined' && module.exports) ? require('./components.js') : root.GSComponents;
   var Flow = (typeof module !== 'undefined' && module.exports) ? require('./flow.js') : root.GSFlow;
+  var Codes = (typeof module !== 'undefined' && module.exports) ? require('./codes.js') : root.GSCodes;
 
   var MISSIONS = [
     {
@@ -281,6 +284,9 @@
       brief: 'A new process spool, designed for 150 psig under ASME B31.3, has to be leak tested with nitrogen. Bring it into the pneumatic test window, 165 to 199.5 psig (179.7 to 214.2 psia), and hold it there. The test regulator has a worn seat and will fail wide open at 240 s: make sure the spool never goes above 199.5 psig (214.2 psia).',
       concept: 'B31.3 lets a system be leak tested with gas instead of water, at no less than 1.1 times its design pressure and no more than 1.33 times, with extra precautions. Those precautions matter because a gas test stores far more energy than a water test: gas is compressible, so the spool holds a charge that a rupture would release at once. Watch your units too. Design and test pressures are gauge (psig), the regulator is set in psia, and a burst disc ruptures on the pressure difference across it, which here is the gauge pressure in the spool.',
       ref: { label: 'B31.3 study notes: fluid service and leak tests', url: 'https://arefabdala.github.io/ASME-B31/study/b31-3-b31-12/' },
+      // B31.3 para. 345.5.4 pneumatic leak test of the spool: 1.1 to 1.33 x its 150 psig design
+      // pressure, checked every step by the network (never above; not below during the hold).
+      test: { c: 'spool', code: 'B31.3', design: 150, lo: 1.1, hi: 1.33, from: 120, to: 235 },
       hints: [
         'Convert first: add 14.7 psi, so 165 to 199.5 psig is 179.7 to 214.2 psia. Where should the regulator lock up?',
         'When the regulator fails open, the spool climbs fast. A burst disc to atmosphere has to rupture above the hold pressure but below the 1.33 limit.',
@@ -368,6 +374,7 @@
     // units: 'us' marks the parameters as psia / degR, and sizes: 'in-ft3' marks diameters as inches and volumes as ft3
     // (valves and regulators by Cv), so a saved copy is never converted again
     var d = { gas: m.gas, duration: m.duration, units: 'us', sizes: 'in-ft3', components: clone(m.components), pipes: clone(m.pipes) };
+    if (m.test) d.test = clone(m.test);
     // pipes already in the ground are paid for only if the player changes them
     d.pipes.forEach(function (x) { if (x.existing) x.orig = clone(x.params); });
     return d;
@@ -451,6 +458,17 @@
     }
     if (obj.type === 'choked') return evalChoked(obj, net, final, r);
     if (obj.type === 'ratings') return evalRatings(net, final, r);
+    if (obj.type === 'code') {
+      var vs = Codes.violations(net);
+      if (vs.length) {
+        r.status = 'fail';
+        r.detail = vs.length + (vs.length === 1 ? ' violation: ' : ' violations, first: ') + vs[0].code + ' ' + vs[0].para + ', ' + vs[0].name + ' at ' + vs[0].t.toFixed(1) + ' s';
+        return r;
+      }
+      r.detail = 'None so far';
+      if (final) { r.pass = true; r.status = 'pass'; r.detail = 'None'; }
+      return r;
+    }
     var t = net.history.t, v = probeSeries(net, obj.probe), u = UNITS[obj.probe.qty];
     if (!v) { r.status = 'fail'; r.detail = 'Probe not found'; return r; }
     var tNow = t[t.length - 1];
@@ -546,6 +564,15 @@
     return r;
   }
 
+  // The objectives a run of `design` is scored on: the mission's own, plus "no B31 code
+  // violations" whenever the B31 checks apply (a rated pipe, or a code pressure test).
+  var CODE_OBJECTIVE = { type: 'code', label: 'No ASME B31 code violations (see Code check)', probe: {} };
+  function objectivesFor(m, design) {
+    var list = (m.objectives || []).slice();
+    if (!m.sandbox && Codes.applies(design)) list.push(CODE_OBJECTIVE);
+    return list;
+  }
+
   function sameParams(a, b) {
     return Object.keys(a).concat(Object.keys(b)).every(function (k) { return a[k] === b[k]; });
   }
@@ -598,7 +625,9 @@
       var fixed = U.repairDesign(d);         // converted a second time by mistake: undo it
       if (Comp.toInches(d)) fixed = true;    // saved with sizes in mm: to inches and Cv, once
       // a repaired design or a changed mission takes the mission's own fixed parts and keeps the player's
-      return saved.sig === signature(m) && !fixed ? d : mergeDesign(m, d);
+      d = saved.sig === signature(m) && !fixed ? d : mergeDesign(m, d);
+      if (m.test) d.test = clone(m.test); else delete d.test; // the test spec is the mission's, never a saved copy
+      return d;
     }
     if (old && old.design && old.design.components) {
       var od = U.migrateDesign(old.design);
@@ -612,7 +641,7 @@
 
   var api = { mergeDesign: mergeDesign, signature: signature, restoreDesign: restoreDesign, MISSIONS: MISSIONS, SANDBOX: SANDBOX, startingDesign: startingDesign, solvedDesign: solvedDesign,
     clearedDesign: clearedDesign, removableCount: removableCount,
-    evaluate: evaluate, probeSeries: probeSeries, toDisplay: toDisplay, UNITS: UNITS, designCost: designCost, stars: stars };
+    evaluate: evaluate, objectivesFor: objectivesFor, probeSeries: probeSeries, toDisplay: toDisplay, UNITS: UNITS, designCost: designCost, stars: stars };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GSMissions = api;
 })(this);

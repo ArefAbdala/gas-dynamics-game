@@ -14,7 +14,7 @@ const R = require('../src/reference.js');
 function run(m, d) {
   const net = new Network(d);
   net.advance(m.duration, m.duration / 300);
-  const res = m.objectives.map(o => M.evaluate(o, net, true));
+  const res = M.objectivesFor(m, d).map(o => M.evaluate(o, net, true));
   return { net, res, stars: M.stars(m, res, M.designCost(d, C)) };
 }
 
