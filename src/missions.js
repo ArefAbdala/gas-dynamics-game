@@ -9,7 +9,8 @@
  *   limit  value never goes above max (or below min) during the whole test
  *   final  value at the end of the test is >= min (and/or <= max)
  *   choked a restriction (probe.id) stays choked for from <= t <= to
- *   rated  a B31-rated pipe stays within its design pressure
+ *   rated  a B31-rated pipe stays within its design pressure, and within the B31.8
+ *          para. 845.4.1 buildup once a regulator has failed open
  *   ratings every regulator and relief valve stays within its data-sheet rating
  *           (added to each mission that has, or offers, either part)
  *   code   no ASME B31 code violation (src/codes.js) during the test; added by
@@ -234,19 +235,20 @@
       }
     },
     {
-      id: 'code-line', title: 'Code Line', gas: 'n2', duration: 260,
-      brief: 'A 600 m steel line runs from the compressor station to a customer. A housing estate has gone up beside its last 200 m, so that section is now Location Class 3 under ASME B31.8 and its design pressure has fallen below the station\'s 1160 psia. Reconnect the station so the customer still gets at least 2500 scfm, and keep both sections within their design pressure, also after the customer shuts its valve at 200 s. (Manifold has no natural gas yet, so nitrogen stands in.)',
-      concept: 'B31.8 gives the design pressure of steel gas pipe as P = (2 S t / D) × F × E × T, where S is the specified minimum yield strength, t the wall thickness and D the outside diameter. Here E and T are both 1 (seamless pipe, at or below 250 °F). With S in psi the result is in psig. The design factor F falls as more people live near the line: 0.72 in open country (Class 1 Division 2), 0.50 in suburban Class 3. When the class along a line changes, the operator lowers the operating pressure or replaces that section with heavier pipe. A fixed restriction lowers the pressure only while gas flows: once the customer stops drawing, the line packs up to full station pressure. A regulator locks up at its set pressure, so it holds the limit with no flow at all.',
+      id: 'code-line', title: 'Code Line', gas: 'n2', duration: 320,
+      brief: 'A 600 m steel line runs from the compressor station to a customer. A housing estate has gone up beside its last 200 m, so that section is now Location Class 3 under ASME B31.8 and its design pressure has fallen below the station\'s 1160 psia. Connect the station regulator to the line and set it so the customer still gets at least 2500 scfm and both sections stay within their design pressure, also after the customer shuts its valve at 200 s. The regulator is old and will fail wide open at 240 s. B31.8 para. 845 then needs relief or pressure-limiting devices that keep each section within its allowed buildup: for the Class 3 section, its design pressure plus 10 %. (Manifold has no natural gas yet, so nitrogen stands in.)',
+      concept: 'B31.8 gives the design pressure of steel gas pipe as P = (2 S t / D) × F × E × T, where S is the specified minimum yield strength, t the wall thickness and D the outside diameter. Here E and T are both 1 (seamless pipe, at or below 250 °F). With S in psi the result is in psig. The design factor F falls as more people live near the line: 0.72 in open country (Class 1 Division 2), 0.50 in suburban Class 3. When the class along a line changes, the operator lowers the operating pressure or replaces that section with heavier pipe. A regulator locks up at its set pressure, so it holds the limit with no flow at all. But a regulator can fail wide open, and a section whose MAOP is now below what the station can deliver must then be protected (para. 854.3): every line that a failed pressure control could overpressure needs a relief valve, or a second (monitor) regulator in series that takes over if one stays wide open (paras. 845.1, 845.2.1 and 845.4.2). During that upset the pressure may build up a little: for pipe at or below 72 % of SMYS, to the lesser of the MAOP plus 10 % and the pressure for a hoop stress of 75 % of SMYS; above 72 %, to the MAOP plus 4 % (para. 845.4.1).',
       ref: { label: 'B31.8 study notes: location classes and the design formula', url: 'https://arefabdala.github.io/ASME-B31/study/b31-8/' },
       hints: [
         'Select each line section and read its design pressure. Which one sets the limit now?',
-        'Design pressures are gauge (psig), and regulator set points are absolute (psia): add 14.7 psi. The regulator must lock up at or below the weakest section\'s limit.',
-        'A regulator droops as flow rises, so set it too low and the customer goes short. Relaying the Class 3 section with a heavier wall also works. Compare the cost.'
+        'Design pressures are gauge (psig), and regulator set points are absolute (psia): add 14.7 psi. The regulator must lock up at or below the weakest section\'s limit. It droops as flow rises, so set it too low and the customer goes short.',
+        'Run it once without protection and put a flow meter on the station regulator to read its failed-open flow. A relief valve set just above the lock-up pressure must pass that flow while fully open (10 % over set) below the allowed buildup. A monitor regulator, or a heavier wall on the Class 3 section, also works. Compare the cost.'
       ],
-      parts: ['line', 'regulator', 'relief', 'orifice', 'valve', 'check', 'junction'],
-      budget: 4200, par: 375,
+      parts: ['line', 'regulator', 'relief', 'orifice', 'valve', 'check', 'junction', 'vent'],
+      budget: 4200, par: 125,
       components: [
         { id: 'cs', type: 'supply', name: 'Compressor station', x: 100, y: 240, locked: true, params: { p: 1160, T: 519 } },
+        { id: 'sreg', type: 'regulator', name: 'Station regulator', x: 210, y: 240, locked: true, editable: ['set'], params: { set: 1145, Cv: 13, xT: 0.72, droop: 5, qr: 10000, failOpenAt: 240 } },
         { id: 'hdr', type: 'junction', name: 'Line inlet', x: 320, y: 240, locked: true, params: {} },
         { id: 'mp', type: 'junction', name: 'Estate boundary', x: 520, y: 240, locked: true, params: {} },
         { id: 'cust', type: 'valve', name: 'Customer valve', x: 700, y: 240, locked: true, params: { Cv: 5.5, xT: 0.72, init: 'open', tAct: 200, stroke: 2 } },
@@ -256,6 +258,7 @@
         { id: 'FM-1', type: 'fm', name: 'FM-1', x: 700, y: 130, locked: true, at: { c: 'cust' }, params: {} }
       ],
       pipes: [
+        { id: 'feed', a: { c: 'cs', p: 'out' }, b: { c: 'sreg', p: 'in' }, locked: true, params: { L: 2, D: 2 } },
         { id: 'seg1', a: { c: 'hdr', p: 'e' }, b: { c: 'mp', p: 'w' }, locked: true, existing: true, editable: ['grade', 't'],
           params: { L: 400, D: 4.26, eps: 0.0018, K: 0.5, grade: 'b', t: 0.12, F: '0.72' } },
         { id: 'seg2', a: { c: 'mp', p: 'e' }, b: { c: 'cust', p: 'in' }, locked: true, existing: true, editable: ['grade', 't'],
@@ -264,39 +267,45 @@
       ],
       objectives: [
         { type: 'band', label: 'FM-1 (customer valve) at least 2500 scfm from 150 s to 199 s', probe: { id: 'FM-1', qty: 'mdot' }, min: 2500, max: 9000, from: 150, to: 199 },
-        { type: 'rated', label: 'Pipe from Line inlet to Estate boundary (Class 1) within its design pressure', probe: { id: 'seg1' } },
-        { type: 'rated', label: 'Pipe from Estate boundary to Customer valve (Class 3) within its design pressure', probe: { id: 'seg2' } }
+        { type: 'rated', label: 'Pipe from Line inlet to Estate boundary (Class 1) within its design pressure, and its allowed buildup after the regulator fails', probe: { id: 'seg1' } },
+        { type: 'rated', label: 'Pipe from Estate boundary to Customer valve (Class 3) within its design pressure, and its allowed buildup after the regulator fails', probe: { id: 'seg2' } }
       ],
       solution: {
-        components: [{ id: 'r1', type: 'regulator', x: 210, y: 240, params: { set: 925, Cv: 13, xT: 0.72, droop: 5, qr: 10000 } }],
-        pipes: [{ id: 'p1', a: { c: 'cs', p: 'out' }, b: { c: 'r1', p: 'in' }, params: { L: 2, D: 2 } },
-          { id: 'p2', a: { c: 'r1', p: 'out' }, b: { c: 'hdr', p: 'w' }, params: { L: 2, D: 2 } }]
+        components: [{ id: 'rv', type: 'relief', x: 420, y: 90, params: { set: 940, qr: 7000 } },
+          { id: 'v1', type: 'vent', x: 560, y: 90, params: { p: 14.696 } }],
+        pipes: [{ id: 'p1', a: { c: 'sreg', p: 'out' }, b: { c: 'hdr', p: 'w' }, params: { L: 2, D: 2 } },
+          { id: 'p2', a: { c: 'hdr', p: 'n' }, b: { c: 'rv', p: 'in' }, params: { L: 1, D: 3 } },
+          { id: 'p3', a: { c: 'rv', p: 'out' }, b: { c: 'v1', p: 'in' }, params: { L: 1, D: 4 } }],
+        edits: { sreg: { set: 925 } }
       },
-      // The other fix B31.8 allows: relay the Class 3 section with a heavier wall. It works but costs far more.
+      // The other fix B31.8 allows: relay the Class 3 section with a heavier wall, good for the
+      // full station pressure, so a failed regulator cannot overpressure it. It works but costs far more.
       altSolution: {
         components: [],
-        pipes: [{ id: 'p1', a: { c: 'cs', p: 'out' }, b: { c: 'hdr', p: 'w' }, params: { L: 5, D: 2 } }],
+        pipes: [{ id: 'p1', a: { c: 'sreg', p: 'out' }, b: { c: 'hdr', p: 'w' }, params: { L: 2, D: 2 } }],
         edits: { seg2: { t: 0.157 } }
       }
     },
     {
-      id: 'pneumatic-test', title: 'Pneumatic Test', gas: 'n2', duration: 300,
-      brief: 'A new process spool, designed for 150 psig under ASME B31.3, has to be leak tested with nitrogen. Bring it into the pneumatic test window, 165 to 199.5 psig (179.7 to 214.2 psia), and hold it there. The test regulator has a worn seat and will fail wide open at 240 s: make sure the spool never goes above 199.5 psig (214.2 psia).',
-      concept: 'B31.3 lets a system be leak tested with gas instead of water, at no less than 1.1 times its design pressure and no more than 1.33 times, with extra precautions. Those precautions matter because a gas test stores far more energy than a water test: gas is compressible, so the spool holds a charge that a rupture would release at once. Watch your units too. Design and test pressures are gauge (psig), the regulator is set in psia, and a burst disc ruptures on the pressure difference across it, which here is the gauge pressure in the spool.',
+      id: 'pneumatic-test', title: 'Pneumatic Test', gas: 'n2', duration: 900,
+      brief: 'A new process spool, designed for 150 psig under ASME B31.3, has to be leak tested with nitrogen. Bring it into the pneumatic test window, 165 to 199.5 psig (179.7 to 214.2 psia), and hold it there for the 10 minutes B31.3 asks for before the leak examination, from 120 s to 720 s. The test regulator has a worn seat and will fail wide open at 780 s: make sure the spool never goes above 199.5 psig (214.2 psia), and that the relief device on it is set no higher than B31.3 allows for the pressure you test at.',
+      concept: 'B31.3 lets a system be leak tested with gas instead of water, at no less than 1.1 times its design pressure and no more than 1.33 times, with extra precautions: the test pressure is held for at least 10 minutes before the joints are examined (para. 345.2.2(a)), and a pressure relief device protects the system, set no higher than the test pressure plus the lesser of 50 psi and 10 % of it (para. 345.5.2). Those precautions matter because a gas test stores far more energy than a water test: gas is compressible, so the spool holds a charge that a rupture would release at once. Watch your units too. Design and test pressures are gauge (psig), the regulator is set in psia, and a burst disc ruptures on the pressure difference across it, which here is the gauge pressure in the spool.',
       ref: { label: 'B31.3 study notes: fluid service and leak tests', url: 'https://arefabdala.github.io/ASME-B31/study/b31-3-b31-12/' },
       // B31.3 para. 345.5.4 pneumatic leak test of the spool: 1.1 to 1.33 x its 150 psig design
       // pressure, checked every step by the network (never above; not below during the hold).
-      test: { c: 'spool', code: 'B31.3', design: 150, lo: 1.1, hi: 1.33, from: 120, to: 235 },
+      // The hold is 600 s, the 10 minutes of para. 345.2.2(a). When it ends, every relief
+      // device on the spool is checked against para. 345.5.2 for the pressure actually held.
+      test: { c: 'spool', code: 'B31.3', design: 150, lo: 1.1, hi: 1.33, from: 120, to: 720 },
       hints: [
         'Convert first: add 14.7 psi, so 165 to 199.5 psig is 179.7 to 214.2 psia. Where should the regulator lock up?',
-        'When the regulator fails open, the spool climbs fast. A burst disc to atmosphere has to rupture above the hold pressure but below the 1.33 limit.',
+        'When the regulator fails open, the spool climbs fast. A burst disc to atmosphere has to rupture above the hold pressure but below the 1.33 limit, and B31.3 also caps it at the test pressure plus the lesser of 50 psi and 10 %: about 17 psi above a 175 psig test.',
         'Once it ruptures, the disc must pass more than the failed regulator delivers. Read that flow from a run without protection. The pipes to and from the disc count too: a thin vent line chokes it.'
       ],
       parts: ['line', 'burst', 'relief', 'valve', 'orifice', 'check', 'junction', 'vent'],
       budget: 120, par: 45,
       components: [
         { id: 'cart', type: 'supply', name: 'N₂ test cart', x: 100, y: 240, locked: true, params: { p: 3000, T: 528 } },
-        { id: 'reg', type: 'regulator', name: 'Test regulator', x: 280, y: 240, locked: true, editable: ['set'], params: { set: 115, Cv: 0.2, xT: 0.72, droop: 5, qr: 200, failOpenAt: 240 } },
+        { id: 'reg', type: 'regulator', name: 'Test regulator', x: 280, y: 240, locked: true, editable: ['set'], params: { set: 115, Cv: 0.2, xT: 0.72, droop: 5, qr: 200, failOpenAt: 780 } },
         { id: 'spool', type: 'tank', name: 'Spool under test', x: 520, y: 240, locked: true, params: { V: 14.13, p0: 14.696, T0: 528, mawp: 214.2, heat: 'natural' } },
         { id: 'PT-1', type: 'pt', name: 'PT-1', x: 660, y: 150, locked: true, at: { c: 'spool' }, params: {} }
       ],
@@ -306,7 +315,7 @@
       ],
       objectives: [
         { type: 'reach', label: 'PT-1 (spool) reaches 179.7 psia (165 psig, 1.1 × design) within 120 s', probe: { id: 'PT-1', qty: 'p' }, min: 179.7, by: 120 },
-        { type: 'band', label: 'PT-1 (spool) held at 179.7 to 214.2 psia (165 to 199.5 psig) from 120 s to 235 s', probe: { id: 'PT-1', qty: 'p' }, min: 179.7, max: 214.2, from: 120, to: 235 },
+        { type: 'band', label: 'PT-1 (spool) held at 179.7 to 214.2 psia (165 to 199.5 psig) from 120 s to 720 s (10 min)', probe: { id: 'PT-1', qty: 'p' }, min: 179.7, max: 214.2, from: 120, to: 720 },
         { type: 'limit', label: 'PT-1 (spool) never above 214.2 psia (199.5 psig, 1.33 × design)', probe: { id: 'PT-1', qty: 'p' }, max: 214.2 }
       ],
       solution: {
@@ -450,9 +459,17 @@
       var L = li === undefined ? null : net.links[li];
       if (!L) { r.status = 'fail'; r.detail = 'Pipe not found'; return r; }
       if (L.pDesign === undefined) { r.status = 'fail'; r.detail = 'This pipe has no material, so it has no design pressure'; return r; }
-      var peak = U.paToPsia(L.pMax - net.pamb), limit = U.paToPsia(L.pDesign);
+      // normal running: the design pressure; after a pressure control failure: the B31.8
+      // para. 845.4.1 buildup the relief or pressure-limiting devices must hold it to
+      var peak = U.paToPsia(L.pMaxN - net.pamb), limit = U.paToPsia(L.pDesign);
       r.detail = 'Peak ' + fmt(peak) + ' psig, design pressure ' + fmt(limit) + ' psig (' + fmt(limit + U.P_ATM_PSIA) + ' psia)';
-      if (peak > limit) { r.status = 'fail'; return r; }
+      var bad = peak > limit;
+      if (L.pMaxU > -Infinity) {
+        var pu = U.paToPsia(L.pMaxU - net.pamb), lu = U.paToPsia(L.pBuildup);
+        r.detail += '; after the regulator failed, peak ' + fmt(pu) + ' psig, allowed ' + fmt(lu) + ' psig';
+        if (pu > lu) bad = true;
+      }
+      if (bad) { r.status = 'fail'; return r; }
       if (final) { r.pass = true; r.status = 'pass'; }
       return r;
     }
@@ -641,7 +658,7 @@
 
   var api = { mergeDesign: mergeDesign, signature: signature, restoreDesign: restoreDesign, MISSIONS: MISSIONS, SANDBOX: SANDBOX, startingDesign: startingDesign, solvedDesign: solvedDesign,
     clearedDesign: clearedDesign, removableCount: removableCount,
-    evaluate: evaluate, objectivesFor: objectivesFor, probeSeries: probeSeries, toDisplay: toDisplay, UNITS: UNITS, designCost: designCost, stars: stars };
+    evaluate: evaluate, objectivesFor: objectivesFor, probeSeries: probeSeries, probeExtremes: probeExtremes, toDisplay: toDisplay, UNITS: UNITS, designCost: designCost, stars: stars };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GSMissions = api;
 })(this);

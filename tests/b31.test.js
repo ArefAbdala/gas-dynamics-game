@@ -48,9 +48,9 @@ test('an existing pipe is free until the player changes it', () => {
   assert.ok(M.designCost(d, C) > before + 1000);
 });
 
-test('Code Line: a straight connection overpressures the Class 3 section', () => {
+test('Code Line: the station regulator left at 1145 psia overpressures the Class 3 section', () => {
   const d = M.startingDesign(line);
-  d.pipes.push({ id: 'p1', a: { c: 'cs', p: 'out' }, b: { c: 'hdr', p: 'w' }, params: { L: 5, D: 2 } });
+  d.pipes.push({ id: 'p1', a: { c: 'sreg', p: 'out' }, b: { c: 'hdr', p: 'w' }, params: { L: 2, D: 2 } });
   const { net, res } = run(line, d);
   assert.ok(res[0].pass, 'flow should be met');
   assert.ok(res[1].pass, 'Class 1 section is fine at station pressure');
@@ -58,15 +58,34 @@ test('Code Line: a straight connection overpressures the Class 3 section', () =>
   assert.ok(net.events.some(e => e.comp === 'seg2' && e.kind === 'overpressure'));
 });
 
-test('Code Line: a fixed orifice fails once the customer shuts in', () => {
+test('Code Line: a low set point with no protection fails once the regulator fails open', () => {
   const d = M.startingDesign(line);
-  d.components.push({ id: 'o1', type: 'orifice', x: 210, y: 240, params: { d: mm(17), Cd: 0.62 } });
-  d.pipes.push({ id: 'p1', a: { c: 'cs', p: 'out' }, b: { c: 'o1', p: 'in' }, params: { L: 2, D: 2 } },
-    { id: 'p2', a: { c: 'o1', p: 'out' }, b: { c: 'hdr', p: 'w' }, params: { L: 2, D: 2 } });
+  d.components.find(c => c.id === 'sreg').params.set = 925;
+  d.pipes.push({ id: 'p1', a: { c: 'sreg', p: 'out' }, b: { c: 'hdr', p: 'w' }, params: { L: 2, D: 2 } });
   const { net, res } = run(line, d);
-  assert.ok(!res[2].pass, 'line packs to station pressure with no flow');
+  assert.ok(res[0].pass, 'flow should be met');
+  assert.ok(!res[2].pass, res[2].detail);
+  assert.match(res[2].detail, /after the regulator failed/);
   const ev = net.events.find(e => e.comp === 'seg2');
-  assert.ok(ev && ev.t > 200, 'overpressure comes after the customer valve shuts');
+  assert.ok(ev && ev.t >= 240, 'overpressure comes after the regulator fails');
+});
+
+test('Code Line: the reference relief valve passes with three stars', () => {
+  const d = M.solvedDesign(line);
+  const { res } = run(line, d);
+  res.forEach((r, i) => assert.ok(r.pass, `${line.objectives[i].label}: ${r.detail}`));
+  assert.equal(M.stars(line, res, M.designCost(d, C)), 3);
+});
+
+test('allowed buildup follows B31.8 para. 845.4.1', () => {
+  const base = { D: 4.26, t: 0.12, grade: 'b' };
+  const P50 = C.designPressure(pipe(Object.assign({ F: '0.5' }, base)));
+  assert.ok(Math.abs(C.allowedBuildup(pipe(Object.assign({ F: '0.5' }, base))) - 1.1 * P50) < 1e-9);
+  const P72 = C.designPressure(pipe(Object.assign({ F: '0.72' }, base)));
+  assert.ok(Math.abs(C.allowedBuildup(pipe(Object.assign({ F: '0.72' }, base))) - 0.75 / 0.72 * P72) < 1e-9);
+  const P80 = C.designPressure(pipe(Object.assign({ F: '0.8' }, base)));
+  assert.ok(Math.abs(C.allowedBuildup(pipe(Object.assign({ F: '0.8' }, base))) - 1.04 * P80) < 1e-9);
+  assert.equal(C.allowedBuildup(pipe({ D: 4.26, t: 0.12 })), null);
 });
 
 test('Code Line: relaying the Class 3 section with a heavier wall passes but costs more than par', () => {
@@ -92,7 +111,7 @@ test('Pneumatic Test: without a burst disc the failed regulator overpressures th
   const { net, res } = ptVariant(dropDisc);
   assert.ok(res[0].pass && res[1].pass, 'the fill and hold are fine');
   assert.ok(!res[2].pass, 'the 1.33 limit must fail');
-  assert.ok(net.events.some(e => e.comp === 'spool' && e.kind === 'overpressure' && e.t > 240));
+  assert.ok(net.events.some(e => e.comp === 'spool' && e.kind === 'overpressure' && e.t > 780));
 });
 
 test('Pneumatic Test: setting the regulator to the gauge value misses the 1.1 floor', () => {

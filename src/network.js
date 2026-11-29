@@ -111,8 +111,16 @@
       var L = { kind: 'pipe', id: pp.id, a: a, b: b, area: A, pipe: pipe,
         flow: function (pa, pb, NA, NB) { return A * Flow.pipeFlux(pa, pb, NA, NB, pipe); } };
       var Pd = Comp.designPressure(P);
-      if (Pd !== null) L.pDesign = Pd * PSI; // B31 design pressure, Pa gauge
+      if (Pd !== null) { L.pDesign = Pd * PSI; L.pBuildup = Comp.allowedBuildup(P) * PSI; } // B31.8 design pressure and para. 845.4.1 buildup, Pa gauge
       L.index = links.length; links.push(L); pipeLink[pp.id] = L.index;
+    });
+
+    // When pressure control fails: the first scripted regulator failure. From then on a rated
+    // pipe is held to the B31.8 para. 845.4.1 buildup instead of its design pressure.
+    this.failAt = null;
+    (sys.components || []).forEach(function (c) {
+      var fa = c.type === 'regulator' && c.params ? c.params.failOpenAt : undefined;
+      if (fa !== undefined && (self.failAt === null || fa < self.failAt)) self.failAt = fa;
     });
 
     // A pressure test the design is under (a mission sets it): the part tested, the code,
@@ -121,7 +129,27 @@
     this.codeTest = null;
     if (ts && compNodes[ts.c] && compNodes[ts.c].main !== undefined) {
       this.codeTest = { c: ts.c, k: compNodes[ts.c].main, code: ts.code, design: ts.design * PSI,
-        lo: ts.lo, hi: ts.hi, from: ts.from, to: ts.to };
+        lo: ts.lo, hi: ts.hi, from: ts.from, to: ts.to, devices: [] };
+      // The relief devices that protect the tested part: each relief valve or burst disc
+      // whose inlet it reaches through pipes, Pipe parts and junctions. Their set pressure,
+      // Pa gauge (a disc ruptures on the difference across it, its outlet at atmosphere),
+      // is checked against B31.3 para. 345.5.2 when the hold ends.
+      var reach = {}, todo = [this.codeTest.k];
+      reach[this.codeTest.k] = true;
+      while (todo.length) {
+        var k = todo.pop();
+        links.forEach(function (L) {
+          if (L.kind !== 'pipe' && L.type !== 'line') return;
+          var o = L.a === k ? L.b : L.b === k ? L.a : -1;
+          if (o >= 0 && !reach[o] && !nodes[o].fixed) { reach[o] = true; todo.push(o); }
+        });
+      }
+      var ctd = this.codeTest.devices;
+      links.forEach(function (L) {
+        if (L.kind !== 'device' || !reach[L.a]) return;
+        if (L.type === 'relief') ctd.push({ id: L.id, type: 'relief', set: L.setP - self.pamb });
+        else if (L.type === 'burst') ctd.push({ id: L.id, type: 'burst', set: L.burstDp });
+      });
     }
 
     this.dyn = nodes.filter(function (n) { return !n.fixed; }).map(function (n) { return n.index; });
@@ -223,7 +251,7 @@
         var pipe = { L: P.L, D: P.D * IN, eps: P.eps * IN, K: P.K }, A = area(P.D);
         L.area = A; L.pipe = pipe; L.volume = A * P.L;
         var Pl = Comp.designPressure(P);
-        if (Pl !== null) L.pDesign = Pl * PSI; // B31 design pressure, Pa gauge
+        if (Pl !== null) { L.pDesign = Pl * PSI; L.pBuildup = Comp.allowedBuildup(P) * PSI; } // B31.8 design pressure and para. 845.4.1 buildup, Pa gauge
         L.flow = function (pa, pb, NA, NB) { return A * Flow.pipeFlux(pa, pb, NA, NB, pipe); };
         break;
       }
@@ -255,9 +283,9 @@
     this.links.forEach(function (L) {
       L.F = 0; L.burst = L.burstDp ? false : L.burst;
       L.regulating = false; L.regSince = null; L.wideOpen = false; L.chokedSince = null; L.armed = false; L.unchoked = false; L.overRated = false; L.held = 0; L.win = []; L.winStart = null;
-      if (L.pDesign !== undefined) L.pMax = Math.max(nodes[L.a].p, nodes[L.b].p);
+      if (L.pDesign !== undefined) { L.pMax = L.pMaxN = Math.max(nodes[L.a].p, nodes[L.b].p); L.pMaxU = -Infinity; }
     });
-    if (this.codeTest) { var ct = this.codeTest; ct.pMax = nodes[ct.k].p - this.pamb; ct.holdMin = Infinity; }
+    if (this.codeTest) { var ct = this.codeTest; ct.pMax = nodes[ct.k].p - this.pamb; ct.holdMin = Infinity; ct.holdMax = -Infinity; }
     this.t = 0;
     this.dt = 1e-4;
     this.steps = 0;
@@ -522,15 +550,27 @@
     });
     this.trackDropout();
     this.trackRatings();
-    // rated pipes: track the higher end pressure against the B31 design pressure (gauge)
+    // rated pipes: track the higher end pressure against the B31 design pressure (gauge) in
+    // normal running, and against the para. 845.4.1 buildup once pressure control has failed
+    var upset = this.failAt !== null && this.t >= this.failAt;
     this.links.forEach(function (L) {
       if (L.pDesign === undefined) return;
       var p = Math.max(nodes[L.a].p, nodes[L.b].p);
       if (p > L.pMax) L.pMax = p;
-      if (p - self.pamb > L.pDesign && !self.flagged[L.id]) {
-        self.flagged[L.id] = true;
-        self.events.push({ t: self.t, comp: L.id, kind: 'overpressure', rule: 'b31.8-design', value: p - self.pamb, limit: L.pDesign,
-          msg: 'Pressure exceeded the pipe design pressure' });
+      if (!upset) {
+        if (p > L.pMaxN) L.pMaxN = p;
+        if (p - self.pamb > L.pDesign && !self.flagged[L.id]) {
+          self.flagged[L.id] = true;
+          self.events.push({ t: self.t, comp: L.id, kind: 'overpressure', rule: 'b31.8-design', value: p - self.pamb, limit: L.pDesign,
+            msg: 'Pressure exceeded the pipe design pressure' });
+        }
+      } else {
+        if (p > L.pMaxU) L.pMaxU = p;
+        if (p - self.pamb > L.pBuildup && !self.flagged[L.id + ':845']) {
+          self.flagged[L.id + ':845'] = true;
+          self.events.push({ t: self.t, comp: L.id, kind: 'overpressure', rule: 'b31.8-buildup', value: p - self.pamb, limit: L.pBuildup,
+            msg: 'Pressure exceeded the allowed buildup after pressure control failed' });
+        }
       }
       // gas from a source above 250 degF first flows through it
       if (L.hot && Math.abs(L.F) > 1e-6 && !self.flagged[L.id + ':T']) {
@@ -551,11 +591,23 @@
       }
       if (t >= ct.from - 1e-9 && t <= ct.to + 1e-9) {
         if (g < ct.holdMin) ct.holdMin = g;
+        if (g > ct.holdMax) ct.holdMax = g;
         if (g < ct.lo * ct.design && !self.flagged['test:lo']) {
           self.flagged['test:lo'] = true;
           self.events.push({ t: t, comp: ct.c, kind: 'code', rule: 'b31.3-test-min', value: g, limit: ct.lo * ct.design,
             msg: 'Test pressure below ' + ct.lo + ' × design pressure during the hold' });
         }
+      }
+      // B31.3 para. 345.5.2: once the hold is over the test pressure is known, the highest
+      // held; no relief device on the part may be set above it plus the lesser of 50 psi and 10 %.
+      if (t >= ct.to - 1e-9 && !self.flagged['test:relief'] && ct.holdMax > -Infinity) {
+        self.flagged['test:relief'] = true;
+        var tp = ct.holdMax, lim = tp + Math.min(50 * PSI, 0.1 * tp);
+        ct.tp = tp; ct.reliefMax = lim;
+        ct.devices.forEach(function (d) {
+          if (d.set > lim) self.events.push({ t: t, comp: d.id, kind: 'code', rule: 'b31.3-relief-set', value: d.set, limit: lim, tp: tp, device: d.type,
+            msg: 'Relief device set above the test pressure plus the lesser of 50 psi and 10 %' });
+        });
       }
     }
   };

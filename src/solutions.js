@@ -301,45 +301,62 @@
     },
 
     'code-line': function (m) {
-      var r1 = part(m, 'r1'), seg = { D: 4.26, t: 0.12, grade: 'b' };
+      var r1 = part(m, 'sreg'), set = m.solution.edits.sreg.set, rv = part(m, 'rv'), seg = { D: 4.26, t: 0.12, grade: 'b' };
       var P3 = Comp.designPressure(Object.assign(Comp.defaults('pipe'), seg, { F: '0.5' })), P4 = Comp.designPressure(Object.assign(Comp.defaults('pipe'), seg, { t: 0.157, F: '0.5' }));
-      var S = Comp.GRADES.b.smys, Do = seg.D + 2 * seg.t, q = 2500 * rhoS('n2') / 60, cr = cvFlow('n2', 1160, r1.set, 519, r1.Cv, r1.xT), x = q / cr.m;
+      var Pb = Comp.allowedBuildup(Object.assign(Comp.defaults('pipe'), seg, { F: '0.5' })), P75 = P3 * 0.75 / 0.5;
+      var S = Comp.GRADES.b.smys, Do = seg.D + 2 * seg.t, q = 2500 * rhoS('n2') / 60, cr = cvFlow('n2', 1160, set, 519, r1.Cv, r1.xT), x = q / cr.m;
+      var lift = 1.1 * rv.set, cf = cvFlow('n2', 1160, lift, 519, r1.Cv, r1.xT);
       return {
-        summary: 'A regulator, Cv ' + r1.Cv + ', set at ' + r1.set + ' psia, between the compressor station and the line. It caps both sections below the Class 3 limit, also when the customer stops drawing.',
+        summary: 'Set the station regulator (Cv ' + r1.Cv + ') to ' + set + ' psia so it locks up below the Class 3 limit, and protect the line against its failure with a relief valve set at ' + rv.set + ' psia, rated ' + rv.qr + ' scfm, on the line inlet.',
         steps: [
           { title: 'The weakest section', text: 'API 5L Grade B, 0.12 in wall, now in Class 3 (F = 0.5). B31.8 gives a gauge pressure; add 14.7 for the regulator, which is set in psia.',
             tex: al('P&=\\frac{2\\,S\\,t}{D_o}\\,F', '&=\\frac{2\\times' + n(S) + '\\times' + n(seg.t) + '}{' + n(Do, 4) + '}\\times0.5', '&=' + n(P3, 4) + u('psig') + '=' + n(P3 + U.P_ATM_PSIA, 4) + u('psia')) },
-          { title: 'Set point', text: 'A regulator locks up at its set pressure when the customer shuts in, so set must be at or below ' + fmt(P3 + U.P_ATM_PSIA, 4) + ' psia. ' + r1.set + ' psia leaves some margin. At full customer flow the outlet droops by about ' + fmt(r1.droop / 100 * x * r1.set, 2) + ' psi (opening h from the next step), and the line still delivers over 2500 scfm.',
-            tex: al('p_{set}&=' + n(r1.set) + '\\le' + n(P3 + U.P_ATM_PSIA, 4) + u('psia'), '\\delta\\,h\\,p_{set}&=' + n(r1.droop / 100, 2) + '\\times' + n(x, 3) + '\\times' + n(r1.set), '&=' + n(r1.droop / 100 * x * r1.set, 3) + u('psi')) },
-          { title: 'Regulator size', text: 'Full-open flow of a Cv ' + r1.Cv + ' regulator from the 1160 psia station to about ' + r1.set + ' psia. That drop is under F_γ x_T, so it is not choked. The opening h for 2500 scfm is well under 1, so the regulator has authority to spare.',
-            tex: al.apply(null, cr.tex.concat(['\\dot m_{2500}&=' + n(q, 4) + u('lbm/s'), 'h&=\\frac{' + n(q, 4) + '}{' + n(cr.m, 4) + '}=' + n(x, 3)])) }],
-        alternatives: [{ title: 'Relay the Class 3 section, 0.157 in wall', stars: 2,
-          text: 'A 0.157 in wall raises its design pressure to ' + fmt(P4, 4) + ' psig, above the station\'s 1145 psig, so a straight connection is safe. It is the other fix B31.8 allows, but 200 m of new pipe costs far more than a regulator, so it misses the third star.',
+          { title: 'Set point', text: 'A regulator locks up at its set pressure when the customer shuts in, so set must be at or below ' + fmt(P3 + U.P_ATM_PSIA, 4) + ' psia. ' + set + ' psia leaves room for the relief above it. At full customer flow the outlet droops by about ' + fmt(r1.droop / 100 * x * set, 2) + ' psi (opening h from the next step), and the line still delivers over 2500 scfm.',
+            tex: al('p_{set}&=' + n(set) + '\\le' + n(P3 + U.P_ATM_PSIA, 4) + u('psia'), '\\delta\\,h\\,p_{set}&=' + n(r1.droop / 100, 2) + '\\times' + n(x, 3) + '\\times' + n(set), '&=' + n(r1.droop / 100 * x * set, 3) + u('psi')) },
+          { title: 'Regulator opening', text: 'Full-open flow of the Cv ' + r1.Cv + ' regulator from the 1160 psia station to about ' + set + ' psia. That drop is under F_γ x_T, so it is not choked. The opening h for 2500 scfm is well under 1, so the regulator has authority to spare.',
+            tex: al.apply(null, cr.tex.concat(['\\dot m_{2500}&=' + n(q, 4) + u('lbm/s'), 'h&=\\frac{' + n(q, 4) + '}{' + n(cr.m, 4) + '}=' + n(x, 3)])) },
+          { title: 'Allowed buildup', text: 'The station can deliver 1145 psig, more than the Class 3 MAOP, so B31.8 para. 845.1 (and 854.3, for a section whose MAOP was lowered) needs relief or pressure-limiting devices. The Class 3 pipe runs at 50 % of SMYS at its MAOP, at or below 72 %, so para. 845.4.1 lets the pressure build up during the upset to the lesser of MAOP + 10 % and the pressure for 75 % of SMYS.',
+            tex: al('p_{allow}&=\\min(1.1\\,P,\\ \\tfrac{0.75}{F}\\,P)', '&=\\min(' + n(1.1 * P3, 4) + ',\\ ' + n(P75, 4) + ')', '&=' + n(Pb, 4) + u('psig') + '=' + n(Pb + U.P_ATM_PSIA, 4) + u('psia')) },
+          { title: 'Relief valve', text: 'Set at ' + rv.set + ' psia, above the ' + set + ' psia lock-up so it stays shut in normal running, and fully open at 110 % of set, ' + fmt(lift, 4) + ' psia, below ' + fmt(Pb + U.P_ATM_PSIA, 4) + ' psia. There it must pass the failed-open regulator flow: from the station to ' + fmt(lift, 4) + ' psia that is about ' + fmt(lbmToScfm('n2', cf.m), 3) + ' scfm. A rating of ' + rv.qr + ' scfm (air) leaves a margin for the inlet line.',
+            tex: al.apply(null, ['p_{lift}&=1.1\\times' + n(rv.set) + '=' + n(lift, 4) + u('psia')].concat(cf.tex, ['&=' + n(lbmToScfm('n2', cf.m), 3) + u('scfm')])) }],
+        alternatives: [{ title: 'A monitor regulator instead', stars: 2,
+          text: 'A second regulator, Cv 20, set at 945 psia between the station regulator and the line, stays wide open in normal running and takes over at 945 psia when the station regulator fails (para. 845.4.2). Nothing is vented, but a regulator big enough not to starve the customer costs far more than a relief valve, so it misses the third star.',
+          edit: function (d) {
+            d.components = d.components.filter(function (c) { return c.id !== 'rv' && c.id !== 'v1'; });
+            d.pipes = d.pipes.filter(function (p) { return p.id !== 'p1' && p.id !== 'p2' && p.id !== 'p3'; });
+            d.components.push({ id: 'mon', type: 'regulator', x: 265, y: 240, params: { set: 945, Cv: 20, xT: 0.72, droop: 5, qr: 10000 } });
+            d.pipes.push({ id: 'p1', a: { c: 'sreg', p: 'out' }, b: { c: 'mon', p: 'in' }, params: { L: 1, D: 2 } },
+              { id: 'p2', a: { c: 'mon', p: 'out' }, b: { c: 'hdr', p: 'w' }, params: { L: 1, D: 2 } });
+          } },
+        { title: 'Relay the Class 3 section, 0.157 in wall', stars: 2,
+          text: 'A 0.157 in wall raises its design pressure to ' + fmt(P4, 4) + ' psig, above the station\'s 1145 psig, so even a failed regulator cannot overpressure it and no relief is needed. It is the other fix B31.8 allows (para. 854.2(d)), but 200 m of new pipe costs far more than a relief valve, so it misses the third star.',
           edit: null, alt: true }],
-        checks: [{ probe: { id: 'PT-2', qty: 'p' }, at: 'max', approx: 925, tol: 0.01 }],
-        result: 'A test delivers about 2600 to 2700 scfm and both sections peak at about 910 psig, under the Class 3 limit of ' + fmt(P3, 4) + ' psig.'
+        checks: [{ probe: { id: 'PT-2', qty: 'p' }, at: 'max', approx: 1009, tol: 0.01 }],
+        result: 'A test delivers about 2700 scfm and both sections peak at about 910 psig in normal running, under the Class 3 limit of ' + fmt(P3, 4) + ' psig. After the regulator fails at 240 s the relief lifts and the Class 3 section peaks near 994 psig, under its ' + fmt(Pb, 4) + ' psig allowed buildup.'
       };
     },
 
     'pneumatic-test': function (m) {
       var bd = part(m, 'bd'), regSet = m.solution.edits.reg.set, reg = part(m, 'reg'), cf = cvFlow('n2', 3000, 14.696, 528, reg.Cv, reg.xT), mf = cf.m;
-      var pr = bd.dp + U.P_ATM_PSIA, cd = choke('n2', pr, 528), CdA = mf / cd.flux, d = bore(CdA, 0.7);
+      var tp = regSet - U.P_ATM_PSIA, pr = bd.dp + U.P_ATM_PSIA, cd = choke('n2', pr, 528), CdA = mf / cd.flux, d = bore(CdA, 0.7);
       return {
         summary: 'Set the test regulator to ' + regSet + ' psia, and protect the spool with a ' + bd.d + ' in burst disc rated ' + bd.dp + ' psid, venting through 1 in lines.',
         steps: [
           { title: 'The test window in psia', text: 'B31.3 sets the window in gauge pressure; the regulator works in absolute.',
             tex: al('1.1\\times150&=165\\ \\mathrm{psig}=179.7\\ \\mathrm{psia}', '1.33\\times150&=199.5\\ \\mathrm{psig}=214.2\\ \\mathrm{psia}') },
-          { title: 'Regulator set point', text: regSet + ' psia sits in the lower part of the window: high enough to clear 179.7 psia during the fill, with room above it for the disc.',
+          { title: 'Regulator set point', text: regSet + ' psia sits in the lower part of the window: high enough to clear 179.7 psia during the fill and to hold it there for the 10 minutes of para. 345.2.2(a), with room above it for the disc.',
             tex: al('179.7&<p_{set}=' + n(regSet) + '<214.2') },
           { title: 'Burst pressure', text: 'The disc sees the spool\'s gauge pressure. It must hold through the test and rupture before 214.2 psia.',
             tex: al('p_{burst}&=' + n(bd.dp) + '+14.7=' + n(pr, 4) + u('psia'), '&' + n(regSet) + '<' + n(pr, 4) + '<214.2') },
+          { title: 'Relief set limit', text: 'B31.3 para. 345.5.2 caps a pneumatic test\'s relief device at the test pressure plus the lesser of 50 psi and 10 % of it. The regulator locks up the spool at ' + fmt(tp, 4) + ' psig, so the disc may rupture at no more than ' + fmt(tp + Math.min(50, 0.1 * tp), 4) + ' psig. ' + bd.dp + ' psid clears it; anything near the 199.5 psig limit would not.',
+            tex: al('TP&=' + n(regSet) + '-14.7=' + n(tp, 4) + u('psig'), 'p_{rel}&\\le TP+\\min(50,\\ 0.1\\,TP)=' + n(tp + Math.min(50, 0.1 * tp), 4) + u('psig'), '&' + n(bd.dp) + '<' + n(tp + Math.min(50, 0.1 * tp), 4)) },
           { title: 'Disc size', text: 'Failed open, the regulator (Cv ' + reg.Cv + ') is choked from the 3000 psia cart. The disc (Cd 0.7) must pass that at its burst pressure. The reference uses ' + bd.d + ' in, about twice this, because the lines to and from the disc lose pressure too.',
             tex: al.apply(null, cf.tex.concat(['&=' + n(lbmToScfm('n2', mf), 3) + u('scfm'), 'd&\\ge\\sqrt{\\frac{4\\times' + n(CdA, 4) + '}{\\pi\\times0.7}}=' + n(d, 3) + u('in')])) }],
         alternatives: [{ title: 'A relief valve instead', stars: 2,
-          text: 'A relief rated 600 scfm of air and set at 192 psia also keeps the spool under 214.2 psia, but it costs too much for the third star: a relief valve is the dearer part, and it only reaches full lift 10 % over set, which leaves a narrow window.',
+          text: 'A relief rated 600 scfm of air and set at 192 psia (177.3 psig, inside the 345.5.2 limit) also keeps the spool under 214.2 psia, but it costs too much for the third star: a relief valve is the dearer part, and it only reaches full lift 10 % over set, which leaves a narrow window.',
           edit: function (d) { var c = d.components.filter(function (x) { return x.id === 'bd'; })[0]; c.type = 'relief'; c.params = { set: 192, qr: 600 }; } }],
-        checks: [{ probe: { id: 'PT-1', qty: 'p' }, at: 'max', approx: 203, tol: 0.02 }],
-        result: 'A test holds the spool at 188 to 189 psia, the disc ruptures at about 242 s, and the spool peaks near 203 psia.'
+        checks: [{ probe: { id: 'PT-1', qty: 'p' }, at: 'peak', approx: 203, tol: 0.02 }],
+        result: 'A test holds the spool at 188 to 189 psia from 120 s to 720 s, the disc ruptures at about 782 s, just after the regulator fails, and the spool peaks near 203 psia.'
       };
     }
   };

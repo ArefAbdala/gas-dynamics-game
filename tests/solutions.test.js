@@ -23,6 +23,7 @@ function stat(net, chk) {
   assert.ok(v, `probe ${chk.probe.id} ${chk.probe.qty}`);
   if (chk.at === 'end') return v[v.length - 1];
   if (chk.at === 'max') return Math.max(...v);
+  if (chk.at === 'peak') { const ex = M.probeExtremes(net, chk.probe); return Math.max(...v, ex && ex.max !== null ? ex.max : -Infinity); } // every solver step, as the limit objective reads it
   if (chk.at === 'reach') { const i = v.findIndex(x => x >= chk.value); return i < 0 ? Infinity : t[i]; }
   throw new Error('unknown check ' + chk.at);
 }
