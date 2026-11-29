@@ -22,7 +22,7 @@
 
   /* ---------------- sources ---------------- */
   var SRC = {
-    moody: 'L. F. Moody, "Friction factors for pipe flow", Trans. ASME 66 (1944) 671-684: commercial steel 0.00015 ft (45.7 µm).',
+    moody: 'L. F. Moody, "Friction factors for pipe flow", Trans. ASME 66 (1944) 671-684: commercial steel 0.00015 ft (0.0018 in).',
     neutrium: { text: 'Neutrium, "Absolute roughness of pipe material": carbon steel (new) 0.02-0.05 mm, drawn tubing / glass / plastic 0.0015-0.01 mm, galvanized iron 0.025-0.15 mm, cast iron (new) 0.25 mm.', url: 'https://neutrium.net/articles/fluid-flow/absolute-roughness-of-pipe-material/' },
     haaland: { text: 'S. E. Haaland, "Simple and explicit formulas for the friction factor in turbulent flow", J. Fluids Eng. 105 (1983) 89-90: 1/√f = −1.8 log₁₀[(ε/D / 3.7)^1.11 + 6.9/Re].', url: 'https://en.wikipedia.org/wiki/Darcy_friction_factor_formulae' },
     crane: 'Crane Co., Technical Paper No. 410, "Flow of Fluids Through Valves, Fittings and Pipe": resistance coefficient K of a sharp-edged (square) pipe entrance = 0.5; isothermal compressible pipe-flow equation.',
@@ -35,9 +35,13 @@
     sutherland: { text: 'Sutherland\'s law, W. Sutherland, Phil. Mag. (1893). Air: µ₀ = 1.716e-5 kg/(m·s), T₀ = 273.15 K, S = 110.4 K (CFD Online wiki).', url: 'https://ftp.cfd-online.com/Wiki/Sutherland_law' },
     comsol: { text: 'COMSOL CFD Module guide, Table 5-2, Sutherland constants (T₀ = 273 K): N₂ 1.663e-5 / 107 K, O₂ 1.919e-5 / 139 K, H₂ 8.411e-6 / 97 K, air 1.716e-5 / 111 K. Helium is not listed.', url: 'https://doc.comsol.com/6.3/doc/com.comsol.help.cfd/cfd_ug_fluidflow_high_mach.08.43.html' },
     incropera: { text: 'F. P. Incropera et al., "Fundamentals of Heat and Mass Transfer", 6th ed. (2007): typical h for free convection of gases 2-25 W/(m²·K) (as tabulated by F. Morrison, Michigan Tech).', url: 'https://pages.mtu.edu/~fmorriso/cm3120/typical_values_heat_transfer_coefficient.pdf' },
+    kunkle: { text: 'Emerson (Kunkle), "Technical Reference for Safety and Relief Products": ASME Section VIII relief valves must keep the pressure from rising more than 10 percent or 3 psig, whichever is greater, above MAWP (p. 4); air, gas and vapor valves are capacity rated at 10 percent overpressure (p. 5), with catalog capacities given for air (p. 10).', url: 'https://emerson.com/documents/automation/product-brochure-technical-reference-for-safety-relief-products-kunkle-valve-en-en-5197464.pdf' },
+    swagelok: { text: 'Swagelok, "Check Valves" catalog MS-01-176: CH series poppet check valves come in nominal cracking pressures of 1/3, 1, 5, 10 and 25 psi (p. 3), with reseal pressures tabulated for each (p. 4).', url: 'https://www.swagelok.com/downloads/webcatalogs/en/ms-01-176.pdf' },
     fike: 'Fike Technical Bulletin TB8102, "Rupture Disc Sizing" (2000): coefficient-of-discharge method K_D = 0.62 for rupture disc devices; primary overpressure 10 % or 3 psi above MAWP, whichever is greater (ASME Section VIII Div. 1).',
     b318: { text: 'ASME B31.8 para. 841.1.1 (design formula), Table 841.1.6-1 (design factor F by location class), Table 841.1.7-1 (joint factor E), Table 841.1.8-1 (temperature factor T, 1.000 at 250 °F and below). See your B31.8 study notes.', url: 'https://arefabdala.github.io/ASME-B31/study/b31-8/' },
     api5l: { text: 'API Specification 5L, line pipe, PSL1 minimum yield strength: Grade B 35,000 psi, X42 42,000, X52 52,000, X60 60,000, X70 70,000 psi (as tabulated by Project Materials).', url: 'https://blog.projectmaterials.com/pipes/pipe-materials/api-5l-pipes/' },
+    isa75: 'ANSI/ISA-75.01.01 (IEC 60534-2-1 mod), "Flow Equations for Sizing Control Valves", compressible fluids: W = N6 Fp C Y √(x p1 ρ1), Y = 1 − x/(3 Fγ xT), x limited to Fγ xT (choked, Y = 0.667), Fγ = γ/1.40; N6 = 63.3 for W in lb/h, p in psia, ρ in lb/ft³ (as tabulated in Fisher Catalog 12, Section 2, Table 2).',
+    iec60534: { text: 'IEC 60534-2-1:1998, Industrial-process control valves, Part 2-1 (adopted as IS/IEC 60534-2-1), clauses 8.5-8.7 (Y, xT, Fγ) and Table 2, typical xT at full rated travel ("typical only, actual values shall be stated by the manufacturer"): globe single-port contoured plug, flow-to-open 0.72, flow-to-close 0.55; 4-port characterized cage 0.75 outward; ball 70° 0.42; segmented ball 0.30; butterfly 70° 0.35.', url: 'https://law.resource.org/pub/in/bis/S05/is.iec.60534.2.1.1998.pdf' },
     atm: 'One standard atmosphere, 101.325 kPa = 14.696 psia (ISO 2533; U.S. Standard Atmosphere 1976).',
     airgasK: { text: 'Airgas, "Specialty Gas Cylinder Dimensions" (copy kept by the University of Illinois Division of Research Safety): size 200 (K) cylinder, DOT 3AA2265, 9 in. diameter by 51 in. tall, average internal volume 1.55 ft³. The sheet notes the volumes are averages, not exact.', url: 'https://drs.illinois.edu/site-documents/SpecialtyGasCylinderDimensions.pdf' },
     cfr173: { text: '49 CFR 173.301a(c): the pressure in a cylinder at 70 °F (21 °C) may not exceed its marked service pressure. A DOT 3AA2265 cylinder is marked for 2265 psig.', url: 'https://www.law.cornell.edu/cfr/text/49/173.301a' },
@@ -49,12 +53,15 @@
   /* ---------------- hidden model constants shared by several parts ---------------- */
   var AMBIENT = { name: 'Ambient temperature', value: '528 °R (68 °F, 293.15 K)', check: 'game',
     why: 'Room temperature. Tanks exchange heat with it, and gas arriving at a vent is taken at it.' };
-  var PORT_VOL = { name: 'Gas volume inside each device port', value: '2 mL (0.12 in³)', check: 'game',
+  var PORT_VOL = { name: 'Gas volume inside each device port', value: '0.12 in³ (2 mL)', check: 'game',
     why: 'A tiny control volume so the solver has a pressure at every inlet and outlet. Half the gas volume of each connected pipe is added to it, so real lines dominate.' };
   var SMOOTH = { name: 'Opening ramps', value: 'smoothed at 0 % and 100 %', check: 'game',
     why: 'Valve openings are clamped to 0-1 with rounded corners so the Newton solver never meets a kink. It changes the opening by well under 5 % of its travel near the ends.' };
   var CHOKE_EXP = { name: 'Effective isentropic exponent κ', value: 'fitted per gas, pressure and temperature', check: 'game',
     why: 'For a real gas the choked flux is found by integrating the Peng-Robinson isentrope from the upstream state, then κ is chosen so the ideal-gas nozzle formula gives the same choked flux. For air at low pressure κ = 1.40.', src: ['iso9300', 'shapiro'] };
+
+  var CHOKE_EXP_CV = { name: 'Isentropic exponent in F_γ', value: 'the effective κ of the gas at the inlet', check: 'game',
+    why: 'ISA-75.01 uses the ideal-gas γ in F_γ = γ/1.4. The game uses the same effective κ as its other parts (1.40 for air at low pressure), so real-gas effects carry over.', src: ['isa75'] };
 
   /* ---------------- values the game fills in, per part ---------------- */
   // key: the parameter key (or null for a hidden constant)
@@ -68,13 +75,13 @@
       AMBIENT
     ],
     tank: [
-      { key: 'V', check: 'input', why: 'A starting value: about the water volume of a large industrial gas cylinder. Use your vessel\'s.' },
+      { key: 'V', check: 'input', why: 'A starting value: 1.75 ft³ (about 50 L, 13 US gal), the water volume of a large industrial gas cylinder. Use your vessel\'s.' },
       { key: 'p0', check: 'book', src: ['atm'], why: 'An empty vessel open to atmosphere until the test starts.' },
       { key: 'T0', check: 'input', why: 'Room temperature, 68 °F.' },
       { key: 'mawp', check: 'input', why: 'A starting value. Use the nameplate MAWP of your vessel. The game flags any moment the pressure goes above it.' },
       { key: 'heat', check: 'source', why: '"Natural convection" uses h = 20 W/(m²·K) = 3.52 Btu/(h·ft²·°R) between the gas and a wall held at ambient temperature. That sits inside the textbook range for free convection of gases. The wall has no heat capacity of its own, so real heavy-walled bottles stay cooler during a fast fill than the game predicts.', src: ['incropera'] },
       { name: 'Tank shape for wall area', value: 'cylinder with length = 3 × diameter', check: 'game',
-        why: 'Only the wall area matters: A = 3.5 π D² with D = (4V / 3π)^{1/3}. A slimmer bottle has more wall per litre and cools faster.' },
+        why: 'Only the wall area matters: A = 3.5 π D² with D = (4V / 3π)^{1/3}. A slimmer bottle has more wall per ft³ and cools faster.' },
       AMBIENT
     ],
     rack: [
@@ -89,7 +96,7 @@
       AMBIENT
     ],
     junction: [
-      { name: 'Gas volume inside a tee', value: '10 mL (0.61 in³)', check: 'game', why: 'A small control volume so the tee has one pressure. Half of each connected pipe\'s volume is added to it.' }
+      { name: 'Gas volume inside a tee', value: '0.61 in³ (10 mL)', check: 'game', why: 'A small control volume so the tee has one pressure. Half of each connected pipe\'s volume is added to it.' }
     ],
     orifice: [
       { key: 'd', check: 'input', why: 'A starting value for you to size.' },
@@ -97,32 +104,33 @@
       PORT_VOL, CHOKE_EXP
     ],
     valve: [
-      { key: 'd', check: 'input', why: 'A starting value for you to size.' },
-      { key: 'Cd', check: 'game', why: 'A typical figure for a valve port with a short, rounded passage. There is no single code value: real valves are rated by a flow coefficient (Cv). Ask the maker for Cv and pick d and C_d to match it.' },
+      { key: 'Cv', check: 'input', why: 'A starting value for you to size. Cv is the maker\'s rated flow coefficient at full open: US gal/min of 60 °F water at 1 psi drop. Read it from the valve data sheet.' },
+      { key: 'xT', check: 'source', src: ['iec60534', 'isa75'], why: 'The pressure drop ratio at which the valve chokes (for γ = 1.4). 0.72 is the typical figure for a single-port globe valve with a contoured plug, flow-to-open. Ball and butterfly valves choke much earlier (0.30-0.42): use the maker\'s value.' },
       { key: 'init', check: 'input', why: 'Normally closed until it is actuated.' },
       { key: 'tAct', check: 'input', why: 'A starting value.' },
       { key: 'stroke', check: 'input', why: 'A fast solenoid or quarter-turn actuator. The opening ramps linearly over this time.' },
-      SMOOTH, PORT_VOL, CHOKE_EXP
+      SMOOTH, PORT_VOL, CHOKE_EXP_CV
     ],
     check: [
       { key: 'd', check: 'input', why: 'A starting value for you to size.' },
-      { key: 'crack', check: 'game', why: 'A typical cracking pressure for a small spring-loaded poppet check valve. Use your valve\'s data sheet.' },
+      { key: 'crack', check: 'source', src: ['swagelok'], why: 'The pressure difference, in psi, at which the poppet first opens. 5 psi is one of the standard springs of a small poppet check valve (others are 1/3, 1, 10 and 25 psi). The game has no reseal hysteresis: it shuts again at the same pressure difference. Use your valve\'s data sheet.' },
       { name: 'Discharge coefficient', value: 'C_d = 0.8 (fixed)', check: 'game', why: 'Same assumption as a valve port.' },
       { name: 'Opening band', value: 'full open at cracking + max(0.25 × cracking, 0.29 psi)', check: 'game', why: 'A spring needs some extra pressure difference to lift fully. The 0.29 psi floor (2 kPa) keeps very soft springs numerically stable.' },
       SMOOTH, PORT_VOL, CHOKE_EXP
     ],
     regulator: [
       { key: 'set', check: 'input', why: 'A starting value.' },
-      { key: 'd', check: 'input', why: 'The largest flow area the regulator opens to.' },
+      { key: 'Cv', check: 'input', why: 'The regulator\'s rated Cv at full open, from its data sheet. A starting value for you to size.' },
+      { key: 'xT', check: 'source', src: ['iec60534', 'isa75'], why: 'A spring-loaded regulator throttles across a poppet and seat, much like a globe valve, so the globe figure of 0.72 is used. Use the maker\'s value when it gives one.' },
       { key: 'droop', check: 'game', why: 'A simple spring-loaded regulator gives up some outlet pressure as flow rises (droop). 5 % of set pressure at full open is a round starting figure, not a catalogue value: read the flow curve of your regulator.' },
-      { name: 'Discharge coefficient', value: 'C_d = 0.8 (fixed)', check: 'game', why: 'Same assumption as a valve port.' },
-      SMOOTH, PORT_VOL, CHOKE_EXP
+      { key: 'qr', check: 'input', why: 'The rated (maximum) flow from the regulator\'s data sheet, in scfm of the working gas at 14.696 psia and 60 °F. The game does not limit the flow to it: it checks it. If the regulator passes more than this for 0.2 s while it is regulating, the mission fails, as a real regulator would be past its tested range. A start-up surge shorter than that, and a scripted failure, do not count. A larger rating costs more.' },
+      SMOOTH, PORT_VOL, CHOKE_EXP_CV
     ],
     relief: [
       { key: 'set', check: 'input', why: 'A starting value.' },
-      { key: 'd', check: 'input', why: 'The flow diameter at full lift.' },
-      { name: 'Full lift', value: 'at 10 % above set pressure', check: 'source', src: ['fike'], why: 'ASME Section VIII lets a single relief device reach full capacity at 10 % (or 3 psi) above MAWP, so valves are built to lift fully within that overpressure.' },
-      { name: 'Discharge coefficient', value: 'C_d = 0.8 (fixed)', check: 'game', why: 'A round figure. Certified relief valves have a rated coefficient from the maker; use it when you have one.' },
+      { key: 'qr', check: 'source', src: ['kunkle', 'fike'], why: 'Relief valves are bought by rated relieving capacity, stated for air at 10 % overpressure. The game takes it in scfm of air at 14.696 psia and 60 °F with the inlet at 1.1 × set, and turns it into the flow area that passes exactly that much air there (choked, C_d = 0.8). The same area then serves any gas. If the inlet climbs above 1.1 × set for 0.2 s, the flow is more than the valve is rated for and the mission fails. A starting value for you to size.' },
+      { name: 'Full lift', value: 'at 10 % above set pressure', check: 'source', src: ['kunkle', 'fike'], why: 'ASME Section VIII lets a single relief device reach full capacity at 10 % (or 3 psi) above MAWP, so valves are built to lift fully within that overpressure.' },
+      { name: 'Discharge coefficient', value: 'C_d = 0.8 (fixed)', check: 'game', why: 'A round figure, used only to show the rated capacity as a bore. The flow area C_dA comes from the rated capacity, so C_d does not change the flow.' },
       SMOOTH, PORT_VOL, CHOKE_EXP
     ],
     burst: [
@@ -139,8 +147,8 @@
     ],
     pipe: [
       { key: 'L', check: 'input', why: 'A starting value.' },
-      { key: 'D', check: 'input', why: 'A starting value: about the bore of 3/8 in. tubing.' },
-      { key: 'eps', check: 'source', src: ['moody', 'neutrium'], why: 'New commercial steel. For drawn tubing (stainless, copper, brass) use about 1.5 µm; galvanized iron about 150 µm; new cast iron about 250 µm.' },
+      { key: 'D', check: 'input', why: 'A starting value: about the bore of 3/8 in. OD tubing.' },
+      { key: 'eps', check: 'source', src: ['moody', 'neutrium'], why: 'New commercial steel, 0.00015 ft. For drawn tubing (stainless, copper, brass) use about 0.00006 in; galvanized iron about 0.006 in; new cast iron about 0.01 in.' },
       { key: 'K', check: 'book', src: ['crane'], why: 'The loss of a sharp-edged (square) entrance. Add the K of every elbow, tee and valve in the run.' },
       { key: 'grade', check: 'input', why: 'Unrated until you choose a line pipe grade. The SMYS of each grade is checked against API 5L (PSL1 minimums).', src: ['api5l'] },
       { key: 't', check: 'input', why: 'A starting value. Used only for the B31.8 rating.' },
@@ -285,7 +293,7 @@
   var CLAMP = 's(z)&=\\min(1,\\max(0,z))';
 
   function nozzleBlocks(type, P, lv, gasId, CdFixed) {
-    var Cd = CdFixed !== undefined ? CdFixed : P.Cd, dIn = P.d / 25.4, A = Math.PI / 4 * dIn * dIn;
+    var Cd = CdFixed !== undefined ? CdFixed : P.Cd, dIn = P.d, A = Math.PI / 4 * dIn * dIn;
     var out = [];
     var hasLift = type === 'valve' || type === 'check' || type === 'regulator' || type === 'relief' || type === 'burst';
     var x = lv && lv.lift !== undefined ? lv.lift : lv && type === 'burst' ? (lv.burst ? 1 : 0) : 1;
@@ -322,6 +330,66 @@
     return out;
   }
 
+  // Valves and regulators are sized by Cv: ISA-75.01.01 / IEC 60534-2-1, compressible flow, in US units.
+  function cvBlocks(type, P, lv, gasId) {
+    var out = [], Rg = Rus(gasId), reg = type === 'regulator';
+    var h = lv && lv.lift !== undefined ? lv.lift : 1;
+    var x = lv ? (lv.pu - lv.pd) / lv.pu : null, kap = lv ? lv.kappa : 1.4;
+    var Fg = kap / 1.4, xc = Fg * P.xT, xe = lv ? Math.min(x, xc) : null, Y = lv ? 1 - xe / (3 * xc) : null;
+    out.push({ title: 'Pressure drop ratio and choking', tex: al('x&=\\frac{p_u-p_d}{p_u}', 'F_{\\gamma}&=\\frac{\\kappa}{1.4}', '&\\text{choked if } x\\ge F_{\\gamma}\\,x_T'),
+      note: 'p_u, p_d upstream and downstream pressure (psia). x_T is the valve\'s pressure drop ratio factor. κ is the effective isentropic exponent of the gas upstream (1.40 for air at low pressure).', src: [cite('isa75'), cite('iec60534')],
+      sub: lv ? al('x&=\\frac{' + n(psia(lv.pu)) + '-' + n(psia(lv.pd)) + '}{' + n(psia(lv.pu)) + '}=' + n(x, 3),
+        'F_{\\gamma} x_T&=\\frac{' + n(kap, 4) + '}{1.4}\\times' + n(P.xT, 3) + '=' + n(xc, 3), '&\\Rightarrow\\ \\text{' + (x >= xc ? 'choked' : 'not choked') + '}') : null });
+    out.push({ title: 'Expansion factor', tex: al('Y&=1-\\frac{x_e}{3\\,F_{\\gamma}\\,x_T}', 'x_e&=\\min(x,\\ F_{\\gamma} x_T)'),
+      note: 'Y accounts for the gas expanding as it speeds up through the trim. It falls to 2/3 at choking and stays there.', src: [cite('isa75')],
+      sub: lv ? al('Y&=1-\\frac{' + n(xe, 3) + '}{3\\times' + n(xc, 3) + '}=' + n(Y, 4)) : null });
+    out.push({ title: 'Mass flow through a valve rated by C_v', tex: al('\\dot m&=\\frac{N_6}{3600}\\,h\\,C_v\\,Y\\sqrt{x_e\\,p_u\\,\\rho_u}', '\\rho_u&=\\frac{144\\,p_u}{Z\\,R\\,T_u}'),
+      note: 'N₆ = 63.3 for flow in lbm/h, p in psia and ρ in lbm/ft³; dividing by 3600 gives ṁ in lbm/s. C_v is the rated flow coefficient' + (reg ? ' at full open' : '') + ', h the opening (above). R in ft·lbf/(lbm·°R), T_u in °R, Z the real-gas compressibility upstream. The game takes flow as proportional to opening (a linear trim). Very close to zero pressure difference the solver blends to a straight line so flow can reverse cleanly.',
+      src: [cite('isa75')] });
+    if (lv) {
+      var rho = 144 * psia(lv.pu) / (lv.Z * Rg * degR(lv.Tu));
+      var mUS = 63.3 / 3600 * h * P.Cv * Y * Math.sqrt(xe * psia(lv.pu) * rho);
+      if (reg && lv.pa <= lv.pb) mUS = 0;
+      out[out.length - 1].sub = al('\\rho_u&=\\frac{144\\times' + n(psia(lv.pu)) + '}{' + n(lv.Z, 4) + '\\times' + n(Rg, 4) + '\\times' + n(degR(lv.Tu)) + '}=' + n(rho, 4) + u('lbm/ft^3'),
+        '\\dot m&=\\frac{63.3}{3600}\\times' + n(h, 3) + '\\times' + n(P.Cv, 4) + '\\times' + n(Y, 4),
+        '&\\quad\\times\\sqrt{' + n(xe, 3) + '\\times' + n(psia(lv.pu)) + '\\times' + n(rho, 4) + '}',
+        '&=' + n(mUS, 4) + u('lbm/s'),
+        '&\\text{solver, this step: }' + n(lbms(Math.abs(lv.mdot)), 4) + u('lbm/s'));
+      if (mUS > 0 && Math.abs(lbms(Math.abs(lv.mdot)) / mUS - 1) > 0.05) out[out.length - 1].lag =
+        'The two differ because the solver balances mass and energy over each time step, while this line takes the pressures recorded at the end of it. They agree in steady flow; they part most where an opening changes sharply with a fraction of a psi, as in a regulator near shut-off.';
+    }
+    var eq = Comp.cvEquivalent(P.Cv, P.xT, kap);
+    out.push({ title: 'Equivalent orifice', tex: al('C_dA&=\\frac{63.3\\times 12}{3600}\\,C_v\\,\\frac{\\frac{2}{3}\\sqrt{F_{\\gamma} x_T}}{\\psi^*(\\kappa)\\sqrt{g_c}}', '\\psi^*&=\\sqrt{\\kappa}\\left(\\frac{2}{\\kappa+1}\\right)^{\\frac{\\kappa+1}{2(\\kappa-1)}}'),
+      note: 'The nozzle area, in in², that passes the same choked flow as this C_v. Set the choked valve flow equal to the choked nozzle flow ṁ = C_dA p_u √(g_c/(Z R T_u)) ψ* and solve for C_dA. Unchoked, the valve passes somewhat less than that nozzle would, as real valves do. g_c = 32.174.', src: [cite('isa75'), cite('shapiro')],
+      sub: al('C_dA&=' + n(eq.CdA, 4) + u('in^2'), '&=\\text{a } ' + n(eq.d, 4) + u('in') + '\\text{ bore at } C_d=0.8') });
+    out.push(scfmBlock(lv ? lv.mdot : null, gasId));
+    return out;
+  }
+
+  // Rated relieving capacity (air, at 10 % overpressure) as a flow area, and the check on it.
+  function reliefRating(P, lv) {
+    var eq = Comp.reliefEquivalent(P.qr, P.set), p1 = 1.1 * P.set;
+    var w = U.scfmToKgs(P.qr, 'air') / U.LBM;
+    var b = { title: 'Rated relieving capacity as a flow area',
+      tex: al('p_1&=1.10\\,p_{set}', '\\dot m_r&=\\frac{\\rho_{s,air}\\,Q_r}{60}', 'C_dA&=\\frac{\\dot m_r}{p_1\\,\\psi^*\\sqrt{g_c/(Z R_{air}T_s)}}', '&\\text{rating met while } p_{in}\\le p_1'),
+      note: 'Q_r is the rated capacity in scfm of air (14.696 psia, 60 °F), stamped at 10 % overpressure. C_dA is the area that passes exactly that much air choked from p_1 at 60 °F, with Z and κ of air from the game\'s real-gas model (ψ* ≈ 0.685 at κ ≈ 1.4): R_air = 53.35 ft·lbf/(lbm·°R), ρ_s,air = 0.0764 lbm/ft³, g_c = 32.174. The same area is used for every gas. If more flows in than the valve can pass, its inlet climbs past p_1: the rating is exceeded.',
+      src: [cite('kunkle'), cite('fike'), cite('shapiro')],
+      sub: null };
+    var lines = ['p_1&=1.1\\times' + n(P.set) + '=' + n(p1, 4) + u('psia'), '\\dot m_r&=' + n(w, 4) + u('lbm/s'),
+      'C_dA&=' + n(eq.CdA, 4) + u('in^2'), '&=\\text{a } ' + n(eq.d, 4) + u('in') + '\\text{ bore at } C_d=0.8'];
+    if (lv) lines.push('p_{in}&=' + n(psia(lv.pa)) + u('psia') + (psia(lv.pa) > p1 ? '>p_1:\\ \\text{over its rating}' : '\\le p_1'));
+    b.sub = al.apply(null, lines);
+    return b;
+  }
+
+  // Regulator rated flow and the check on it.
+  function regulatorRating(P, lv, gasId) {
+    var q = lv ? 60 * lbms(Math.max(0, lv.mdot)) / (U.rhoStd(gasId) / U.LBM * U.FT3) : null;
+    return { title: 'Rated flow', tex: al('Q_s&\\le Q_r\\quad\\text{while regulating}'),
+      note: 'Q_r is the rated flow from the data sheet in scfm of this gas. It does not limit the flow: C_v does. It is checked against the flow, held for 0.2 s, outside a scripted failure.',
+      sub: lv ? al('Q_s&=' + n(q, 4) + u('scfm'), 'Q_r&=' + n(P.qr, 4) + u('scfm') + (q > P.qr ? ':\\ \\text{over its rating}' : '')) : 'Q_r=' + n(P.qr, 4) + u('scfm') };
+  }
+
   function scfmBlock(mdot, gasId) {
     var rs = U.rhoStd(gasId) / U.LBM * U.FT3;
     var b = { title: 'Standard flow', tex: al('Q_s&=\\frac{60\\,\\dot m}{\\rho_s}', '\\rho_s&=\\frac{144\\,p_s}{Z_s R\\,T_s}'),
@@ -335,18 +403,18 @@
 
   function openingBlock(type, P, lv) {
     var clampNote = 's clamps to 0-1, with its corners slightly rounded so the solver never meets a kink.';
-    if (type === 'valve') return { title: 'Opening against time', tex: al('x(t)&=x_0+(x_1-x_0)\\,s\\!\\left(\\frac{t-t_a}{t_s}\\right)', CLAMP),
-      note: 'x₀ = 1 if initially open, else 0; x₁ = 1 − x₀; t_a actuation time, t_s stroke time. Here s is a plain linear ramp, clamped to 0-1.',
-      sub: lv ? al('t&=' + n(lv.t) + u('s'), 'x&=' + n(lv.lift, 3)) : al('t_a&=' + n(P.tAct) + u('s'), 't_s&=' + n(P.stroke) + u('s')) };
+    if (type === 'valve') return { title: 'Opening against time', tex: al('h(t)&=h_0+(h_1-h_0)\\,s\\!\\left(\\frac{t-t_a}{t_s}\\right)', CLAMP),
+      note: 'h is the opening, 0 shut to 1 full open. h₀ = 1 if initially open, else 0; h₁ = 1 − h₀; t_a actuation time, t_s stroke time. Here s is a plain linear ramp, clamped to 0-1.',
+      sub: lv ? al('t&=' + n(lv.t) + u('s'), 'h&=' + n(lv.lift, 3)) : al('t_a&=' + n(P.tAct) + u('s'), 't_s&=' + n(P.stroke) + u('s')) };
     if (type === 'check') {
       var b = Math.max(0.25 * P.crack, 2000 / U.PSI);
       return { title: 'Opening of a check valve', tex: al('x&=s\\!\\left(\\frac{\\Delta p-\\Delta p_{crack}}{b}\\right)', 'b&=\\max(0.25\\,\\Delta p_{crack},\\ 0.29)', CLAMP),
         note: 'Δp = p_in − p_out in psi; b is the extra pressure difference for full lift, in psi. ' + clampNote,
         sub: lv ? al('x&=s\\!\\left(\\frac{' + n(psia(lv.pa - lv.pb), 4) + '-' + n(P.crack) + '}{' + n(b, 3) + '}\\right)', '&=' + n(lv.lift === undefined ? 0 : lv.lift, 3)) : null };
     }
-    if (type === 'regulator') return { title: 'Opening of a pressure-reducing regulator', tex: al('x&=s\\!\\left(\\frac{p_{set}-p_{out}}{\\delta\\,p_{set}}\\right)', CLAMP),
-      note: 'δ is the droop at full open (fraction). The outlet sits δ·p_set below set at full flow. ' + clampNote + (P.failOpenAt !== undefined ? ' Scripted fault: x = 1 from t = ' + P.failOpenAt + ' s.' : ''),
-      sub: lv ? al('x&=s\\!\\left(\\frac{' + n(P.set) + '-' + n(psia(lv.pb)) + '}{' + n(P.droop / 100, 3) + '\\times' + n(P.set) + '}\\right)', '&=' + n(lv.lift, 3)) : null };
+    if (type === 'regulator') return { title: 'Opening of a pressure-reducing regulator', tex: al('h&=s\\!\\left(\\frac{p_{set}-p_{out}}{\\delta\\,p_{set}}\\right)', CLAMP),
+      note: 'h is the opening, 0 to 1. δ is the droop at full open (fraction). The outlet sits δ·p_set below set at full flow. ' + clampNote + (P.failOpenAt !== undefined ? ' Scripted fault: h = 1 from t = ' + P.failOpenAt + ' s.' : ''),
+      sub: lv ? al('h&=s\\!\\left(\\frac{' + n(P.set) + '-' + n(psia(lv.pb)) + '}{' + n(P.droop / 100, 3) + '\\times' + n(P.set) + '}\\right)', '&=' + n(lv.lift, 3)) : null };
     if (type === 'relief') return { title: 'Opening of a relief valve', tex: al('x&=s\\!\\left(\\frac{p_{in}-p_{set}}{0.10\\,p_{set}}\\right)', CLAMP),
       note: 'Shut below set, fully open at 10 % overpressure. A real valve also reseats lower (blowdown); the game has none. ' + clampNote,
       sub: lv ? al('x&=s\\!\\left(\\frac{' + n(psia(lv.pa)) + '-' + n(P.set) + '}{' + n(0.1 * P.set, 4) + '}\\right)', '&=' + n(lv.lift, 3)) : null };
@@ -357,7 +425,7 @@
 
   function pipeBlocks(P, lv, gasId) {
     var out = [], Rg = Rus(gasId);
-    var Dft = P.D / 304.8, Lft = P.L, epsD = P.eps / 1000 / P.D;
+    var Dft = P.D / 12, Lft = P.L, epsD = P.eps / P.D;
     var LftV = Lft / 0.3048;
     var Aft = Math.PI / 4 * Dft * Dft;
     var m = lv ? lbms(Math.abs(lv.mdot)) : null, G = lv ? m / Aft : null;
@@ -372,7 +440,7 @@
       '&\\text{turbulent, } Re\\ge 4000 \\text{ (Haaland):}',
       '&\\frac{1}{\\sqrt f}=-1.8\\log_{10}\\!\\left[\\left(\\frac{\\varepsilon/D}{3.7}\\right)^{1.11}\\!+\\frac{6.9}{Re}\\right]'),
       note: 'Laminar Hagen-Poiseuille and the Haaland fit to Colebrook. Between Re 2000 and 4000 the two are blended smoothly.', src: [cite('haaland')],
-      sub: lv ? al('\\varepsilon/D&=\\frac{' + n(P.eps) + u('\\mu m') + '}{' + n(P.D) + u('mm') + '}=' + n(epsD, 3), still ? '&\\text{no flow, so no } f' : 'f&=' + n(f, 4)) : '\\varepsilon/D=' + n(epsD, 3) });
+      sub: lv ? al('\\varepsilon/D&=\\frac{' + n(P.eps, 3) + u('in') + '}{' + n(P.D, 4) + u('in') + '}=' + n(epsD, 3), still ? '&\\text{no flow, so no } f' : 'f&=' + n(f, 4)) : '\\varepsilon/D=' + n(epsD, 3) });
     var Kt = lv ? f * LftV / Dft + P.K + 1 : null;
     var xc = lv ? Flow.chokeRatio(Kt) : null, chk = lv ? lv.pd < lv.pu / xc : false;
     var p1 = lv ? psia(lv.pu) * 144 : null, p2 = lv ? psia(chk ? lv.pu / xc : lv.pd) * 144 : null;
@@ -404,7 +472,7 @@
   }
 
   function tankBlocks(P, lv, gasId) {
-    var Vft = P.V / 1000 / U.FT3, D = Math.cbrt(4 * Vft / (3 * Math.PI)), Aw = 3.5 * Math.PI * D * D;
+    var Vft = P.V, D = Math.cbrt(4 * Vft / (3 * Math.PI)), Aw = 3.5 * Math.PI * D * D;
     var hc = 20 * 0.17611; // Btu/(h ft2 degR)
     var heatSub = [ 'V&=' + n(Vft, 4) + u('ft^3') + ',\\quad D=' + n(D, 4) + u('ft'), 'A_w&=' + n(Aw, 4) + u('ft^2') ];
     if (lv && P.heat !== 'adiabatic') heatSub.push('\\dot Q&=' + n(hc, 3) + '\\times' + n(Aw, 4) + '\\times(' + n(degR(lv.Tamb)) + '-' + n(degR(lv.T)) + ')',
@@ -443,8 +511,8 @@
       note: 'p_need is the rack pressure below which the parts downstream are no longer supplied (see the two need equations below). The max runs over the first regulator, orifice or open valve on each line out of the rack; Δp_line is the loss from the rack to it.',
       sub: rv && rv.pNeed !== null ? al('p_{need}&=' + n(psia(rv.pNeed)) + u('psia'), 'm_{use}&=' + n(lbms(rv.usable), 4) + u('lbm'), 'V_{s,use}&=' + n(lbms(rv.usable) / rs, 4) + u('scf')) :
         rv ? '\\text{no flow out: all of it is usable}' : null });
-    out.push({ title: 'Need of a regulator', tex: al('&\\text{wide open, outlet at}', 'p_{out}&=p_{set}(1-\\delta)', '\\dot m&=C_dA\\,p_{in}\\sqrt{\\frac{g_c}{Z R T}}', '&\\qquad\\times\\psi\\!\\left(\\frac{p_{out}}{p_{in}},\\kappa\\right)'),
-      note: 'Solved for p_in at the present flow. Below it the regulator is wide open and its outlet falls with the rack: it has stopped regulating. C_d = 0.8, A in in², p in psia, ψ as in the nozzle equation of the regulator.' });
+    out.push({ title: 'Need of a regulator', tex: al('&\\text{wide open, outlet at}', 'p_{out}&=p_{set}(1-\\delta)', 'W&=N_6\\,C_v\\,Y\\sqrt{x\\,p_{in}\\,\\rho_{in}}', 'x&=\\frac{p_{in}-p_{out}}{p_{in}}'),
+      note: 'Solved for p_in at the present flow, with the regulator\'s C_v and x_T (Y and the choking limit as in the regulator\'s own equations). Below it the regulator is wide open and its outlet falls with the rack: it has stopped regulating. W in lb/h, p in psia, ρ in lbm/ft³, N_6 = 63.3.', src: [cite('isa75')] });
     out.push({ title: 'Need of a choked restriction', tex: al('p_{in}&\\ge\\frac{p_{out}}{r^*}', 'r^*&=\\left(\\frac{2}{\\kappa+1}\\right)^{\\kappa/(\\kappa-1)}'),
       note: 'Below this the orifice or valve unchokes and its flow starts to follow the downstream pressure.' });
     var ev = lv && lv.events && lv.events.length ? lv.events : null;
@@ -480,11 +548,13 @@
       { title: 'Pressure reading', tex: al('\\text{at a node: }&p_{PT}=p', '\\text{on a pipe: }&p_{PT}=\\sqrt{\\frac{p_1^2+p_2^2}{2}}'), note: 'Absolute pressure in psia. On a pipe: mid-length of an isothermal friction profile.' }];
     if (type === 'tc') return [{ title: 'Temperature reading', tex: al('\\text{at a node: }&T_{TC}=T', '\\text{on a pipe: }&T_{TC}=T_{\\text{inlet}}'), note: 'In °R; °F = °R − 459.67.' }];
     if (type === 'fm') return [scfmBlock(null, gasId)];
-    var CdFixed = { check: 0.8, regulator: 0.8, relief: 0.8, cooler: 0.9, burst: 0.7 }[type];
+    var CdFixed = { check: 0.8, relief: 0.8, cooler: 0.9, burst: 0.7 }[type];
     var out = [];
     var op = openingBlock(type, P, lv);
     if (op) out.push(op);
-    out = out.concat(nozzleBlocks(type, P, lv, gasId, CdFixed));
+    if (type === 'relief') { out.push(reliefRating(P, lv)); P = Object.assign({}, P, { d: Comp.reliefEquivalent(P.qr, P.set).d }); }
+    out = out.concat(type === 'valve' || type === 'regulator' ? cvBlocks(type, P, lv, gasId) : nozzleBlocks(type, P, lv, gasId, CdFixed));
+    if (type === 'regulator') out.push(regulatorRating(P, lv, gasId));
     if (type === 'cooler') out.push({ title: 'Heat exchanger outlet', tex: al('T_{out}&=T_{set}', 'h_{out}&=h(p_{out},T_{set})', '\\dot Q&=\\dot m\\,(h_{out}-h_{in})'), note: 'Forward flow leaves at the set temperature whatever the duty.', sub: 'T_{set}=' + n(P.Tout) + u('^{\\circ}R') + '=' + n(U.rToF(P.Tout), 3) + u('^{\\circ}F') });
     return out;
   }

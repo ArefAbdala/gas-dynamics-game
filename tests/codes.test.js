@@ -50,7 +50,7 @@ test('the rules cite only the paragraphs the B31 study guide gives', () => {
 
 test('B31.8 841.1.1: a straight connection in Code Line breaks the Class 3 design pressure and fails', () => {
   const d = M.startingDesign(line);
-  d.pipes.push({ id: 'p1', a: { c: 'cs', p: 'out' }, b: { c: 'hdr', p: 'w' }, params: { L: 5, D: 50 } });
+  d.pipes.push({ id: 'p1', a: { c: 'cs', p: 'out' }, b: { c: 'hdr', p: 'w' }, params: { L: 5, D: 2 } });
   const r = run(line, d);
   assert.deepEqual(rulesOf(r), ['b31.8-design']);
   const v = r.vs[0];
@@ -78,17 +78,17 @@ test('B31.8 841.1.1: the Code Line reference design (regulator lock-up) has no v
 test('B31.8 841.1.1: rating a pipe in a mission that is not a B31 mission brings the check in', () => {
   const d = M.solvedDesign(haul);
   assert.ok(!M.objectivesFor(haul, d).some(o => o.type === 'code'), 'unrated: no code objective');
-  // Long Haul's 130 psia compressor line as 150 mm API 5L Grade B with a 0.5 mm wall in
+  // Long Haul's 130 psia compressor line as 6 in. API 5L Grade B with a 0.02 in. wall in
   // Class 4 is good for only about 93 psig, so 115 psig at the compressor end breaks it
   const thin = d.pipes.find(p => p.id === 'line');
-  Object.assign(thin.params, { D: 150, grade: 'b', t: 0.5, F: '0.4' });
+  Object.assign(thin.params, { D: 6, grade: 'b', t: 0.02, F: '0.4' });
   assert.ok(C.designPressure(Object.assign(C.defaults('pipe'), thin.params)) < 115);
   const r = run(haul, d);
   assert.deepEqual(rulesOf(r), ['b31.8-design']);
   assert.equal(codeResult(r).status, 'fail');
   assert.equal(r.stars, 0);
   // a wall that carries it passes, with the code objective still listed
-  thin.params.t = 2;
+  thin.params.t = 0.08;
   const ok = run(haul, d);
   assert.deepEqual(ok.vs, []);
   assert.equal(codeResult(ok).status, 'pass');
@@ -99,11 +99,11 @@ test('B31.8 841.1.1: rating a pipe in a mission that is not a B31 mission brings
 function hotLine(T, extra) {
   const d = { gas: 'n2', components: [
     { id: 's', type: 'supply', name: 'Hot supply', params: { p: 300, T } },
-    { id: 'o', type: 'orifice', params: { d: 3, Cd: 0.62 } },
+    { id: 'o', type: 'orifice', params: { d: 0.12, Cd: 0.62 } },
     { id: 'v', type: 'vent', params: { p: 14.696 } }
   ], pipes: [
-    { id: 'a', a: { c: 's', p: 'out' }, b: { c: 'o', p: 'in' }, params: { L: 5, D: 20, grade: 'b', t: 3, F: '0.72' } },
-    { id: 'b', a: { c: 'o', p: 'out' }, b: { c: 'v', p: 'in' }, params: { L: 1, D: 20 } }
+    { id: 'a', a: { c: 's', p: 'out' }, b: { c: 'o', p: 'in' }, params: { L: 5, D: 0.8, grade: 'b', t: 0.12, F: '0.72' } },
+    { id: 'b', a: { c: 'o', p: 'out' }, b: { c: 'v', p: 'in' }, params: { L: 1, D: 0.8 } }
   ] };
   if (extra) extra(d);
   return d;
@@ -122,9 +122,9 @@ test('B31.8 Table 841.1.8-1: gas from a supply above 250 °F in a rated pipe is 
 
 test('B31.8 Table 841.1.8-1: a heat exchanger between the hot supply and the rated pipe clears it; a hot one does not', () => {
   const withHx = Tout => hotLine(760, d => {
-    d.components.push({ id: 'hx', type: 'cooler', params: { Tout, d: 20 } });
-    d.pipes[0] = { id: 'h1', a: { c: 's', p: 'out' }, b: { c: 'hx', p: 'in' }, params: { L: 1, D: 20 } };
-    d.pipes.push({ id: 'a', a: { c: 'hx', p: 'out' }, b: { c: 'o', p: 'in' }, params: { L: 5, D: 20, grade: 'b', t: 3, F: '0.72' } });
+    d.components.push({ id: 'hx', type: 'cooler', params: { Tout, d: 0.8 } });
+    d.pipes[0] = { id: 'h1', a: { c: 's', p: 'out' }, b: { c: 'hx', p: 'in' }, params: { L: 1, D: 0.8 } };
+    d.pipes.push({ id: 'a', a: { c: 'hx', p: 'out' }, b: { c: 'o', p: 'in' }, params: { L: 5, D: 0.8, grade: 'b', t: 0.12, F: '0.72' } });
   });
   assert.deepEqual(run(SANDBOX, withHx(600), 5).vs, []);
   const r = run(SANDBOX, withHx(740), 5);
@@ -134,9 +134,9 @@ test('B31.8 Table 841.1.8-1: a heat exchanger between the hot supply and the rat
 
 test('B31.8 Table 841.1.8-1: only logged once gas flows; a closed valve keeps a rated pipe clear until it opens', () => {
   const d = hotLine(760, d => {
-    d.components.push({ id: 'vv', type: 'valve', params: { d: 10, init: 'closed', tAct: 3, stroke: 0.2 } });
-    d.pipes[0] = { id: 'h1', a: { c: 's', p: 'out' }, b: { c: 'vv', p: 'in' }, params: { L: 1, D: 20 } };
-    d.pipes.push({ id: 'a', a: { c: 'vv', p: 'out' }, b: { c: 'o', p: 'in' }, params: { L: 5, D: 20, grade: 'b', t: 3, F: '0.72' } });
+    d.components.push({ id: 'vv', type: 'valve', params: { Cv: 10, init: 'closed', tAct: 3, stroke: 0.2 } });
+    d.pipes[0] = { id: 'h1', a: { c: 's', p: 'out' }, b: { c: 'vv', p: 'in' }, params: { L: 1, D: 0.8 } };
+    d.pipes.push({ id: 'a', a: { c: 'vv', p: 'out' }, b: { c: 'o', p: 'in' }, params: { L: 5, D: 0.8, grade: 'b', t: 0.12, F: '0.72' } });
   });
   const r = run(SANDBOX, d, 6);
   assert.deepEqual(rulesOf(r), ['b31.8-temp']);

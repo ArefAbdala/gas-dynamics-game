@@ -71,7 +71,7 @@
         L = net.links[li];
       }
       if (e.rule === 'b31.8-design') {
-        var P = pipeParams(design, e.comp), S = Comp.GRADES[P.grade].smys, tIn = P.t / 25.4, OD = (P.D + 2 * P.t) / 25.4;
+        var P = pipeParams(design, e.comp), S = Comp.GRADES[P.grade].smys, tIn = P.t, OD = P.D + 2 * P.t; // inches
         var lim = psi(L.pDesign), peak = psi(L.pMax - net.pamb), over = peak - lim;
         w.limit = lim; w.peak = peak; w.over = over; w.unit = 'psig';
         w.what = w.name + ' reached ' + f(peak) + ' psig at its worst against a design pressure of ' + f(lim) + ' psig: ' +

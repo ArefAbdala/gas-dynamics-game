@@ -26,12 +26,12 @@ test('a full K bottle holds about 235 scf of nitrogen and 220 scf of helium', ()
 });
 
 test('a rack starts with n bottles of gas and loses exactly what flows out', () => {
-  const d = { gas: 'n2', units: 'us', components: [
+  const d = { gas: 'n2', units: 'us', sizes: 'in-ft3', components: [
     { id: 'r', type: 'rack', params: Object.assign({}, K, { n: 3 }) },
-    { id: 'o', type: 'orifice', params: { d: 3, Cd: 0.62 } },
+    { id: 'o', type: 'orifice', params: { d: 0.118, Cd: 0.62 } },
     { id: 'v', type: 'vent', params: { p: 14.696 } }],
-    pipes: [{ id: 'p1', a: { c: 'r', p: 'out' }, b: { c: 'o', p: 'in' }, params: { L: 0.5, D: 8 } },
-      { id: 'p2', a: { c: 'o', p: 'out' }, b: { c: 'v', p: 'in' }, params: { L: 0.5, D: 8 } }] };
+    pipes: [{ id: 'p1', a: { c: 'r', p: 'out' }, b: { c: 'o', p: 'in' }, params: { L: 0.5, D: 0.315 } },
+      { id: 'p2', a: { c: 'o', p: 'out' }, b: { c: 'v', p: 'in' }, params: { L: 0.5, D: 0.315 } }] };
   const net = new Network(d);
   const r0 = net.reserve('r', 0);
   assert.ok(Math.abs(r0.m / U.rhoStd('n2') / U.FT3 - 3 * scfPerBottle('n2')) < 1, 'three bottles');
@@ -79,12 +79,12 @@ test('Purge Cart: three bottles lose the purge and unchoke the nozzle; four hold
 });
 
 test('an orifice is reported unchoked once when its back pressure catches up', () => {
-  const d = { gas: 'n2', units: 'us', components: [
+  const d = { gas: 'n2', units: 'us', sizes: 'in-ft3', components: [
     { id: 'r', type: 'rack', params: Object.assign({}, K, { n: 1, p0: 200 }) },
-    { id: 'o', type: 'orifice', params: { d: 2, Cd: 0.62 } },
+    { id: 'o', type: 'orifice', params: { d: 0.0787, Cd: 0.62 } },
     { id: 'v', type: 'vent', params: { p: 60 } }],
-    pipes: [{ id: 'p1', a: { c: 'r', p: 'out' }, b: { c: 'o', p: 'in' }, params: { L: 0.5, D: 8 } },
-      { id: 'p2', a: { c: 'o', p: 'out' }, b: { c: 'v', p: 'in' }, params: { L: 0.5, D: 8 } }] };
+    pipes: [{ id: 'p1', a: { c: 'r', p: 'out' }, b: { c: 'o', p: 'in' }, params: { L: 0.5, D: 0.315 } },
+      { id: 'p2', a: { c: 'o', p: 'out' }, b: { c: 'v', p: 'in' }, params: { L: 0.5, D: 0.315 } }] };
   const net = new Network(d);
   net.advance(900, 2);
   const u = events(net, 'unchoke');

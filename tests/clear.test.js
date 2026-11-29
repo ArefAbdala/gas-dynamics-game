@@ -51,7 +51,7 @@ test('a player edit to a fixed part survives delete all', () => {
   const c = d.components.find(x => x.locked && x.editable && x.editable.length);
   const key = c.editable[0];
   c.params[key] = 12345;
-  d.components.push({ id: 'extra', type: 'orifice', x: 0, y: 0, params: { d: 1 } });
+  d.components.push({ id: 'extra', type: 'orifice', x: 0, y: 0, params: { d: 0.04 } });
   const out = M.clearedDesign(d, m);
   assert.equal(out.components.find(x => x.id === c.id).params[key], 12345);
   assert.ok(!out.components.some(x => x.id === 'extra'));

@@ -92,7 +92,7 @@ test('the pipe friction equation balances with live numbers in steady flow', () 
 });
 
 test('the B31.8 design pressure line matches the component rating, in psig and psia', () => {
-  const P = Object.assign(C.defaults('pipe'), { D: 609.6 - 2 * 9.525, t: 9.525, grade: 'x60', F: '0.6' });
+  const P = Object.assign(C.defaults('pipe'), { D: 24 - 2 * 0.375, t: 0.375, grade: 'x60', F: '0.6' });
   const b = R.equations('pipe', P, null, 'n2').find(x => x.title.startsWith('ASME B31.8'));
   assert.ok(/=1125\\ \\mathrm\{psig\}/.test(b.sub), b.sub);
   assert.ok(/1140\\ \\mathrm\{psia\}/.test(b.sub), b.sub);

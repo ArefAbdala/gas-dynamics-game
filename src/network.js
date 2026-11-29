@@ -35,7 +35,8 @@
   var T_B318 = rk(250 + 459.67);
   var H_NATURAL = 20;              // W/(m^2 K) wall heat transfer coefficient
 
-  function area(dmm) { return Math.PI * 0.25 * dmm * dmm * 1e-6; }
+  var IN = 0.0254;                 // m per inch: part diameters are in inches
+  function area(din) { return Math.PI * 0.25 * din * din * IN * IN; }
   function clamp01(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
   // Clamp to [0, 1] with rounded corners (C1-continuous) so Newton sees no kinks.
   var SW = 0.05;
@@ -75,7 +76,7 @@
       } else if (c.type === 'vent') {
         compNodes[c.id] = { main: addNode({ fixed: true, comp: c.id, p: P.p * PSI, T: self.Tamb }) };
       } else if (c.type === 'tank') {
-        var V = P.V / 1000, Dt = Math.cbrt(4 * V / (3 * Math.PI));
+        var V = P.V * 0.028316846592, Dt = Math.cbrt(4 * V / (3 * Math.PI));
         compNodes[c.id] = { main: addNode({ fixed: false, comp: c.id, V: V, p: P.p0 * PSI, T: rk(P.T0),
           hA: P.heat === 'natural' ? H_NATURAL * 3.5 * Math.PI * Dt * Dt : 0, mawp: P.mawp * PSI, tank: true }) };
       } else if (c.type === 'rack') {
@@ -104,7 +105,7 @@
     (sys.pipes || []).forEach(function (pp) {
       var P = Object.assign(Comp.defaults('pipe'), pp.params || {});
       var a = portNode(pp.a), b = portNode(pp.b);
-      var pipe = { L: P.L, D: P.D / 1000, eps: P.eps * 1e-6, K: P.K };
+      var pipe = { L: P.L, D: P.D * IN, eps: P.eps * IN, K: P.K };
       var A = area(P.D), vol = A * P.L;
       [a, b].forEach(function (n) { if (!nodes[n].fixed) nodes[n].V += 0.5 * vol; });
       var L = { kind: 'pipe', id: pp.id, a: a, b: b, area: A, pipe: pipe,
@@ -174,11 +175,11 @@
         L.liftAt = function () { return 1; };
         break;
       case 'valve': {
-        CdA = P.Cd * area(P.d);
+        var Cv = P.Cv, xT = P.xT, cvf = Flow.cvFlow;
         var x0 = P.init === 'open' ? 1 : 0, x1 = 1 - x0, t0 = P.tAct, st = Math.max(P.stroke, 1e-3);
         L.liftAt = function (t) { return t <= t0 ? x0 : t >= t0 + st ? x1 : x0 + (x1 - x0) * (t - t0) / st; };
         L.events = [t0, t0 + st]; L.ramp = [t0, t0 + st];
-        L.flow = function (pa, pb, A, B, t) { var x = L.liftAt(t); return x > 0 ? x * CdA * orf(pa, pb, A, B) : 0; };
+        L.flow = function (pa, pb, A, B, t) { var x = L.liftAt(t); return x > 0 ? x * Cv * cvf(pa, pb, A, B, xT) : 0; };
         break;
       }
       case 'check': {
@@ -192,21 +193,24 @@
         break;
       }
       case 'regulator': {
-        CdA = 0.8 * area(P.d);
+        var Cvr = P.Cv, xTr = P.xT;
         var set = P.set * PSI, droop = P.droop / 100 * set, failAt = P.failOpenAt;
         L.events = failAt !== undefined ? [failAt] : [];
-        L.CdA = CdA; L.setP = set; L.droopF = P.droop / 100;
+        L.Cv = Cvr; L.xT = xTr; L.setP = set; L.droopF = P.droop / 100;
+        L.qr = P.qr; L.mdotRated = U.scfmToKgs(P.qr, this.system.gas || 'air');
         L.flow = function (pa, pb, A, B, t) {
           if (pa <= pb) return 0;
           var x = (failAt !== undefined && t >= failAt) ? 1 : soft01((set - pb) / droop);
-          return x > 0 ? x * CdA * orf(pa, pb, A, B) : 0;
+          return x > 0 ? x * Cvr * Flow.cvFlow(pa, pb, A, B, xTr) : 0;
         };
         L.liftOf = function (pa, pb, t) { return (failAt !== undefined && t >= failAt) ? 1 : soft01((set - pb) / droop); };
         break;
       }
       case 'relief': {
-        CdA = 0.8 * area(P.d);
+        // sized by its rated relieving capacity (scfm of air at 10 % overpressure)
+        CdA = Comp.reliefCdA(P.qr, P.set);
         var ps = P.set * PSI;
+        L.qr = P.qr; L.setP = ps; L.CdA = CdA;
         L.flow = function (pa, pb, A, B) {
           if (pa <= pb) return 0;
           var x = soft01((pa - ps) / (0.1 * ps));
@@ -216,7 +220,7 @@
         break;
       }
       case 'line': {
-        var pipe = { L: P.L, D: P.D / 1000, eps: P.eps * 1e-6, K: P.K }, A = area(P.D);
+        var pipe = { L: P.L, D: P.D * IN, eps: P.eps * IN, K: P.K }, A = area(P.D);
         L.area = A; L.pipe = pipe; L.volume = A * P.L;
         var Pl = Comp.designPressure(P);
         if (Pl !== null) L.pDesign = Pl * PSI; // B31 design pressure, Pa gauge
@@ -250,7 +254,7 @@
     });
     this.links.forEach(function (L) {
       L.F = 0; L.burst = L.burstDp ? false : L.burst;
-      L.regulating = false; L.regSince = null; L.wideOpen = false; L.chokedSince = null; L.armed = false; L.unchoked = false;
+      L.regulating = false; L.regSince = null; L.wideOpen = false; L.chokedSince = null; L.armed = false; L.unchoked = false; L.overRated = false; L.held = 0; L.win = []; L.winStart = null;
       if (L.pDesign !== undefined) L.pMax = Math.max(nodes[L.a].p, nodes[L.b].p);
     });
     if (this.codeTest) { var ct = this.codeTest; ct.pMax = nodes[ct.k].p - this.pamb; ct.holdMin = Infinity; }
@@ -517,6 +521,7 @@
       }
     });
     this.trackDropout();
+    this.trackRatings();
     // rated pipes: track the higher end pressure against the B31 design pressure (gauge)
     this.links.forEach(function (L) {
       if (L.pDesign === undefined) return;
@@ -596,6 +601,37 @@
     });
   };
 
+  // Data-sheet ratings. A regulator is past its rating when it passes more than its rated
+  // flow while it is regulating (a scripted failure does not count). A relief valve is past
+  // its rated capacity when its inlet climbs above 110 % of set (ASME VIII UG-125: the
+  // capacity is stamped at 10 % overpressure). A value counts only once it has held for
+  // 0.2 s (the lowest value over a sliding 0.2 s window), so a start-up surge of a few
+  // milliseconds is not a rating; each part is reported once.
+  var HOLD = 0.2;
+  Network.prototype.trackRatings = function () {
+    var nodes = this.nodes, self = this, t = this.t;
+    this.links.forEach(function (L) {
+      if (L.kind !== 'device' || (L.type !== 'regulator' && L.type !== 'relief')) return;
+      if (L.type === 'regulator' && L.events.length && t >= L.events[0]) return;
+      var val = L.type === 'regulator' ? L.F : nodes[L.a].p;
+      // sliding-window minimum (monotonic deque of [t, value])
+      var q = L.win || (L.win = []);
+      while (q.length && q[q.length - 1][1] >= val) q.pop();
+      q.push([t, val]);
+      if (L.winStart === null || L.winStart === undefined) L.winStart = t;
+      while (q.length > 1 && q[0][0] < t - HOLD) q.shift();
+      if (t - L.winStart < HOLD) return;
+      var held = q[0][1];
+      if (held > L.held) L.held = held;
+      var limit = L.type === 'regulator' ? L.mdotRated : 1.1 * L.setP;
+      if (!L.overRated && held > limit * 1.002) {
+        L.overRated = true;
+        self.events.push({ t: t, comp: L.id, kind: 'overrated', type: L.type, val: held,
+          msg: L.type === 'regulator' ? 'Regulator flow exceeded its rated flow' : 'Relief inlet passed 110 % of set: more than its rated capacity' });
+      }
+    });
+  };
+
   /* ---------- finite supplies: inventory and usable gas ---------- */
 
   // The devices that decide how far a rack can blow down: the first regulator, orifice or
@@ -633,7 +669,7 @@
       if (!(mdot > 0)) return pOut;
       var flow = function (pin) {
         var rho = g.density(pin, Ta), props = { zrt: pin / rho, kappa: Flow.kappaEff(g, pin, Ta), mu: 0 };
-        return L.CdA * Flow.orificeFlux(pin, pOut, props, props);
+        return L.Cv * Flow.cvFlow(pin, pOut, props, props, L.xT);
       };
       var lo = pOut, hi = Math.max(2 * pOut, pa);
       for (var j = 0; j < 40 && flow(hi) < mdot; j++) hi *= 2;

@@ -14,9 +14,18 @@ or visit the GitHub Pages site. Desktop and phones are supported.
 Everything you see and type is in US gas units: pressures in **psia** (psi for a
 difference, psig for gauge, as in the B31 Codes), temperatures in **°R** (°F + 459.67) and
 gas flow in **scfm**, standard cubic feet per minute at **14.696 psia and 60 °F
-(519.67 °R)**. Lengths stay in mm and m, volumes in L, except the K-bottle rack, whose water volume is in ft³. The solver works in SI internally;
-`src/units.js` converts at the edges, and designs saved in the older bar / °C units are
-converted when they load.
+(519.67 °R)**. Diameters and wall thicknesses are in **inches**, pipe roughness in inches,
+pipe lengths in m, and volumes (tanks and the K-bottle rack's water volume) in **ft³**.
+Valves and regulators are sized by their flow coefficient **Cv**, regulators carry a rated
+flow in scfm, and relief valves are sized by their rated relieving capacity in **scfm of air
+at 10 % overpressure**, the way they are bought. The solver works in SI internally;
+`src/units.js` converts at the edges.
+
+Older saved designs convert once when they load: bar / °C to psia / °R, then mm to inches,
+µm roughness to inches, litres to ft³, a valve's or regulator's port diameter and C_d to the
+Cv with the same choked flow (at x_T 0.72), and a relief valve's bore to the capacity in scfm
+of air that bore passes at 10 % over its set pressure. A converted design is marked
+(`sizes: 'in-ft3'`) and is never converted twice.
 
 ## Delete all
 
@@ -76,14 +85,14 @@ Air, nitrogen, oxygen, helium and hydrogen.
 |---|---|
 | Supply / Vent | Fixed-pressure boundaries (supply also fixes temperature): an endless supply |
 | K-bottle rack | A finite supply: n size 200 (K) cylinders on one header, treated as one volume of n × 1.55 ft³ with mass and energy balances, so the rack's pressure and temperature fall as it blows down. Its gas is counted in scf from the real-gas density at its pressure and temperature (see below) |
-| Tank | Control volume with mass and energy balances; optional natural-convection wall heat transfer; pressure rating checked every step |
+| Tank | Control volume (volume in ft³) with mass and energy balances; optional natural-convection wall heat transfer; pressure rating checked every step |
 | Tee | Small control volume joining up to four lines |
 | Pipe | Isothermal compressible pipe equation `p₁² − p₂² = G² Z R T (fL/D + K + 1 + 2 ln(p₁/p₂))` with friction choking; Darcy *f* from 64/Re or Haaland; half the pipe volume is lumped at each end. Optionally rated: give it a line-pipe grade, wall thickness and location class and its ASME B31.8 design pressure is checked every step (see below) |
 | Orifice | Isentropic nozzle flow through `C_d A`, choked or unchoked. The isentropic exponent is fitted so the choked flux equals the one obtained by integrating the real-gas isentrope (in the spirit of ISO 9300's real-gas C*) |
-| Valve | Orifice whose area ramps open or closed at a set time over a stroke time |
-| Regulator | Proportional (droop) regulator sensing its outlet pressure; scripted fail-open available to missions |
-| Relief valve | Opens at the set pressure, full lift at 10 % overpressure |
-| Check valve | Forward flow only, above a cracking pressure |
+| Valve | Sized by Cv with the ISA-75.01.01 / IEC 60534-2-1 compressible equation `W = N6 Cv Y √(x p₁ ρ₁)`, `Y = 1 − x/(3 F_γ x_T)`, choked at `x = F_γ x_T`; x_T defaults to 0.72 (globe, IEC 60534-2-1 Table 2). Its opening ramps open or closed at a set time over a stroke time. The Inspector shows the orifice area with the same choked flow |
+| Regulator | Proportional (droop) regulator sensing its outlet pressure, with the same Cv flow model as a valve; scripted fail-open available to missions. It has a rated flow in scfm: passing more than that for 0.2 s while it regulates fails the mission (a scripted failure does not count) |
+| Relief valve | Opens at the set pressure, full lift at 10 % overpressure. Sized by its rated relieving capacity in scfm of air at 10 % overpressure (ASME Section VIII basis), which sets the flow area that passes exactly that much air from 1.1 × set at 60 °F; the same area serves every gas. An inlet held above 1.1 × set for 0.2 s means the flow is past its capacity and fails the mission |
+| Check valve | Forward flow only, once the pressure difference passes its cracking pressure in psi (default 5 psi, a standard poppet spring per the Swagelok check valve catalog) |
 | Burst disc | Ruptures permanently at its differential rating |
 | Heat exchanger | Delivers its forward flow at a set outlet temperature |
 
@@ -172,7 +181,7 @@ flowchart LR
 | 2 | Steady Feed | N₂ | Choked flow is independent of back pressure |
 | 3 | Topping Off | N₂ | Fill heating, wall heat transfer, hot-fill pressure loss |
 | 4 | Pressurant | He | Regulators, droop and usable gas: hold 300 psia on an injector for a 270 s burn from a helium K-bottle rack. Two bottles hold enough helium in total, but the regulator goes wide open near 198 s; you need three |
-| 5 | Fail Safe | N₂ | Relief valve sizing for a failed-open regulator |
+| 5 | Fail Safe | N₂ | Relief valve sizing for a failed-open regulator, by rated capacity in scfm of air |
 | 6 | Long Haul | Air | Pipe friction and line sizing against cost |
 | 7 | Hydrogen Fueling | H₂ | Negative Joule–Thomson coefficient, precooling |
 | 8 | Code Line | N₂ | ASME B31.8 location classes and design pressure; regulator lock-up vs a fixed restriction |
@@ -180,7 +189,9 @@ flowchart LR
 | 10 | Purge Cart | N₂ | Sizing a K-bottle rack for duration: purge an enclosure at 45 ± 2 scfm for 15 minutes through a sonic nozzle that must stay choked. Three bottles hold 706 scf against the 675 scf needed, but the stranded gas and blowdown cooling make it four |
 
 Stars: one for meeting every objective, two for also keeping the cost at or under the
-mission's budget, three for keeping it at or under par. The game shows only the running
+mission's budget, three for keeping it at or under par. Every mission that has or offers a
+regulator or relief valve also checks that each one stays within its rated flow, and the result
+panel names any part run past its rating. The game shows only the running
 cost up top; each mission's **Stars** list gives the cost each star needs. Progress and each mission's diagram are saved in the browser.
 
 ## Pipe rating (ASME B31.8)
@@ -275,6 +286,11 @@ npm test          # Node ≥ 18, no install needed
   stays-choked objective fails with the time; the rack's live equations show its inventory and
   dropout events; a rack saved in the old units is restored.
 * Every mission's reference design earns 3 stars and its starting diagram does not pass.
+* Cv, ratings and saved sizes (`tests/cv.test.js`): Cv flow matches ISA-75.01 worked by hand in
+  US units, unchoked and choked (Y = 2/3 past F_γ x_T); one Cv is a 0.0307 in² nozzle; a relief
+  rated Q scfm passes Q scfm of air at 110 % of set; a regulator past its rated flow and a relief
+  inlet above 110 % of set are each logged once and fail the ratings objective; a design saved in
+  mm and litres converts to inches, ft³, Cv and rated capacity, and never twice.
 * B31.8 design pressure reproduces the study guide's worked example (NPS 24, X60, 0.375 in., Class 2:
   1,125 psig) within 0.5 %. In Code Line, a straight connection and a fixed orifice both fail the
   Class 3 rating (the orifice only after the customer shuts in), and relaying the Class 3 section

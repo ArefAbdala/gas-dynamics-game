@@ -2,12 +2,38 @@
  * Component catalog: parameters (in display units), ports, symbol sizes and costs.
  * Shared by the network builder, the editor and the missions.
  *
- * Parameter units are what the player sees: psia (psi for a difference), deg R, mm, L, m, s.
+ * Parameter units are what the player sees: psia (psi for a difference), deg R, in, ft3, m, s, scfm.
+ * Diameters and wall thicknesses are in inches; valves and regulators are sized by Cv; a relief
+ * valve by its rated capacity in scfm of air at 10 % overpressure.
  */
 (function (root) {
   'use strict';
 
-  var U = (typeof module !== 'undefined' && module.exports) ? require('./units.js') : root.GSUnits;
+  var isNode = typeof module !== 'undefined' && module.exports;
+  var U = isNode ? require('./units.js') : root.GSUnits;
+  var Flow = isNode ? require('./flow.js') : root.GSFlow;
+  var Gas = isNode ? require('./gas.js') : root.GSGas;
+  var MM = 25.4, FT3_L = 28.316846592; // mm per inch, L per ft3
+  var XT_DEF = 0.72; // IEC 60534-2-1 Table 2: globe, single port, contoured plug, flow-to-open
+  // Bore (mm) of a C_d 0.8 port with the same choked flow as Cv at x_T 0.72: what costs scale with.
+  function cvBoreMm(Cv) { return Math.sqrt(4 * Flow.cvToArea(Cv, XT_DEF) / (0.8 * Math.PI)) * 1000; }
+
+  // Relief valve capacity. Relief valves are rated by capacity in scfm of air at 10 %
+  // overpressure (ASME Section VIII; maker's catalogs state it for air). The game turns that
+  // rating into the effective flow area C_dA (m^2) that passes exactly that air flow, choked,
+  // from 1.1 x set at 60 F with the game's own real-gas air, and uses that area for every gas.
+  var reliefFluxCache = {};
+  function reliefCdA(qr, set) {
+    var p1 = 1.1 * set * U.PSI, f = reliefFluxCache[p1];
+    if (f === undefined) {
+      var g = Gas.gas('air'), K = 519.67 / 1.8, rho = g.density(p1, K);
+      var st = { zrt: p1 / rho, kappa: Flow.kappaEff(g, p1, K), mu: 0 };
+      f = reliefFluxCache[p1] = Flow.orificeFlux(p1, 0.2 * p1, st, st); // choked: any outlet below r* p1
+    }
+    return U.scfmToKgs(qr, 'air') / f;
+  }
+  function reliefCapacity(CdA, set) { return CdA / reliefCdA(1, set); } // scfm of air for an area C_dA (m^2)
+  function reliefBoreMm(qr, set) { return Math.sqrt(4 * reliefCdA(qr, set) / (0.8 * Math.PI)) * 1000; }
 
   // Port positions are in local symbol coordinates (before rotation), symbol centred at 0,0.
   var CATALOG = {
@@ -44,13 +70,13 @@
       label: 'Tank', group: 'Volumes', desc: 'Pressure vessel. Its gas mass, energy, pressure and temperature evolve as it fills or blows down.',
       w: 60, h: 90, ports: { w: [-30, 0], e: [30, 0], n: [0, -45], s: [0, 45] }, node: 'volume',
       params: [
-        { key: 'V', label: 'Volume', unit: 'L', min: 0.1, max: 20000, step: 0.1, def: 50 },
+        { key: 'V', label: 'Volume', unit: 'ft³', min: 0.004, max: 700, step: 0.001, def: 1.75 },
         { key: 'p0', label: 'Initial pressure', unit: 'psia', min: 0.7, max: 13000, step: 0.001, def: 14.696 },
         { key: 'T0', label: 'Initial temperature', unit: '°R', min: 380, max: 760, step: 1, def: 528 },
         { key: 'mawp', label: 'Max. allowable pressure', unit: 'psia', min: 15, max: 14500, step: 1, def: 3600 },
         { key: 'heat', label: 'Wall heat transfer', type: 'select', options: [['adiabatic', 'None (adiabatic)'], ['natural', 'Natural convection']], def: 'natural' }
       ],
-      cost: function (p) { return Math.round(20 + 0.004 * p.V * p.mawp * U.PSI / 1e5); }
+      cost: function (p) { return Math.round(20 + 0.004 * p.V * FT3_L * p.mawp * U.PSI / 1e5); }
     },
     junction: {
       label: 'Tee', group: 'Volumes', desc: 'Joins up to four lines at one pressure.',
@@ -67,7 +93,7 @@
       label: 'Orifice', group: 'Restrictions', desc: 'Fixed sharp-edged restriction. Chokes when the pressure ratio across it is large enough.',
       w: 50, h: 40, ports: { in: [-25, 0], out: [25, 0] }, node: 'device',
       params: [
-        { key: 'd', label: 'Bore diameter', unit: 'mm', min: 0.1, max: 100, step: 0.05, def: 2 },
+        { key: 'd', label: 'Bore diameter', unit: 'in', min: 0.004, max: 4, step: 0.0005, def: 0.08 },
         { key: 'Cd', label: 'Discharge coefficient', unit: '', min: 0.3, max: 1, step: 0.01, def: 0.62 }
       ],
       cost: function () { return 10; }
@@ -76,48 +102,50 @@
       label: 'Valve', group: 'Valves', desc: 'Actuated on/off valve. It can open or close at a set time with a finite stroke.',
       w: 50, h: 44, ports: { in: [-25, 0], out: [25, 0] }, node: 'device',
       params: [
-        { key: 'd', label: 'Port diameter', unit: 'mm', min: 0.5, max: 150, step: 0.5, def: 6 },
-        { key: 'Cd', label: 'Discharge coefficient', unit: '', min: 0.3, max: 1, step: 0.01, def: 0.8 },
+        { key: 'Cv', label: 'Flow coefficient Cv', unit: '', min: 0.001, max: 400, step: 0.001, def: 1 },
+        { key: 'xT', label: 'Pressure drop ratio factor xT', unit: '', min: 0.1, max: 0.9, step: 0.01, def: XT_DEF },
         { key: 'init', label: 'Initially', type: 'select', options: [['open', 'Open'], ['closed', 'Closed']], def: 'closed' },
         { key: 'tAct', label: 'Actuate at', unit: 's', min: 0, max: 3600, step: 0.1, def: 1 },
         { key: 'stroke', label: 'Stroke time', unit: 's', min: 0.01, max: 60, step: 0.01, def: 0.2 }
       ],
-      cost: function (p) { return Math.round(30 + 1.5 * p.d); }
+      cost: function (p) { return Math.round(30 + 1.5 * cvBoreMm(p.Cv)); }
     },
     check: {
       label: 'Check valve', group: 'Valves', desc: 'Lets gas pass only in the arrow direction, once the cracking pressure is exceeded.',
       w: 50, h: 40, ports: { in: [-25, 0], out: [25, 0] }, node: 'device',
       params: [
-        { key: 'd', label: 'Port diameter', unit: 'mm', min: 0.5, max: 100, step: 0.5, def: 6 },
+        { key: 'd', label: 'Port diameter', unit: 'in', min: 0.02, max: 4, step: 0.005, def: 0.25 },
         { key: 'crack', label: 'Cracking pressure', unit: 'psi', min: 0.1, max: 300, step: 0.1, def: 5 }
       ],
-      cost: function (p) { return Math.round(20 + p.d); }
+      cost: function (p) { return Math.round(20 + p.d * MM); }
     },
     regulator: {
       label: 'Regulator', group: 'Valves', desc: 'Pressure-reducing regulator. Throttles to hold its outlet at the set pressure; outlet pressure droops as flow rises.',
       w: 56, h: 56, ports: { in: [-28, 0], out: [28, 0] }, node: 'device',
       params: [
         { key: 'set', label: 'Set pressure', unit: 'psia', min: 17, max: 5800, step: 1, def: 150 },
-        { key: 'd', label: 'Max. flow diameter', unit: 'mm', min: 0.5, max: 50, step: 0.1, def: 4 },
-        { key: 'droop', label: 'Droop at full open', unit: '%', min: 1, max: 30, step: 0.5, def: 5 }
+        { key: 'Cv', label: 'Flow coefficient Cv (full open)', unit: '', min: 0.001, max: 100, step: 0.001, def: 0.5 },
+        { key: 'xT', label: 'Pressure drop ratio factor xT', unit: '', min: 0.1, max: 0.9, step: 0.01, def: XT_DEF },
+        { key: 'droop', label: 'Droop at full open', unit: '%', min: 1, max: 30, step: 0.5, def: 5 },
+        { key: 'qr', label: 'Rated flow', unit: 'scfm', min: 1, max: 20000, step: 1, def: 100 }
       ],
-      cost: function (p) { return Math.round(90 + 3 * p.d); }
+      cost: function (p) { return Math.round(90 + 3 * cvBoreMm(p.Cv) + 2 * Math.sqrt(p.qr)); }
     },
     relief: {
       label: 'Relief valve', group: 'Safety', desc: 'Opens when its inlet passes the set pressure and is fully open at 10 % overpressure.',
       w: 50, h: 50, ports: { in: [-25, 0], out: [25, 0] }, node: 'device',
       params: [
         { key: 'set', label: 'Set pressure', unit: 'psia', min: 16, max: 13000, step: 1, def: 175 },
-        { key: 'd', label: 'Flow diameter', unit: 'mm', min: 0.5, max: 80, step: 0.1, def: 4 }
+        { key: 'qr', label: 'Rated capacity (air, 10 % over set)', unit: 'scfm', min: 1, max: 50000, step: 1, def: 150 }
       ],
-      cost: function (p) { return Math.round(40 + 2 * p.d); }
+      cost: function (p) { return Math.round(40 + 2 * reliefBoreMm(p.qr, p.set)); }
     },
     cooler: {
       label: 'Heat exchanger', group: 'Thermal', desc: 'Brings the gas passing through it to a set outlet temperature (a precooler or heater).',
       w: 56, h: 44, ports: { in: [-28, 0], out: [28, 0] }, node: 'device',
       params: [
         { key: 'Tout', label: 'Outlet temperature', unit: '°R', min: 380, max: 760, step: 1, def: 450 },
-        { key: 'd', label: 'Flow diameter', unit: 'mm', min: 1, max: 100, step: 0.5, def: 10 }
+        { key: 'd', label: 'Flow diameter', unit: 'in', min: 0.04, max: 4, step: 0.01, def: 0.4 }
       ],
       cost: function () { return 160; }
     },
@@ -126,9 +154,9 @@
       w: 44, h: 44, ports: { in: [-22, 0], out: [22, 0] }, node: 'device',
       params: [
         { key: 'dp', label: 'Burst pressure (differential)', unit: 'psi', min: 7, max: 13000, step: 1, def: 200 },
-        { key: 'd', label: 'Bore diameter', unit: 'mm', min: 1, max: 100, step: 0.5, def: 10 }
+        { key: 'd', label: 'Bore diameter', unit: 'in', min: 0.04, max: 4, step: 0.01, def: 0.4 }
       ],
-      cost: function (p) { return Math.round(15 + 0.5 * p.d); }
+      cost: function (p) { return Math.round(15 + 0.5 * p.d * MM); }
     },
     // Instruments read the system without touching the flow. Each one is attached
     // (comp.at) to a part {c}, a device port {c, p} or a pipe {pipe}.
@@ -180,11 +208,11 @@
 
   var PIPE_PARAMS = [
     { key: 'L', label: 'Length', unit: 'm', min: 0.05, max: 2000, step: 0.05, def: 1 },
-    { key: 'D', label: 'Inner diameter', unit: 'mm', min: 0.5, max: 300, step: 0.1, def: 8 },
-    { key: 'eps', label: 'Wall roughness', unit: 'µm', min: 0, max: 500, step: 0.5, def: 45 },
+    { key: 'D', label: 'Inner diameter', unit: 'in', min: 0.02, max: 12, step: 0.01, def: 0.3 },
+    { key: 'eps', label: 'Wall roughness', unit: 'in', min: 0, max: 0.02, step: 0.00001, def: 0.0018 },
     { key: 'K', label: 'Fittings loss K', unit: '', min: 0, max: 50, step: 0.1, def: 0.5 },
     { key: 'grade', label: 'Material', type: 'select', options: Object.keys(GRADES).map(function (k) { return [k, GRADES[k].label]; }), def: 'none' },
-    { key: 't', label: 'Wall thickness', unit: 'mm', min: 0.5, max: 40, step: 0.05, def: 2, rated: true },
+    { key: 't', label: 'Wall thickness', unit: 'in', min: 0.02, max: 1.6, step: 0.001, def: 0.08, rated: true },
     { key: 'F', label: 'Location class', type: 'select', options: DESIGN_FACTORS, def: '0.72', rated: true }
   ];
 
@@ -200,8 +228,8 @@
   function isRated(p) { return !!p.grade && p.grade !== 'none' && !!GRADES[p.grade]; }
 
   // B31.8 steel pipe design pressure P = (2 S t / D) F E T (para. 841.1.1), in psig, with
-  // D the outside diameter (inner diameter + 2 t). E = 1 (seamless) and T = 1 (at or
-  // below 250 degF). Returns null for an unrated pipe.
+  // D the outside diameter (inner diameter + 2 t), both in inches. E = 1 (seamless) and
+  // T = 1 (at or below 250 degF). Returns null for an unrated pipe.
   function designPressure(p) {
     if (!isRated(p)) return null;
     var S = GRADES[p.grade].smys, OD = p.D + 2 * p.t;
@@ -209,10 +237,11 @@
   }
 
   // Unrated pipe: a generic cost. Rated steel pipe adds its steel mass (kg/m), so a
-  // heavier wall costs more.
+  // heavier wall costs more. Sizes are converted to mm, the scale the costs were set in.
   function pipeCost(p) {
-    var perM = 0.4 + 0.08 * p.D;
-    if (isRated(p)) perM += 7850 * Math.PI * p.t * (p.D + p.t) * 1e-6;
+    var D = p.D * MM, t = p.t * MM;
+    var perM = 0.4 + 0.08 * D;
+    if (isRated(p)) perM += 7850 * Math.PI * t * (D + t) * 1e-6;
     return Math.round(2 + p.L * perM);
   }
   CATALOG.line.params = PIPE_PARAMS.map(function (q) { return Object.assign({}, q, q.key === 'L' ? { def: 5 } : {}); });
@@ -226,6 +255,48 @@
   }
   function paramList(type) { return type === 'pipe' ? PIPE_PARAMS : CATALOG[type].params; }
   function cost(type, params) { return type === 'pipe' ? pipeCost(params) : CATALOG[type].cost(params); }
+
+  // Designs saved before sizes went to inches held diameters and wall thickness in mm,
+  // roughness in µm, and sized valves and regulators by a port diameter (mm) and C_d.
+  // toInches converts such a design in place, once: it marks the design sizes: 'in-ft3',
+  // and a marked design is never converted again. Valves and regulators get the Cv with
+  // the same choked flow (at x_T 0.72) as their old port.
+  var MM_KEYS = { orifice: ['d'], check: ['d'], cooler: ['d'], burst: ['d'], line: ['D', 't'], pipe: ['D', 't'] };
+  function r(x, dp) { var f = Math.pow(10, dp); return Math.round(x * f) / f; }
+  function sig(x, n) { return +x.toPrecision(n); }
+  function paramsToInches(type, P) {
+    if (!P) return;
+    (MM_KEYS[type] || []).forEach(function (k) { if (typeof P[k] === 'number') P[k] = r(P[k] / MM, 4); });
+    if ((type === 'line' || type === 'pipe') && typeof P.eps === 'number') P.eps = r(P.eps / 1000 / MM, 6);
+    if ((type === 'valve' || type === 'regulator') && P.Cv === undefined && typeof P.d === 'number') {
+      var Cd = type === 'valve' && typeof P.Cd === 'number' ? P.Cd : 0.8;
+      P.Cv = sig(Flow.areaToCv(Cd * Math.PI / 4 * Math.pow(P.d / 1000, 2), XT_DEF), 3);
+    }
+    if (type === 'valve' || type === 'regulator') { delete P.d; delete P.Cd; }
+    if (type === 'relief' && P.qr === undefined && typeof P.d === 'number') {
+      P.qr = sig(reliefCapacity(0.8 * Math.PI / 4 * Math.pow(P.d / 1000, 2), typeof P.set === 'number' ? P.set : 175), 3);
+    }
+    if (type === 'relief') delete P.d;
+    if (type === 'tank' && typeof P.V === 'number') P.V = sig(P.V / FT3_L, 4);
+  }
+  // The isentropic nozzle (the game's orifice model) with the same choked flow as Cv:
+  // C_dA in in^2, and the bore in inches at C_d 0.8. kappa defaults to 1.4 (air, N2).
+  function cvEquivalent(Cv, xT, kappa) {
+    var CdA = Flow.cvToArea(Cv, xT, kappa) / (0.0254 * 0.0254);
+    return { CdA: CdA, d: Math.sqrt(4 * CdA / (0.8 * Math.PI)) };
+  }
+  // A relief valve's rated capacity as a nozzle: C_dA in in^2 and the bore in inches at C_d 0.8.
+  function reliefEquivalent(qr, set) {
+    var CdA = reliefCdA(qr, set) / (0.0254 * 0.0254);
+    return { CdA: CdA, d: Math.sqrt(4 * CdA / (0.8 * Math.PI)) };
+  }
+  function toInches(d) {
+    if (!d || d.sizes === 'in-ft3') return false;
+    (d.components || []).forEach(function (c) { paramsToInches(c.type, c.params); });
+    (d.pipes || []).forEach(function (p) { paramsToInches('pipe', p.params); paramsToInches('pipe', p.orig); });
+    d.sizes = 'in-ft3';
+    return true;
+  }
 
   // Port position in world coordinates for a placed component {x, y, rot (deg)}.
   function portPos(comp, port) {
@@ -241,7 +312,9 @@
   }
 
   var api = { K_BOTTLE: K_BOTTLE, bottleArea: bottleArea, CATALOG: CATALOG, PIPE_PARAMS: PIPE_PARAMS, PALETTE: PALETTE, INSTRUMENTS: INSTRUMENTS, isSensor: isSensor, canAttach: canAttach, defaults: defaults,
-    GRADES: GRADES, isRated: isRated, designPressure: designPressure, paramList: paramList, cost: cost, portPos: portPos, portDir: portDir };
-  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+    GRADES: GRADES, isRated: isRated, designPressure: designPressure, paramList: paramList, cost: cost, portPos: portPos, portDir: portDir,
+    MM: MM, XT_DEF: XT_DEF, toInches: toInches, cvEquivalent: cvEquivalent,
+    reliefCdA: reliefCdA, reliefCapacity: reliefCapacity, reliefEquivalent: reliefEquivalent };
+  if (isNode) module.exports = api;
   else root.GSComponents = api;
 })(this);
