@@ -336,8 +336,8 @@ units, checked against exact theory (isentropic relations, area–Mach, normal s
 exact Riemann solver). Players tuned back pressures, throat and exit areas and burst
 pressures across six levels (Gentle Breeze, Choke Point, Shock Placement, Perfect
 Expansion, Mass-Flow Contract, Sensor Strike) plus nozzle and shock-tube sandboxes. That
-code (`solver.js`, `analytic.js`, `levels.js`, `game.js`) was replaced in PR #3 and lives
-only in the history of `claude/brave-galileo-12huc1`.
+code (`solver.js`, `analytic.js`, `levels.js`, `game.js`) was replaced in PR #3 and is
+still in main's history at commit `ba5a9e7` (`git show ba5a9e7:src/solver.js`).
 
 ### Manifold (the gas system builder)
 
