@@ -311,3 +311,57 @@ npm test          # Node ≥ 18, no install needed
   objective is listed only where the checks apply; a saved Pneumatic Test design gets its test
   window back. Every mission's reference design and every suggested alternative is scored with the
   code objective included and still earns the stars it did.
+
+## Project history
+
+The game has had two lives: first Mach Lab, a nozzle and shock puzzle game, then Manifold,
+the gas system builder it is today.
+
+```mermaid
+flowchart LR
+  ML["Mach Lab<br/>#1 nozzle and shock puzzles"] --> PG["#2 Pages deploy"]
+  PG --> MF["Manifold<br/>#3 gas system builder"]
+  MF --> UX["#4 #5 phone fixes"]
+  UX --> B31["#6 instruments<br/>#7 B31 missions"]
+  B31 --> US["#8 to #10 US units,<br/>equations, solutions"]
+  US --> NOW["#11 to #14 star costs, racks,<br/>Cv, B31 code checks"]
+```
+
+### Mach Lab (first version)
+
+The repository started as **Mach Lab: a compressible-flow puzzle game**. Each level was
+solved by a quasi-one-dimensional Euler solver (finite volume, HLLC, MUSCL with the van
+Albada limiter, SSP-RK2) for a calorically perfect gas with γ = 1.4 in non-dimensional
+units, checked against exact theory (isentropic relations, area–Mach, normal shocks and an
+exact Riemann solver). Players tuned back pressures, throat and exit areas and burst
+pressures across six levels (Gentle Breeze, Choke Point, Shock Placement, Perfect
+Expansion, Mass-Flow Contract, Sensor Strike) plus nozzle and shock-tube sandboxes. That
+code (`solver.js`, `analytic.js`, `levels.js`, `game.js`) was replaced in PR #3 and lives
+only in the history of `claude/brave-galileo-12huc1`.
+
+### Manifold (the gas system builder)
+
+PR #3 rebuilt the game as **Manifold**: a piping-diagram editor, a real-gas transient
+network solver (Peng–Robinson, backward Euler with Newton–Raphson) and seven missions,
+First Flow through Hydrogen Fueling. It worked in bar, °C, mm and litres, and valves and
+regulators were orifices sized by port diameter and C_d. Everything since has grown from
+that version.
+
+### Pull requests
+
+| PR | What it changed |
+|---|---|
+| #1 | Added Mach Lab, the compressible-flow puzzle game |
+| #2 | Added the GitHub Pages deploy workflow |
+| #3 | Rebuilt the game as Manifold, a pressurized gas system builder, with an on-diagram selection bar (Delete, Rotate, Edit) and inline part labels |
+| #4 | Fixed panning on phones while a part is selected; added a standalone Pipe part |
+| #5 | Made ports easy to hit on touch screens |
+| #6 | Added placeable pressure transducers, thermocouples and flow meters, and fixed palette swipes on phones |
+| #7 | Added ASME B31.8 pipe ratings and two missions: Code Line (B31.8) and Pneumatic Test (B31.3) |
+| #8 | Switched to psia, scfm and °R; added the Equations & sources dropdown, a suggested solution for every mission and a redesigned Mission 1 |
+| #9 | Stopped saved designs from being converted to psia a second time on reload |
+| #10 | Shipped KaTeX with the Pages site with a readable fallback, and showed the suggested design as a diagram in each solution |
+| #11 | Added Delete all; budget and par now show only as the cost each star needs |
+| #12 | Added the K-bottle rack supply with real-gas inventory and usable gas, reworked Pressurant and added Mission 10, Purge Cart |
+| #13 | Sized valves and regulators by Cv, moved diameters to inches and volumes to ft³, and rated regulators and relief valves in scfm |
+| #14 | Added ASME B31 code checks that warn and fail a mission on a violation |
