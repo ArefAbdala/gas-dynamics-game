@@ -87,7 +87,7 @@ Air, nitrogen, oxygen, helium and hydrogen.
 | K-bottle rack | A finite supply: n size 200 (K) cylinders on one header, treated as one volume of n × 1.55 ft³ with mass and energy balances, so the rack's pressure and temperature fall as it blows down. Its gas is counted in scf from the real-gas density at its pressure and temperature (see below) |
 | Tank | Control volume (volume in ft³) with mass and energy balances; optional natural-convection wall heat transfer; pressure rating checked every step |
 | Tee | Small control volume joining up to four lines |
-| Pipe | Isothermal compressible pipe equation `p₁² − p₂² = G² Z R T (fL/D + K + 1 + 2 ln(p₁/p₂))` with friction choking; Darcy *f* from 64/Re or Haaland; half the pipe volume is lumped at each end. Optionally rated: give it a line-pipe grade, wall thickness and location class and its ASME B31.8 design pressure is checked every step (see below) |
+| Pipe | Isothermal compressible pipe equation `p₁² − p₂² = G² Z R T (fL/D + K + 1 + 2 ln(p₁/p₂))` with friction choking; Darcy *f* from 64/Re or Haaland; half the pipe volume is lumped at each end. Optionally rated: give it a line-pipe grade, wall thickness and location class and its ASME B31.8 design pressure is checked every step (see below). A Pipe part can also trade heat with its steel wall, held at ambient (h = 20 W/(m²·K) over the inner wall area); that is off by default, which leaves it adiabatic |
 | Orifice | Isentropic nozzle flow through `C_d A`, choked or unchoked. The isentropic exponent is fitted so the choked flux equals the one obtained by integrating the real-gas isentrope (in the spirit of ISO 9300's real-gas C*) |
 | Valve | Sized by Cv with the ISA-75.01.01 / IEC 60534-2-1 compressible equation `W = N6 Cv Y √(x p₁ ρ₁)`, `Y = 1 − x/(3 F_γ x_T)`, choked at `x = F_γ x_T`; x_T defaults to 0.72 (globe, IEC 60534-2-1 Table 2). Its opening ramps open or closed at a set time over a stroke time. The Inspector shows the orifice area with the same choked flow |
 | Regulator | Proportional (droop) regulator sensing its outlet pressure, with the same Cv flow model as a valve; scripted fail-open available to missions. It has a rated flow in scfm: passing more than that for 0.2 s while it regulates fails the mission (a scripted failure does not count) |
@@ -187,6 +187,11 @@ flowchart LR
 | 8 | Code Line | N₂ | ASME B31.8 location classes and design pressure after a Class 1 to Class 3 change: set the station regulator below the Class 3 limit, then protect the line against that regulator failing wide open at 240 s with a relief valve or a monitor regulator, inside the para. 845.4.1 allowed buildup |
 | 9 | Pneumatic Test | N₂ | ASME B31.3 pneumatic leak test window (1.1 to 1.33 × design) held for 10 minutes (para. 345.2.2(a)), gauge vs absolute, a burst disc set no higher than the test pressure plus the lesser of 50 psi and 10 % (para. 345.5.2) and sized for the regulator that fails open at 780 s |
 | 10 | Purge Cart | N₂ | Sizing a K-bottle rack for duration: purge an enclosure at 45 ± 2 scfm for 15 minutes through a sonic nozzle that must stay choked. Three bottles hold 706 scf against the 675 scf needed, but the stranded gas and blowdown cooling make it four |
+| 11 | Strength Test | Air | ASME B31.8 strength test of a new Class 2 section (2000 ft of 6.625 in X42, 0.156 in wall) with air from a 2400 psia trailer: reach 1.25 × the 1100 psig MOP at the far end within 30 minutes, hold 1375 to 1483.5 psig (1.25 × the 1186.8 psig design pressure) for 2 hours (para. 841.3.2(d), Table 841.3.2-1), and see the MAOP the test supports. The line exchanges heat with its steel wall, so the gas warmed by the fill settles back to 528 °R during the hold. A Cv 1.1 regulator set at 1450 psia fills it in about 26 minutes |
+
+The three missions under a code check (Code Line, Pneumatic Test, Strength Test) carry a code tag:
+the mission list shows the code next to the mission number, and the Mission panel shows the code
+and the paragraphs it checks under the title.
 
 Stars: one for meeting every objective, two for also keeping the cost at or under the
 mission's budget, three for keeping it at or under par. Every mission that has or offers a
@@ -204,8 +209,11 @@ $$
 
 with $S$ the specified minimum yield strength of the grade (API 5L Grade B to X70), $t$ the wall
 thickness, $D$ the outside diameter (inner diameter + $2t$) and $F$ the design factor of the
-location class (0.80, 0.72, 0.60, 0.50, 0.40). The game takes $E = 1$ (seamless) and $T = 1$
-(at or below 250 °F). $P$ is in psig with $S$ in psi; the higher of the pipe's two end pressures is checked against it every
+location class (0.80, 0.72, 0.60, 0.50, 0.40). The game takes $E = 1$ (seamless). $T$ is 1 for
+gas at or below 250 °F. When gas from a hotter supply or heat exchanger outlet flows into the pipe,
+$T$ follows Table 841.1.8-1 (0.967 at 300 °F, 0.933 at 350 °F, 0.900 at 400 °F, 0.867 at 450 °F,
+interpolated between), and the design pressure and buildup limit fall with it. The table stops at
+450 °F; hotter gas is a code violation (below). $P$ is in psig with $S$ in psi; the higher of the pipe's two end pressures is checked against it every
 step, and an overpressure is logged like a vessel's. Missions can require a pipe to stay within it.
 In a mission, a pipe marked as already in the ground costs nothing until the player changes it.
 
@@ -222,10 +230,12 @@ paragraph the study guide gives:
 | Code and paragraph | What is checked | When it is logged |
 |---|---|---|
 | B31.8 para. 841.1.1 | A rated pipe never goes above its design pressure $P = \frac{2St}{D}FET$ (gauge pressure at its higher end) | The time step it first goes over |
-| B31.8 Table 841.1.8-1 | No gas from a source above 250 °F (709.67 °R) flows into a rated pipe, because the game rates pipe with $T = 1.000$, which holds only at 250 °F and below. The source is a supply or a heat exchanger outlet; its gas is followed through pipes, tees, tanks and valves (a check valve only forward) up to the next heat exchanger | The time step gas from it first flows through the pipe |
+| B31.8 Table 841.1.8-1 | No gas from a source above 450 °F (909.67 °R), the end of the table, flows into a rated pipe. Between 250 and 450 °F the pipe is derated by $T$ instead (see Pipe rating). The source is a supply or a heat exchanger outlet; its gas is followed through pipes, tees, tanks and valves (a check valve only forward) up to the next heat exchanger | The time step gas from it first flows through the pipe |
 | B31.3 para. 345.5.4 | A pneumatic leak test stays at or below 1.33 × the design pressure | The time step it first goes over |
 | B31.3 para. 345.5.4 | During the hold, a pneumatic leak test stays at or above 1.1 × the design pressure | The time step it first falls below |
 | B31.3 para. 345.5.2 | Each relief valve or burst disc protecting a pneumatic test (its inlet reaches the tested part through pipes, Pipe parts and tees) is set no higher than the test pressure plus the lesser of 50 psi and 10 % of it, $TP + \min(50,\ 0.1\,TP)$. The test pressure is the highest gauge pressure held; a relief valve's set is taken in psig, a burst disc's rupture pressure in psid (it vents to atmosphere) | When the hold ends |
+| B31.8 Table 841.3.2-1 | A B31.8 strength test with air stays at or below 1.25 × the design pressure of the section under test, at either end. That section is exempt from the design pressure check while it is tested | The time step it first goes over |
+| B31.8 Table 841.3.2-1 | During the 2 hour hold of para. 841.3.2(d), both ends of the section stay at or above 1.25 × the MOP. When the hold ends, the test sets the MAOP: the lesser of the lowest pressure held ÷ 1.25 and the design pressure, shown with the code objective's result | The time step it first falls below |
 | B31.8 para. 845.4.1 | After a regulator fails wide open (a scripted failure in the mission), a rated pipe stays at or below its allowed buildup: the lesser of MAOP + 10 % and the pressure for a hoop stress of 75 % of SMYS when it runs at or below 72 % of SMYS at its MAOP, otherwise MAOP + 4 %. MAOP is taken as the design pressure. Before the failure the design pressure check above applies; after it, this one does | The time step it first goes over |
 
 The solver checks every time step, not just the plotted samples, and logs each violation once,
@@ -239,23 +249,26 @@ Where they apply:
 
 * **Every mission** whose design has a rated pipe (a pipe or Pipe part given a material), or that
   puts the design under a code pressure test. Such a mission gets the extra objective **No ASME B31
-  code violations**, so any violation fails it. Today that is Code Line and Pneumatic Test (the
+  code violations**, so any violation fails it. Today that is Code Line, Pneumatic Test (the
   spool under test is declared in the mission as a B31.3 pneumatic test at 150 psig with a hold
-  from 120 s to 720 s, the 10 minutes of para. 345.2.2(a)), and any other mission where you rate a pipe yourself.
+  from 120 s to 720 s, the 10 minutes of para. 345.2.2(a)), Strength Test (the new section is
+  declared as a B31.8 test at 1.25 × 1100 psig MOP to 1.25 × its design pressure, held from 1800 s
+  to 9000 s), and any other mission where you rate a pipe yourself.
 * **Free build** warns the same way, but has no objectives to fail.
 
 The study guide's other rules are not checked, because the game cannot break them yet: the
 B31.1, B31.3, B31.4 and B31.9 hydrostatic tests need water; B31.4 and B31.5 are liquid and
-refrigerant lines; the B31.8 strength test after construction (Table 841.3.2-1) and the Class 1
-Division 1 "water test only" note need a B31.8 test mission; B31.8 para. 840.3 (places of public
+refrigerant lines; the Class 1 Division 1 and Class 3 and 4 strength tests need water; B31.8 para. 840.3 (places of public
 assembly) needs buildings on the map; the B31.9 limits need building-service piping; and the
 B31.3 fluid service category is the owner's choice, not a pass or fail rule. B31.8 para. 845.1
 (protection is required where a failed pressure control could overpressure the line) is taught by
 Code Line, whose station can deliver more than the Class 3 MAOP; the game checks it through its
 outcome, the para. 845.4.1 buildup limit, rather than by looking for a device. The gas temperature inside a pipe is not checked
-against 250 °F: the pipe model is isothermal and its end volumes have no wall heat capacity, so
-packing a line from atmosphere shows compression heating that steel pipe in the ground would not
-(in the Code Line reference design the Class 3 end would reach about 880 °R and stay above 250 °F for about 90 s).
+against 250 °F: the pipe model is isothermal and, unless a Pipe part has wall heat transfer turned
+on, its end volumes have no wall heat capacity, so packing a line from atmosphere shows compression
+heating that steel pipe in the ground would not (in the Code Line reference design the Class 3 end
+would reach about 880 °R and stay above 250 °F for about 90 s). Strength Test turns wall heat
+transfer on for its section, so a 26 minute fill stays within about 25 °R of ambient.
 
 The rules and the warning text live in `src/codes.js`; the network logs the violations
 (`src/network.js`, `commit()`). `tests/codes.test.js` covers them.
@@ -306,18 +319,24 @@ npm test          # Node ≥ 18, no install needed
   does not: the station regulator left at its 1145 psia set in Code Line breaks B31.8 para. 841.1.1 on the Class 3 section
   (logged the step it went over, with the design pressure from the formula) and scores 0 stars,
   while the reference design (lock-up plus relief) passes; rating Long Haul's line with too thin a wall brings the check
-  into that mission and fails it, and a heavier wall passes; gas from a 760 °R supply in a rated
-  pipe breaks B31.8 Table 841.1.8-1 and a 709.67 °R supply does not, a heat exchanger at 600 °R
-  between them clears it while one at 740 °R does not, and behind a closed valve it is logged only
-  when the valve opens; Pneumatic Test without the burst disc goes above 1.33 × design after the
+  into that mission and fails it, and a heavier wall passes; Pneumatic Test without the burst disc goes above 1.33 × design after the
   regulator fails, its starting regulator holds below 1.1 × design from the start of the hold, and
   the reference design stays inside the window; a 195 psid disc breaks B31.3 para. 345.5.2 when
   the hold ends (limit 191.7 psig for the 174.3 psig test) while the 188 psid reference does not, the
   margin becomes 50 psi above a 500 psig test, and a relief on the regulator inlet is not counted;
   in Code Line a set point below the limit with no relief breaks B31.8 para. 845.4.1 after the
-  regulator fails, while the relief valve and a monitor regulator stay inside it. Every warning names the code and paragraph, gives
+  regulator fails, while the relief valve and a monitor regulator stay inside it; gas at 300 °F
+  derates a rated pipe by T = 0.967 without a violation, gas at 950 °R (above 450 °F) is a
+  violation and 909.67 °R is not, a pipe that holds its pressure at 250 °F breaks its derated
+  rating at 400 °F, a heat exchanger at 600 °R between a 950 °R supply and the pipe clears it while
+  one at 940 °R does not, and behind a closed valve it is logged only when the valve opens; in
+  Strength Test the reference design passes at 3 stars with no design pressure warning on the
+  tested section and an MAOP between 1100 and 1150 psig, a regulator set at 1520 psia breaks the
+  1.25 × design pressure maximum, one set at 1385 psia or one too small to fill the line in 30
+  minutes falls below 1.25 × MOP when the hold starts, and the section ends at ambient with wall
+  heat transfer but stays above 700 °R without it. Every warning names the code and paragraph, gives
   the amount, has no links and typesets. The free build warns without objectives; the code
-  objective is listed only where the checks apply; a saved Pneumatic Test design gets its test
+  objective and the code tag are listed only where the checks apply; a saved Pneumatic Test design gets its test
   window back. Every mission's reference design and every suggested alternative is scored with the
   code objective included and still earns the stars it did.
 
@@ -334,7 +353,8 @@ flowchart LR
   UX --> B31["#6 instruments<br/>#7 B31 missions"]
   B31 --> US["#8 to #10 US units,<br/>equations, solutions"]
   US --> CC["#11 to #14 star costs, racks,<br/>Cv, B31 code checks"]
-  CC --> NOW["#15 history<br/>#17 overpressure protection,<br/>10 min hold, relief set"]
+  CC --> PP["#15 #16 history<br/>#17 overpressure protection,<br/>10 min hold, relief set"]
+  PP --> NOW["#18 strength test,<br/>T derating, code tags"]
 ```
 
 ### Mach Lab (first version)
@@ -376,4 +396,6 @@ that version.
 | #13 | Sized valves and regulators by Cv, moved diameters to inches and volumes to ft³, and rated regulators and relief valves in scfm |
 | #14 | Added ASME B31 code checks that warn and fail a mission on a violation |
 | #15 | Added this project history to the README |
+| #16 | Pointed the README's Mach Lab note at its commit on main |
 | #17 | Reworked Code Line around overpressure protection (B31.8 para. 845), held Pneumatic Test for 10 minutes and checked its relief set pressure (B31.3 paras. 345.2.2(a) and 345.5.2) |
+| #18 | Added Mission 11, Strength Test (B31.8 Table 841.3.2-1 with its 2 hour hold and MAOP), derated rated pipe for hot gas by the Table 841.1.8-1 temperature factor, wall heat transfer for Pipe parts, and a code tag on each code mission |
