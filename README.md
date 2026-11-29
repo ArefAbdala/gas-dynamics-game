@@ -39,7 +39,7 @@ their settings stay. It is disabled while a test runs. `tests/clear.test.js` cov
 Each mission's panel has a **Suggested solution** dropdown, hidden behind a button so it
 isn't a spoiler by accident. It opens with a small read-only diagram of the suggested
 design, with each part's key size and the parts and pipes it adds or changes in orange
-(tap it to zoom in on a phone). It then walks through the reference design step by step with
+(tap it to zoom in on a phone). Under the diagram, **What to build** lists every part the design adds with all its settings, every setting it changes on a fixed part, and every pipe with its ports, length and bore, so following it rebuilds the reference design exactly (pipe sizes matter: a relief valve or regulator on a default 0.3 in hook-up can be starved of flow). It then walks through the reference design step by step with
 the sizing equations in psia, scfm and °R and the numbers plugged in (computed from the
 same gas model the solver uses), says what a test of it shows, and lists other options
 with the stars they earn, such as a monitor regulator or relaying the Class 3 section in Code Line (2 stars) or
@@ -177,11 +177,11 @@ flowchart LR
 
 | # | Mission | Gas | What it teaches |
 |---|---|---|---|
-| 1 | First Flow | Air | Choked orifice sizing: deliver 50 scfm to atmosphere, read on a flow meter on the discharge line |
-| 2 | Steady Feed | N₂ | Choked flow is independent of back pressure |
-| 3 | Topping Off | N₂ | Fill heating, wall heat transfer, hot-fill pressure loss |
+| 1 | First Flow | Air | Choked orifice sizing: size the fixed calibration orifice to deliver 50 scfm to atmosphere, read on a flow meter on the discharge line, with the orifice choked |
+| 2 | Steady Feed | N₂ | Choked flow is independent of back pressure: size the fixed feed orifice so it stays choked for the whole fill |
+| 3 | Topping Off | N₂ | Fill heating and wall heat transfer: reach 2400 psia in 10 minutes without the gas passing 610 °R |
 | 4 | Pressurant | He | Regulators, droop and usable gas: hold 300 psia on an injector for a 270 s burn from a helium K-bottle rack. Two bottles hold enough helium in total, but the regulator goes wide open near 198 s; you need three |
-| 5 | Fail Safe | N₂ | Relief valve sizing for a failed-open regulator, by rated capacity in scfm of air |
+| 5 | Fail Safe | N₂ | Relief valve sizing for a failed-open regulator, by rated capacity in scfm of air, including its inlet and vent lines (no burst disc: it would not close again) |
 | 6 | Long Haul | Air | Pipe friction and line sizing against cost |
 | 7 | Hydrogen Fueling | H₂ | Negative Joule–Thomson coefficient, precooling |
 | 8 | Code Line | N₂ | ASME B31.8 location classes and design pressure after a Class 1 to Class 3 change: set the station regulator below the Class 3 limit, then protect the line against that regulator failing wide open at 240 s with a relief valve or a monitor regulator, inside the para. 845.4.1 allowed buildup |

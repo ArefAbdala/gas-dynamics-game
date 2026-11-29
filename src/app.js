@@ -89,7 +89,11 @@
     document.body.classList.toggle('sandbox', !!m.sandbox);
     $('gasSel').value = S.design.gas;
     $('duration').value = S.design.duration || m.duration;
-    $('gasChip').textContent = G.gas(m.gas).name + ' (' + G.gas(m.gas).formula + ')';
+    var gm = G.gas(m.gas);
+    $('gasChip').textContent = gm.formula === gm.name ? gm.name : gm.name + ' (' + gm.formula + ')';
+    // a long test (Strength Test runs 2 h 35 min) would take minutes at 20x: start it at Max
+    $('speed').value = m.duration / 20 > 60 ? '0' : '20';
+    hideResult();
     editor.readOnly = false;
     editor.setDesign(S.design, m);
     renderSelBar();
@@ -104,6 +108,7 @@
   }
 
   function designChanged() {
+    hideResult();
     if (S.running) stopRun();
     S.net = null; S.results = null; S.finished = false; S.idx = -1;
     $('scrubBar').hidden = true;
@@ -258,6 +263,7 @@
     runButtons(true);
     $('scrubBar').hidden = true;
     S.lastFrame = performance.now();
+    hideResult();
     requestAnimationFrame(tick);
     renderInspector(); renderSelBar();
   }
@@ -348,6 +354,7 @@
     showScrub();
     renderMissionPanel(); renderInspector(); drawChart();
     if (!m.sandbox || codeViolations().length) showSide('mission');
+    showResult();
     // keep animating the final state
     requestAnimationFrame(idleAnim);
   }
@@ -740,7 +747,9 @@
     sol.pipes.forEach(function (p) {
       if (before[p.id] === JSON.stringify(p.params)) return;
       mark[p.id] = true;
-      if (before[p.id] !== undefined || p.params.L >= 5) pipeText[p.id] = pipeSpec(p.params); // edited lines and long runs, not short hook-ups
+      // every pipe the solution sizes is labelled: a hook-up at the default bore would not pass its flow
+      var D = C.defaults('pipe');
+      if (before[p.id] !== undefined || p.params.L !== D.L || p.params.D !== D.D) pipeText[p.id] = pipeSpec(p.params);
     });
     var box = h('div', { class: 'sol-diagram-scroll' });
     var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -780,6 +789,14 @@
     }
     d.appendChild(h('p', null, esc(w.summary)));
     d.appendChild(solutionDiagram(m));
+    var bl = SOL.buildList ? SOL.buildList(m) : [];
+    if (bl.length) {
+      d.appendChild(h('h4', null, 'What to build'));
+      var ol = h('ol', { class: 'small build-list' });
+      bl.forEach(function (x) { ol.appendChild(h('li', null, esc(x.text))); });
+      d.appendChild(ol);
+      d.appendChild(h('p', { class: 'small muted' }, 'Pipe sizes count: a pipe left at the default 0.3 in bore can starve a part of flow.'));
+    }
     var wrap = h('div', { class: 'eqs' });
     w.steps.forEach(function (st, i) {
       var box = h('div', { class: 'eq' });
@@ -1290,8 +1307,41 @@
   $('selRotate').addEventListener('click', function () { editor.rotateSelected(); });
   $('selEdit').addEventListener('click', function () {
     showSide('inspect');
-    var panel = $('inspectPanel');
-    if (panel.getBoundingClientRect().top > window.innerHeight - 80) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    revealPanel($('inspectPanel'));
+  });
+
+  // Scrolls a side panel into view. On a phone the chart card is pinned to the top of the
+  // screen, so the panel's top has to land below it, not under it.
+  function revealPanel(panel) {
+    var cc = document.querySelector('.chart-card'), pinned = cc && getComputedStyle(cc).position === 'sticky';
+    var top = pinned ? cc.getBoundingClientRect().height + 8 : 8, r = panel.getBoundingClientRect();
+    if (r.top >= top && r.top <= window.innerHeight - 120) return; // already in sight
+    window.scrollTo({ top: window.scrollY + r.top - top, behavior: 'smooth' });
+  }
+
+  // The outcome of a finished run, over the diagram: the stars and how many objectives
+  // passed. Details opens the Mission panel with the full list.
+  function showResult() {
+    var m = S.mission, rs = S.results || [];
+    if (!rs.length && !(m.sandbox && codeViolations().length)) return;
+    var bar = $('resultBar'), ok = rs.filter(function (r) { return r.pass; }).length, st = S.lastStars || 0;
+    var msg;
+    if (m.sandbox) msg = codeViolations().length + ' code violation' + (codeViolations().length === 1 ? '' : 's') + '. See Code check.';
+    else if (ok === rs.length) msg = st === 3 ? 'All objectives met.' : st === 2 ? 'All met. Par is ' + m.par + '.' : 'All met, over the ' + m.budget + ' budget.';
+    else msg = (rs.length - ok) + ' of ' + rs.length + ' objective' + (rs.length === 1 ? '' : 's') + ' missed.';
+    if (S.design.assisted && !m.sandbox) msg += ' Suggested design: not counted.';
+    $('rbStars').textContent = m.sandbox ? '' : starsStr(st);
+    $('rbStars').setAttribute('aria-label', st + ' stars');
+    $('rbMsg').textContent = msg;
+    bar.classList.toggle('fail', !m.sandbox && ok < rs.length);
+    bar.hidden = false;
+  }
+  function hideResult() { var b = $('resultBar'); if (b) b.hidden = true; }
+  $('rbClose').addEventListener('click', hideResult);
+  $('rbMore').addEventListener('click', function () {
+    showSide('mission');
+    var target = $('objList') || $('missionPanel');
+    revealPanel(target);
   });
 
   /* ---------------- controls ---------------- */
