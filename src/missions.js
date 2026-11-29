@@ -27,17 +27,18 @@
   var MISSIONS = [
     {
       id: 'first-flow', title: 'First Flow', gas: 'air', duration: 10,
-      brief: 'A wind-tunnel calibration rig needs a steady 50 scfm of air discharged to atmosphere from the 115 psia (100 psig) shop supply. The discharge line to atmosphere is already in, with flow meter FM-1 on it. Connect the supply to it so that FM-1 reads 50 scfm.',
+      brief: 'A wind-tunnel calibration rig needs a steady 50 scfm of air discharged to atmosphere from the 115 psia (100 psig) shop supply. The discharge line to atmosphere is already in, with flow meter FM-1 on it, and so is the calibration orifice that has to set the flow. Pipe the supply through the orifice to the discharge line and size its bore so that FM-1 reads 50 scfm with the orifice choked.',
       concept: 'When the downstream pressure is below about half the upstream pressure, the gas reaches the speed of sound in the narrowest section and the flow chokes. The mass flow is then set only by the throat area, the discharge coefficient and the upstream pressure and temperature: ṁ = C_d·A·p₀·√(g_c/(Z·R·T₀))·√γ·(2/(γ+1))^((γ+1)/(2(γ−1))), with p₀ in psia, A in in², R in ft·lbf/(lbm·°R), T₀ in °R and g_c = 32.174. Open "Equations & sources" on any part to see this with your numbers in it.',
       hints: [
-        'Connecting the supply straight to the discharge line lets far too much air through. Something has to set the flow.',
+        'The orifice sets the flow only while it is choked. Select it after a run and read its pressure ratio.',
         'Check the pressure ratio across your restriction in the inspector. Below the critical ratio (about 0.53 for air) it is choked, and the flow scales with its area.',
-        'The pipes have pressure losses of their own. If you are a little low, a slightly larger bore or a shorter, fatter pipe helps.'
+        'The pipes have pressure losses of their own. If you are a little low, a slightly larger bore or a shorter, fatter pipe helps. A pipe so thin that it chokes on its own takes the job away from the orifice.'
       ],
-      parts: ['line', 'orifice', 'valve', 'junction'],
+      parts: ['line', 'valve', 'junction'],
       budget: 40, par: 20,
       components: [
         { id: 'shop', type: 'supply', name: 'Shop air', x: 140, y: 240, locked: true, params: { p: 115, T: 528 } },
+        { id: 'o1', type: 'orifice', name: 'Calibration orifice', x: 340, y: 240, locked: true, paid: true, editable: ['d'], params: { d: 0.1, Cd: 0.62 } },
         { id: 'dis', type: 'line', name: 'Discharge line', x: 540, y: 240, locked: true, params: { L: 2, D: 1, eps: 0.0018, K: 0.5 } },
         { id: 'exit', type: 'vent', name: 'Atmosphere', x: 720, y: 240, locked: true, params: { p: 14.696 } },
         { id: 'FM-1', type: 'fm', name: 'FM-1', x: 540, y: 130, locked: true, at: { c: 'dis' }, params: {} }
@@ -46,27 +47,30 @@
         { id: 'tail', a: { c: 'dis', p: 'out' }, b: { c: 'exit', p: 'in' }, locked: true, params: { L: 0.3, D: 1 } }
       ],
       objectives: [
-        { type: 'band', label: 'FM-1 (discharge line to atmosphere) 45 to 55 scfm from 2 s to 10 s', probe: { id: 'FM-1', qty: 'mdot' }, min: 45, max: 55, from: 2, to: 10 }
+        { type: 'band', label: 'FM-1 (discharge line to atmosphere) 45 to 55 scfm from 2 s to 10 s', probe: { id: 'FM-1', qty: 'mdot' }, min: 45, max: 55, from: 2, to: 10 },
+        { type: 'choked', label: 'Calibration orifice stays choked from 2 s to 10 s, so it sets the flow', probe: { id: 'o1' }, from: 2, to: 10 }
       ],
       solution: {
-        components: [{ id: 'o1', type: 'orifice', x: 340, y: 240, params: { d: 0.226, Cd: 0.62 } }],
+        components: [],
         pipes: [{ id: 'p1', a: { c: 'shop', p: 'out' }, b: { c: 'o1', p: 'in' }, params: { L: 1, D: 0.4 } },
-          { id: 'p2', a: { c: 'o1', p: 'out' }, b: { c: 'dis', p: 'in' }, params: { L: 1, D: 0.4 } }]
+          { id: 'p2', a: { c: 'o1', p: 'out' }, b: { c: 'dis', p: 'in' }, params: { L: 1, D: 0.4 } }],
+        edits: { o1: { d: 0.226 } }
       }
     },
     {
       id: 'steady-feed', title: 'Steady Feed', gas: 'n2', duration: 45,
-      brief: 'Feed nitrogen from the 175 psia header into an empty 7.06 ft³ receiver at a constant 35 scfm, even as the receiver pressure climbs.',
-      concept: 'A plain pipe passes a flow that depends on the pressure difference, so the flow falls as the receiver fills. A choked restriction does not "see" the downstream pressure at all: as long as the receiver stays below the critical pressure ratio, the flow stays constant.',
+      brief: 'Feed nitrogen from the 175 psia header into a 7.06 ft³ receiver, which starts at atmospheric pressure (14.7 psia), at a constant 35 scfm even as the receiver pressure climbs. The feed orifice is in place: pipe it in and size its bore so it stays choked for the whole fill.',
+      concept: 'An unchoked restriction passes a flow that depends on the pressure difference, so the flow falls as the receiver fills. A choked restriction does not "see" the downstream pressure at all: as long as the receiver stays below the critical pressure ratio, the flow stays constant.',
       hints: [
         'Compare FM-1 with PT-1 on the chart. If the flow sags as the receiver pressure climbs, the restriction is not choked.',
         'Choking needs the downstream pressure to stay below roughly 0.53 times the upstream pressure. Work out how high the receiver gets in 45 s.',
         'The flow scales with the effective area CₑA. Use the first run to calibrate, then scale the area by the ratio of the flow you want to the flow you got.'
       ],
-      parts: ['line', 'orifice', 'valve', 'junction', 'check'],
+      parts: ['line', 'valve', 'junction', 'check'],
       budget: 50, par: 25,
       components: [
         { id: 'header', type: 'supply', name: 'N₂ header', x: 140, y: 240, locked: true, params: { p: 175, T: 528 } },
+        { id: 'o1', type: 'orifice', name: 'Feed orifice', x: 380, y: 240, locked: true, paid: true, editable: ['d'], params: { d: 0.25, Cd: 0.62 } },
         { id: 'rcv', type: 'tank', name: 'Receiver', x: 640, y: 240, locked: true, params: { V: 7.063, p0: 14.696, T0: 528, mawp: 220, heat: 'natural' } },
         { id: 'FM-1', type: 'fm', name: 'FM-1', x: 560, y: 110, locked: true, at: { c: 'rcv' }, params: {} },
         { id: 'PT-1', type: 'pt', name: 'PT-1', x: 720, y: 110, locked: true, at: { c: 'rcv' }, params: {} }
@@ -74,22 +78,23 @@
       pipes: [],
       objectives: [
         { type: 'band', label: 'FM-1 (flow into the receiver) 32 to 38 scfm from 2 s to 45 s', probe: { id: 'FM-1', qty: 'mdot' }, min: 32, max: 38, from: 2, to: 45 },
-        { type: 'limit', label: 'PT-1 (receiver) stays below its 220 psia rating', probe: { id: 'PT-1', qty: 'p' }, max: 220 }
+        { type: 'choked', label: 'Feed orifice stays choked from 2 s to 45 s', probe: { id: 'o1' }, from: 2, to: 45 }
       ],
       solution: {
-        components: [{ id: 'o1', type: 'orifice', x: 380, y: 240, params: { d: 0.15, Cd: 0.62 } }],
+        components: [],
         pipes: [{ id: 'p1', a: { c: 'header', p: 'out' }, b: { c: 'o1', p: 'in' }, params: { L: 1, D: 0.4 } },
-          { id: 'p2', a: { c: 'o1', p: 'out' }, b: { c: 'rcv', p: 'w' }, params: { L: 1, D: 0.4 } }]
+          { id: 'p2', a: { c: 'o1', p: 'out' }, b: { c: 'rcv', p: 'w' }, params: { L: 1, D: 0.4 } }],
+        edits: { o1: { d: 0.15 } }
       }
     },
     {
       id: 'topping-off', title: 'Topping Off', gas: 'n2', duration: 600,
-      brief: 'Charge a 1.77 ft³ nitrogen accumulator from the 3000 psia gas bank. It must hold at least 1750 psia after 10 minutes, and its liner must never pass 610 °R (150 °F).',
+      brief: 'Charge a 1.77 ft³ nitrogen accumulator from the 3000 psia gas bank. It must hold at least 2400 psia after 10 minutes, and the gas in it must never pass 610 °R (150 °F), the limit its liner is rated for.',
       concept: 'Filling a vessel compresses the gas already inside and turns the flow energy of the incoming gas into internal energy: an adiabatic fill ends hotter than the supply (up to γ times the supply temperature from vacuum). Heat leaks out through the walls over time, so the slower the fill, the cooler it stays. A hot vessel also loses pressure as it cools.',
       hints: [
         'Run a fast fill first and watch the temperature trace. Where does the peak happen?',
         'The walls can only shed heat at a limited rate. Trade fill speed against temperature.',
-        'The pressure that counts is the one at the end, after some cooling.'
+        'The fill runs right up to the end of the test, so the gas is at its warmest when the final pressure is read. Fill as fast as the temperature limit allows.'
       ],
       parts: ['line', 'orifice', 'valve', 'regulator', 'check', 'junction'],
       budget: 80, par: 30,
@@ -101,12 +106,11 @@
       ],
       pipes: [],
       objectives: [
-        { type: 'final', label: 'PT-1 (accumulator) at least 1750 psia at 600 s', probe: { id: 'PT-1', qty: 'p' }, min: 1750 },
-        { type: 'limit', label: 'TC-1 (accumulator) never above 610 °R (150 °F)', probe: { id: 'TC-1', qty: 'T' }, max: 610 },
-        { type: 'limit', label: 'PT-1 (accumulator) never above its 3300 psia rating', probe: { id: 'PT-1', qty: 'p' }, max: 3300 }
+        { type: 'final', label: 'PT-1 (accumulator) at least 2400 psia at 600 s', probe: { id: 'PT-1', qty: 'p' }, min: 2400 },
+        { type: 'limit', label: 'TC-1 (accumulator) never above 610 °R (150 °F)', probe: { id: 'TC-1', qty: 'T' }, max: 610 }
       ],
       solution: {
-        components: [{ id: 'o1', type: 'orifice', x: 380, y: 240, params: { d: 0.0285, Cd: 0.62 } }],
+        components: [{ id: 'o1', type: 'orifice', x: 380, y: 240, params: { d: 0.0295, Cd: 0.62 } }],
         pipes: [{ id: 'p1', a: { c: 'bank', p: 'out' }, b: { c: 'o1', p: 'in' }, params: { L: 1, D: 0.25 } },
           { id: 'p2', a: { c: 'o1', p: 'out' }, b: { c: 'acc', p: 'w' }, params: { L: 1, D: 0.25 } }]
       }
@@ -143,14 +147,14 @@
     },
     {
       id: 'fail-safe', title: 'Fail Safe', gas: 'n2', duration: 60,
-      brief: 'A 600 psia supply feeds a process vessel rated 150 psia through a regulator set at 120 psia. Tonight the regulator will fail wide open at 20 s. Protect the vessel without dumping gas during normal running.',
+      brief: 'A 600 psia supply feeds a process vessel rated 150 psia through a regulator set at 120 psia. In this test the regulator fails wide open at 20 s. Protect the vessel without dumping gas during normal running.',
       concept: 'Every vessel that can be fed from a source above its rating needs overpressure protection sized for the worst credible case. A relief valve must pass the full failed-open flow while the vessel pressure is still within its allowed accumulation. That flow is choked through the failed regulator, so you can estimate it from the regulator size and the supply pressure.',
       hints: [
         'Run without protection first. Put a flow meter on the regulator to read its failed-open flow.',
         'A relief valve is fully open only at 10 % above its set pressure. Set it so that full lift happens below the vessel rating, but high enough that it stays shut during normal running.',
         'The relief must pass at least the failed-open flow at that pressure. Its line losses count too.'
       ],
-      parts: ['line', 'relief', 'burst', 'orifice', 'valve', 'check', 'junction', 'vent'],
+      parts: ['line', 'relief', 'orifice', 'valve', 'check', 'junction', 'vent'],
       budget: 120, par: 75,
       components: [
         { id: 'sup', type: 'supply', name: '600 psia supply', x: 100, y: 240, locked: true, params: { p: 600, T: 528 } },
@@ -363,7 +367,7 @@
     {
       id: 'strength-test', title: 'Strength Test', gas: 'air', duration: 9300,
       codeTag: { code: 'ASME B31.8', paras: 'Table 841.3.2-1 and para. 841.3.2(d)' },
-      brief: 'A new section of gas pipeline, 2000 ft (610 m) of 6.625 in API 5L X42 line pipe with a 0.156 in wall in a Class 2 location, has to pass its ASME B31.8 strength test before it can run at 1100 psig. Test it with air from the 2400 psia trailer. The far end must reach at least 1.25 × 1100 = 1375 psig (1389.7 psia) within 30 minutes, then hold 1375 to 1483.5 psig (1389.7 to 1498.2 psia) for 2 hours, from 1800 s to 9000 s. Never go above 1.25 × the pipe\'s 1187 psig design pressure. A run covers 2 h 35 min, so set the speed to Max.',
+      brief: 'A new section of gas pipeline, 2000 ft (610 m) of 6.625 in API 5L X42 line pipe with a 0.156 in wall in a Class 2 location, has to pass its ASME B31.8 strength test before it can run at 1100 psig. Test it with air from the 2400 psia trailer. The far end must reach at least 1.25 × 1100 = 1375 psig (1389.7 psia) within 30 minutes, then hold 1375 to 1483.5 psig (1389.7 to 1498.2 psia) for 2 hours, from 1800 s to 9000 s. Never go above 1.25 × the pipe\'s 1187 psig design pressure. A run covers 2 h 35 min of test time, so the speed starts at Max.',
       concept: 'B31.8 proves a new steel pipeline with a strength test before it goes into service: at least 2 hours at the test pressure, after temperatures have settled (para. 841.3.2(d)). Table 841.3.2-1 sets the test by location class. Water is the recommended medium and the only one allowed in Class 3 and 4; in Class 1 Division 2 and Class 2, air may be used. The minimum is 1.25 times the maximum operating pressure. With air the maximum is 1.25 times the design pressure, which in Class 2 (F = 0.6) is a hoop stress of 75 % of SMYS, the Table 841.3.3-1 limit for an air test there. The test sets the line\'s MAOP: the lesser of the test pressure ÷ 1.25 and the design pressure. Hold the test lower and the line may never run at the pressure it was built for. Air stores far more energy than water at the same pressure, which is why the code caps it. The section here trades heat with its steel wall: gas warmed by the fill cools back toward 528 °R, its pressure sags, and the regulator tops it up. That is why the code starts the clock once temperatures have settled.',
       ref: { label: 'B31.8 study notes: design, testing and MAOP', url: 'https://arefabdala.github.io/ASME-B31/study/b31-8/' },
       // B31.8 strength test of the new section (Table 841.3.2-1, Class 2 with air): at least

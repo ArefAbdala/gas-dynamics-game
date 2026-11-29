@@ -59,3 +59,30 @@ for (const m of M.MISSIONS) {
     });
   }
 }
+
+// "What to build" names every value the suggested design sets, so a player who follows
+// it rebuilds the reference design: every pipe with its ports, length and bore (a hook-up
+// left at the default bore can starve a relief valve or a regulator), every added part
+// with all its settings, and every setting changed on a fixed part.
+for (const m of M.MISSIONS) {
+  test(`"${m.title}": the build list names every value of the suggested design`, () => {
+    const list = S.buildList(m), s = m.solution;
+    const v = x => String(+(+x).toPrecision(4));
+    for (const p of s.pipes) {
+      const it = list.find(x => x.kind === 'pipe' && x.id === p.id);
+      assert.ok(it, `pipe ${p.id} listed`);
+      const P = Object.assign(C.defaults('pipe'), p.params);
+      assert.ok(it.text.includes('Length ' + v(P.L) + ' m') && it.text.includes('Inner diameter ' + v(P.D) + ' in'), it.text);
+    }
+    for (const c of s.components) {
+      const it = list.find(x => x.kind === 'part' && x.id === c.id);
+      assert.ok(it, `part ${c.id} listed`);
+      for (const k of Object.keys(c.params)) if (typeof c.params[k] === 'number') assert.ok(it.text.includes(' ' + v(c.params[k])), `${c.id}.${k} in "${it.text}"`);
+    }
+    for (const id of Object.keys(s.edits || {})) {
+      const it = list.find(x => x.kind === 'edit' && x.id === id);
+      assert.ok(it, `edit ${id} listed`);
+      for (const k of Object.keys(s.edits[id])) assert.ok(it.text.includes(' ' + v(s.edits[id][k])), `${id}.${k} in "${it.text}"`);
+    }
+  });
+}

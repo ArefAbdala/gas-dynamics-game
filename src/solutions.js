@@ -112,7 +112,8 @@
   }
 
   function part(m, id) {
-    var all = m.components.concat((m.solution && m.solution.components) || []);
+    // the part as the suggested design has it: the mission's own part with the solution's edits
+    var d = M.solvedDesign(m), all = d.components.concat(d.pipes);
     for (var i = 0; i < all.length; i++) if (all[i].id === id) return all[i].params;
     return null;
   }
@@ -125,13 +126,13 @@
         'A sharp-edged orifice has Cd ≈ 0.62. This is the bore if the orifice saw the full 115 psia.');
       var c110 = choke('air', 110, 528), d110 = bore(mf.m / c110.flux, o.Cd);
       return {
-        summary: 'Put a ' + o.d + ' in orifice (Cd ' + o.Cd + ') between the shop air and the discharge line, on short 0.4 in bore pipes. Choked, it passes 50 scfm whatever happens downstream.',
+        summary: 'Size the calibration orifice to a ' + o.d + ' in bore (Cd ' + o.Cd + ') and pipe it between the shop air and the discharge line on short 0.4 in bore pipes. Choked, it passes 50 scfm whatever happens downstream.',
         steps: [mf.step, stepFlux(c), b.step,
           { title: 'Allow for the feed pipe', text: 'The short 0.4 in pipe to the orifice loses about 5 psi at this flow, so the orifice sees about 110 psia. Sizing at 110 psia gives ' + fmtD(d110) + ', which rounds to the ' + o.d + ' in used here. Downstream, the discharge line sits near 16 psia: far below r* × 110 = ' + fmt(c110.rc * 110, 3) + ' psia, so it stays choked.',
             tex: al('p_d/p_0&\\approx\\frac{16}{110}=' + n(16 / 110, 2), '&<r^*=' + n(c110.rc, 3) + '\\ \\Rightarrow\\ \\text{choked}') }],
         checks: [{ probe: { id: 'FM-1', qty: 'mdot' }, at: 'end', approx: 50.2, tol: 0.02, text: 'FM-1 reads about 50.2 scfm' },
           { probe: { id: 'o1', qty: 'pin' }, at: 'end', approx: 110, tol: 0.02 }],
-        result: 'A test reads about 50.2 scfm on FM-1, inside the 45 to 55 scfm band.'
+        result: 'A test reads about 50.2 scfm on FM-1, inside the 45 to 55 scfm band, with the orifice choked throughout.'
       };
     },
 
@@ -140,33 +141,35 @@
         'With Cd = 0.62 this rounds to the ' + o.d + ' in used here.');
       var V = part(m, 'rcv').V, dm = mf.m * 45, r0 = rho('n2', 14.696, 528), pE = Gas.gas('n2').state(528 / 1.8, (r0 + dm / V) * U.LBM / U.FT3).p / U.PSI;
       return {
-        summary: 'A single ' + o.d + ' in orifice (Cd ' + o.Cd + ') from the header to the receiver. It stays choked for the whole 45 s, so the flow cannot sag as the receiver fills.',
+        summary: 'Size the feed orifice to a ' + o.d + ' in bore (Cd ' + o.Cd + ') and pipe it from the header to the receiver on short 0.4 in bore pipes. It stays choked for the whole 45 s, so the flow cannot sag as the receiver fills.',
         steps: [mf.step, stepFlux(c), b.step,
           { title: 'Does it stay choked?', text: 'In 45 s the receiver gains ṁ·t of gas. At 528 °R that brings it to about ' + fmt(pE, 3) + ' psia; compression heats it a little more, and a test reads about 77 psia. Both are below the choking limit, so the flow holds.',
             tex: al('\\Delta m&=' + n(mf.m, 4) + '\\times45=' + n(dm, 4) + u('lbm'), 'p_{45}&\\approx' + n(pE, 3) + u('psia'), 'r^*p_0&=' + n(c.rc, 3) + '\\times175=' + n(c.rc * 175, 3) + u('psia')) }],
         checks: [{ probe: { id: 'PT-1', qty: 'p' }, at: 'end', approx: 77, tol: 0.03 }, { probe: { id: 'FM-1', qty: 'mdot' }, at: 'end', approx: 35.2, tol: 0.02 }],
-        result: 'A test holds FM-1 at about 35.2 scfm for the whole fill, and the receiver ends near 77 psia, far below its 220 psia rating.'
+        result: 'A test holds FM-1 at about 35.2 scfm for the whole fill, and the receiver ends near 77 psia, well below the ' + fmt(c.rc * 175, 3) + ' psia where the orifice would unchoke.'
       };
     },
 
     'topping-off': function (m) {
-      var o = part(m, 'o1'), V = part(m, 'acc').V, r75 = rho('n2', 75, 528), r1750 = rho('n2', 1750, 528), dm = (r1750 - r75) * V, mAvg = dm / 600;
+      var o = part(m, 'o1'), V = part(m, 'acc').V, r75 = rho('n2', 75, 528), r2400 = rho('n2', 2400, 605), dm = (r2400 - r75) * V, mAvg = dm / 600;
       var c = choke('n2', 3000, 528), b = stepBore(mAvg, c, o.Cd, 'That is the smallest orifice that could do it in time if it stayed choked throughout.');
       var mRef = c.flux * o.Cd * area(o.d);
       return {
-        summary: 'A ' + o.d + ' in orifice (Cd ' + o.Cd + ') from the gas bank to the accumulator: a slow fill, so the walls carry away the heat of compression.',
+        summary: 'A ' + o.d + ' in orifice (Cd ' + o.Cd + ') from the gas bank to the accumulator, on short 0.25 in bore pipes: as fast a fill as the 610 °R limit allows, with the walls carrying away part of the heat of compression.',
         steps: [
-          { title: 'Gas needed', text: 'The accumulator must hold 1750 psia once it is back at 528 °R. Densities from the Peng-Robinson model.',
-            tex: al('\\Delta m&=V\\,(\\rho_{1750}-\\rho_{75})', '&=' + n(V, 4) + '\\times(' + n(r1750, 4) + '-' + n(r75, 4) + ')', '&=' + n(dm, 4) + u('lbm')) },
+          { title: 'Gas needed', text: 'The fill runs to the end of the test, so the 2400 psia is read with the gas still warm, at about 605 °R. Densities from the Peng-Robinson model.',
+            tex: al('\\Delta m&=V\\,(\\rho_{2400,\\,605}-\\rho_{75,\\,528})', '&=' + n(V, 4) + '\\times(' + n(r2400, 4) + '-' + n(r75, 4) + ')', '&=' + n(dm, 4) + u('lbm')) },
           { title: 'Average flow over 10 minutes', text: 'Spread over the whole test, the fill is as slow as it can be, which keeps the gas cool.',
             tex: al('\\dot m&=\\frac{' + n(dm, 4) + '}{600}=' + n(mAvg, 4) + u('lbm/s'), '&=' + n(lbmToScfm('n2', mAvg), 3) + u('scfm')) },
           stepFlux(c), b.step,
-          { title: 'Margin', text: 'Once the accumulator passes r* × 3000 ≈ ' + fmt(c.rc * 3000, 3) + ' psia the orifice unchokes and the flow tapers, so the design goes a little larger. ' + o.d + ' in passes ' + fmt(lbmToScfm('n2', mRef), 3) + ' scfm while choked. A test ends near 2330 psia, with the gas peaking about 602 °R, just under the 610 °R limit.',
+          { title: 'Margin', text: 'Once the accumulator passes r* × 3000 ≈ ' + fmt(c.rc * 3000, 3) + ' psia the orifice unchokes and the flow tapers, so the design goes a little larger. ' + o.d + ' in passes ' + fmt(lbmToScfm('n2', mRef), 3) + ' scfm while choked. A test ends near 2500 psia, with the gas peaking about 605 °R, just under the 610 °R limit.',
             tex: al('\\dot m&=' + n(o.Cd, 3) + '\\times' + n(area(o.d), 4) + '\\times' + n(c.flux, 4), '&=' + n(mRef, 4) + u('lbm/s')) }],
         alternatives: [{ title: 'A bigger orifice, 0.0315 in', stars: 0, text: 'Fills faster and ends higher, but the faster compression takes the gas to about 611 °R, just over the limit.',
-          edit: function (d) { d.components.filter(function (x) { return x.id === 'o1'; })[0].params.d = 0.0315; } }],
-        checks: [{ probe: { id: 'PT-1', qty: 'p' }, at: 'end', approx: 2330, tol: 0.03 }, { probe: { id: 'TC-1', qty: 'T' }, at: 'max', approx: 602, tol: 0.01 }],
-        result: 'A test ends at about 2330 psia with the gas never above about 602 °R.'
+          edit: function (d) { d.components.filter(function (x) { return x.id === 'o1'; })[0].params.d = 0.0315; } },
+          { title: 'A smaller orifice, 0.0285 in', stars: 0, text: 'Stays cooler, near 603 °R, but ends near 2350 psia, short of 2400.',
+          edit: function (d) { d.components.filter(function (x) { return x.id === 'o1'; })[0].params.d = 0.0285; } }],
+        checks: [{ probe: { id: 'PT-1', qty: 'p' }, at: 'end', approx: 2500, tol: 0.03 }, { probe: { id: 'TC-1', qty: 'T' }, at: 'max', approx: 605, tol: 0.01 }],
+        result: 'A test ends at about 2500 psia with the gas never above about 605 °R.'
       };
     },
 
@@ -226,11 +229,11 @@
     },
 
     'fail-safe': function (m) {
-      var rv = part(m, 'rv'), use = part(m, 'use'), reg = part(m, 'reg'), cf = cvFlow('n2', 600, 14.696, 528, reg.Cv, reg.xT), mf = cf.m;
+      var rv = part(m, 'rv'), use = part(m, 'use'), reg = part(m, 'reg'), p1 = part(m, 'p1'), p2 = part(m, 'p2'), cf = cvFlow('n2', 600, 14.696, 528, reg.Cv, reg.xT), mf = cf.m;
       var pr = rv.set * 1.1, cu = choke('n2', pr, 528), md = cu.flux * use.Cd * area(use.d), CdA = (mf - md) / cu.flux;
       var qAir = Comp.reliefCapacity(CdA * 0.0254 * 0.0254, rv.set), ca = choke('air', pr, 519.67);
       return {
-        summary: 'A relief valve rated ' + rv.qr + ' scfm of air, set at ' + rv.set + ' psia, on the vessel and venting to atmosphere through its own short lines.',
+        summary: 'A relief valve rated ' + rv.qr + ' scfm of air, set at ' + rv.set + ' psia, on the vessel\'s top port, venting to atmosphere. Its lines matter: ' + p1.L + ' m of ' + p1.D + ' in bore from the vessel to the valve and ' + p2.L + ' m of ' + p2.D + ' in bore from the valve to the vent. On the default 0.3 in pipes the valve cannot pass its rated flow, and the vessel goes past 150 psia.',
         steps: [
           { title: 'Worst case: the regulator fails open', text: 'Wide open, the regulator (Cv ' + reg.Cv + ', x_T ' + reg.xT + ') is choked from the 600 psia supply, so Y = 2/3 and x is held at F_γ x_T.',
             tex: al.apply(null, cf.tex.concat(['&=' + n(lbmToScfm('n2', mf), 3) + u('scfm')])) },
@@ -238,11 +241,8 @@
             tex: al('1.1\\,p_{set}&\\le150\\ \\Rightarrow\\ p_{set}\\le136', 'p_{set}&=' + n(rv.set) + ',\\quad 1.1\\,p_{set}=' + n(pr, 4)) },
           { title: 'Relief area', text: 'At ' + fmt(pr, 4) + ' psia the process demand takes ' + fmt(lbmToScfm('n2', md), 3) + ' scfm; the relief takes the rest, choked.',
             tex: al('C_dA&=\\frac{\\dot m_f-\\dot m_{use}}{(\\dot m/C_dA)_{' + n(pr, 3) + '}}', '&=\\frac{' + n(mf, 4) + '-' + n(md, 4) + '}{' + n(cu.flux, 4) + '}=' + n(CdA, 4) + u('in^2')) },
-          { title: 'Rated capacity', text: 'Relief valves are bought by capacity in scfm of air at 10 % overpressure, not by bore. The same area passes this much air at ' + fmt(pr, 4) + ' psia and 60 °F. The reference rounds up to ' + rv.qr + ' scfm for the losses in its inlet and vent lines.',
+          { title: 'Rated capacity', text: 'Relief valves are bought by capacity in scfm of air at 10 % overpressure, not by bore. The same area passes this much air at ' + fmt(pr, 4) + ' psia and 60 °F. The reference rounds up to ' + rv.qr + ' scfm for the losses in its inlet and vent lines, and those lines have to be large enough: ' + p1.D + ' in in and ' + p2.D + ' in out. A burst disc is not offered here: it would protect the vessel, but it never closes again, so the plant has to shut down to replace it.',
             tex: al('Q_r&=\\frac{60\\,C_dA\\,(\\dot m/C_dA)_{air}}{\\rho_{s,air}}', '&=\\frac{60\\times' + n(CdA, 4) + '\\times' + n(ca.flux, 4) + '}{' + n(rhoS('air'), 4) + '}', '&=' + n(qAir, 3) + u('scfm')) }],
-        alternatives: [{ title: 'A burst disc instead', stars: 3,
-          text: 'A 0.28 in disc rupturing at 125 psid also passes all objectives and costs less. The relief is still the usual choice: it shuts again once the pressure falls, while a disc dumps the vessel and has to be replaced before the plant restarts.',
-          edit: function (d) { var c = d.components.filter(function (x) { return x.id === 'rv'; })[0]; c.type = 'burst'; c.params = { dp: 125, d: 0.28 }; } }],
         checks: [{ probe: { id: 'PT-1', qty: 'p' }, at: 'max', approx: 143, tol: 0.02 }],
         result: 'A test keeps the vessel at about 143 psia at most after the failure, below its 150 psia rating, and nothing vents before 20 s.'
       };
@@ -410,7 +410,60 @@
     return d;
   }
 
-  var api = { walkthrough: walkthrough, altDesign: altDesign, choke: choke };
+  // "What to build": every part the suggested design adds, every value it sets and every pipe
+  // with its ports, length and bore, in the order a player would build it. Each value differs
+  // from what the game fills in on its own is listed, so following the list rebuilds the
+  // reference design exactly (tests/solutions.test.js rebuilds it from this list).
+  function val(v) { return typeof v === 'number' ? String(+v.toPrecision(4)) : String(v); }
+  function paramText(type, key, v) {
+    var q = (type === 'pipe' ? Comp.paramList('pipe') : Comp.paramList(type)).filter(function (x) { return x.key === key; })[0];
+    if (!q) return key + ' ' + val(v);
+    if (q.options) { var o = q.options.filter(function (x) { return String(x[0]) === String(v); })[0]; return q.label + ' ' + (o ? o[1] : val(v)); }
+    return q.label + ' ' + val(v) + (q.unit ? ' ' + q.unit : '');
+  }
+  function buildList(m) {
+    if (!m || !m.solution) return [];
+    var start = M.startingDesign(m), sol = M.solvedDesign(m), s = m.solution, out = [];
+    var byId = {}; sol.components.forEach(function (c) { byId[c.id] = c; });
+    // a part the player adds has no name of its own yet: "the orifice", or "relief valve 2" when there are two
+    var added = s.components || [];
+    var nameOf = function (id) {
+      var c = byId[id]; if (!c) return id;
+      if (c.name) return c.name;
+      var same = added.filter(function (x) { return x.type === c.type; }), lab = Comp.CATALOG[c.type].label.toLowerCase();
+      return same.length > 1 ? lab + ' ' + (same.indexOf(c) + 1) : 'the ' + lab;
+    };
+    var portName = function (end) {
+      var c = byId[end.c] || start.components.filter(function (x) { return x.id === end.c; })[0], ports = c ? Object.keys(Comp.CATALOG[c.type].ports) : [];
+      if (ports.length < 2) return nameOf(end.c);
+      var words = { in: 'inlet', out: 'outlet', w: 'left port', e: 'right port', n: 'top port', s: 'bottom port' };
+      return nameOf(end.c) + ' ' + (words[end.p] || end.p);
+    };
+    var setText = function (type, P, all) {
+      var D = type === 'pipe' ? Comp.defaults('pipe') : Comp.defaults(type);
+      return Object.keys(P).filter(function (k) { return all || P[k] !== D[k]; }).map(function (k) { return paramText(type, k, P[k]); });
+    };
+    Object.keys(s.edits || {}).forEach(function (id) {
+      var x = start.components.concat(start.pipes).filter(function (y) { return y.id === id; })[0];
+      var isPipe = start.pipes.some(function (y) { return y.id === id; });
+      var t = Object.keys(s.edits[id]).map(function (k) { return paramText(isPipe ? 'pipe' : x.type, k, s.edits[id][k]); });
+      out.push({ kind: 'edit', id: id, text: 'Set ' + (isPipe ? 'the pipe from ' + portName(x.a) + ' to ' + portName(x.b) : nameOf(id)) + ': ' + t.join(', ') });
+    });
+    (s.components || []).forEach(function (c) {
+      var t = setText(c.type, c.params, true);
+      var nm = nameOf(c.id), lab = Comp.CATALOG[c.type].label.toLowerCase();
+      nm = nm.indexOf('the ') === 0 ? (/^[aeiou]/.test(lab) ? 'an ' : 'a ') + lab : nm;
+      out.push({ kind: 'part', id: c.id, text: 'Add ' + nm + (t.length ? ': ' + t.join(', ') : '') });
+    });
+    (s.pipes || []).forEach(function (p) {
+      var P = Object.assign(Comp.defaults('pipe'), p.params);
+      var t = ['Length ' + val(P.L) + ' m', 'Inner diameter ' + val(P.D) + ' in'].concat(setText('pipe', p.params, false).filter(function (x) { return !/^(Length|Inner diameter) /.test(x); }));
+      out.push({ kind: 'pipe', id: p.id, text: 'Pipe from ' + portName(p.a) + ' to ' + portName(p.b) + ': ' + t.join(', ') });
+    });
+    return out;
+  }
+
+  var api = { walkthrough: walkthrough, altDesign: altDesign, choke: choke, buildList: buildList };
   if (isNode) module.exports = api;
   else root.GSSolutions = api;
 })(this);

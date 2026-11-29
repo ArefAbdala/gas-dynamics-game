@@ -78,6 +78,15 @@ h1 { margin: 0; font-size: 20px; }
 .toast { position: absolute; left: 50%; bottom: 56px; transform: translateX(-50%); background: #0f1520ee; border: 1px solid var(--line);
   padding: 6px 12px; border-radius: 9px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 80%; text-align: center; }
 .toast.show { opacity: 1; }
+/* The outcome of a finished run, shown over the diagram so it is seen on a phone without scrolling. */
+.resultbar { position: absolute; left: 10px; right: 58px; top: 10px; z-index: 4; display: flex; align-items: center; gap: 8px;
+  background: #0f1520; border: 1.5px solid var(--accent); border-radius: 10px; padding: 6px 6px 6px 12px; font-size: 13px; box-shadow: 0 6px 18px #0008; }
+.resultbar[hidden] { display: none; }
+.resultbar.fail { border-color: var(--bad, #ff6b6b); }
+.resultbar .rb-stars { color: var(--warn); font-size: 16px; letter-spacing: 1px; flex: 0 0 auto; }
+.resultbar .rb-msg { flex: 1 1 auto; min-width: 0; line-height: 1.3; }
+.resultbar button { flex: 0 0 auto; min-height: 44px; }
+.resultbar .rb-x { min-width: 44px; padding: 0; font-size: 20px; }
 .selbar { position: absolute; left: 10px; top: 10px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
   max-width: calc(100% - 70px); flex-wrap: nowrap; background: #0f1520ee; border: 1px solid var(--accent); border-radius: 10px; padding: 5px 6px 5px 10px; z-index: 3; }
 .selbar span { font-size: 13px; font-weight: 600; margin-right: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1 1 auto; }

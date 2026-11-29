@@ -520,7 +520,14 @@
     var c = { id: this.newId(type.slice(0, 3)), type: type, x: snap(x), y: snap(y), rot: 0, params: Comp.defaults(type) };
     // find the nearest free spot so new parts never land on top of each other
     var cs = this.design.components, x0 = c.x, y0 = c.y;
-    function free(x, y) { return !cs.some(function (o) { return Math.abs(o.x - x) < 100 && Math.abs(o.y - y) < 120; }); }
+    // clear of every part's drawn size plus room for a pipe between them (a pipe part is 120 wide)
+    var nd = Comp.CATALOG[type];
+    function free(x, y) {
+      return !cs.some(function (o) {
+        var od = Comp.CATALOG[o.type] || nd;
+        return Math.abs(o.x - x) < (od.w + nd.w) / 2 + 60 && Math.abs(o.y - y) < (od.h + nd.h) / 2 + 50;
+      });
+    }
     search:
     for (var ring = 0; ring < 8; ring++) {
       for (var j = -ring; j <= ring; j++) {
@@ -582,6 +589,7 @@
     this.render();
     this.changed();
     this.select({ kind: 'pipe', id: p.id });
+    if (this.opts.onToast) this.opts.onToast('Pipe connected. Tap Edit to set its length and bore.');
     return true;
   };
 
