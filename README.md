@@ -42,7 +42,7 @@ design, with each part's key size and the parts and pipes it adds or changes in 
 (tap it to zoom in on a phone). It then walks through the reference design step by step with
 the sizing equations in psia, scfm and °R and the numbers plugged in (computed from the
 same gas model the solver uses), says what a test of it shows, and lists other options
-with the stars they earn, such as relaying the Class 3 section in Code Line (2 stars) or
+with the stars they earn, such as a monitor regulator or relaying the Class 3 section in Code Line (2 stars) or
 a relief valve in Pneumatic Test (2 stars). **Load this design** puts it on the diagram
 after a confirm. Reading the solution costs nothing, but runs of a loaded suggested design
 show their score without adding to your stars; reset to the starting diagram to play for
@@ -184,8 +184,8 @@ flowchart LR
 | 5 | Fail Safe | N₂ | Relief valve sizing for a failed-open regulator, by rated capacity in scfm of air |
 | 6 | Long Haul | Air | Pipe friction and line sizing against cost |
 | 7 | Hydrogen Fueling | H₂ | Negative Joule–Thomson coefficient, precooling |
-| 8 | Code Line | N₂ | ASME B31.8 location classes and design pressure; regulator lock-up vs a fixed restriction |
-| 9 | Pneumatic Test | N₂ | ASME B31.3 pneumatic leak test window (1.1 to 1.33 × design), gauge vs absolute, burst disc sizing for a failed-open regulator |
+| 8 | Code Line | N₂ | ASME B31.8 location classes and design pressure after a Class 1 to Class 3 change: set the station regulator below the Class 3 limit, then protect the line against that regulator failing wide open at 240 s with a relief valve or a monitor regulator, inside the para. 845.4.1 allowed buildup |
+| 9 | Pneumatic Test | N₂ | ASME B31.3 pneumatic leak test window (1.1 to 1.33 × design) held for 10 minutes (para. 345.2.2(a)), gauge vs absolute, a burst disc set no higher than the test pressure plus the lesser of 50 psi and 10 % (para. 345.5.2) and sized for the regulator that fails open at 780 s |
 | 10 | Purge Cart | N₂ | Sizing a K-bottle rack for duration: purge an enclosure at 45 ± 2 scfm for 15 minutes through a sonic nozzle that must stay choked. Three bottles hold 706 scf against the 675 scf needed, but the stranded gas and blowdown cooling make it four |
 
 Stars: one for meeting every objective, two for also keeping the cost at or under the
@@ -225,6 +225,8 @@ paragraph the study guide gives:
 | B31.8 Table 841.1.8-1 | No gas from a source above 250 °F (709.67 °R) flows into a rated pipe, because the game rates pipe with $T = 1.000$, which holds only at 250 °F and below. The source is a supply or a heat exchanger outlet; its gas is followed through pipes, tees, tanks and valves (a check valve only forward) up to the next heat exchanger | The time step gas from it first flows through the pipe |
 | B31.3 para. 345.5.4 | A pneumatic leak test stays at or below 1.33 × the design pressure | The time step it first goes over |
 | B31.3 para. 345.5.4 | During the hold, a pneumatic leak test stays at or above 1.1 × the design pressure | The time step it first falls below |
+| B31.3 para. 345.5.2 | Each relief valve or burst disc protecting a pneumatic test (its inlet reaches the tested part through pipes, Pipe parts and tees) is set no higher than the test pressure plus the lesser of 50 psi and 10 % of it, $TP + \min(50,\ 0.1\,TP)$. The test pressure is the highest gauge pressure held; a relief valve's set is taken in psig, a burst disc's rupture pressure in psid (it vents to atmosphere) | When the hold ends |
+| B31.8 para. 845.4.1 | After a regulator fails wide open (a scripted failure in the mission), a rated pipe stays at or below its allowed buildup: the lesser of MAOP + 10 % and the pressure for a hoop stress of 75 % of SMYS when it runs at or below 72 % of SMYS at its MAOP, otherwise MAOP + 4 %. MAOP is taken as the design pressure. Before the failure the design pressure check above applies; after it, this one does | The time step it first goes over |
 
 The solver checks every time step, not just the plotted samples, and logs each violation once,
 with the time. During a test a new violation pops up as it happens. After the test the
@@ -239,7 +241,7 @@ Where they apply:
   puts the design under a code pressure test. Such a mission gets the extra objective **No ASME B31
   code violations**, so any violation fails it. Today that is Code Line and Pneumatic Test (the
   spool under test is declared in the mission as a B31.3 pneumatic test at 150 psig with a hold
-  from 120 s to 235 s), and any other mission where you rate a pipe yourself.
+  from 120 s to 720 s, the 10 minutes of para. 345.2.2(a)), and any other mission where you rate a pipe yourself.
 * **Free build** warns the same way, but has no objectives to fail.
 
 The study guide's other rules are not checked, because the game cannot break them yet: the
@@ -247,9 +249,10 @@ B31.1, B31.3, B31.4 and B31.9 hydrostatic tests need water; B31.4 and B31.5 are 
 refrigerant lines; the B31.8 strength test after construction (Table 841.3.2-1) and the Class 1
 Division 1 "water test only" note need a B31.8 test mission; B31.8 para. 840.3 (places of public
 assembly) needs buildings on the map; the B31.9 limits need building-service piping; and the
-B31.3 fluid service category is the owner's choice, not a pass or fail rule. The study guide names
-B31.8 para. 845 (overpressure protection) but gives no requirement to check against, so relief
-accumulation is not cited as a code rule. The gas temperature inside a pipe is not checked
+B31.3 fluid service category is the owner's choice, not a pass or fail rule. B31.8 para. 845.1
+(protection is required where a failed pressure control could overpressure the line) is taught by
+Code Line, whose station can deliver more than the Class 3 MAOP; the game checks it through its
+outcome, the para. 845.4.1 buildup limit, rather than by looking for a device. The gas temperature inside a pipe is not checked
 against 250 °F: the pipe model is isothermal and its end volumes have no wall heat capacity, so
 packing a line from atmosphere shows compression heating that steel pipe in the ground would not
 (in the Code Line reference design the Class 3 end would reach about 880 °R and stay above 250 °F for about 90 s).
@@ -292,21 +295,27 @@ npm test          # Node ≥ 18, no install needed
   inlet above 110 % of set are each logged once and fail the ratings objective; a design saved in
   mm and litres converts to inches, ft³, Cv and rated capacity, and never twice.
 * B31.8 design pressure reproduces the study guide's worked example (NPS 24, X60, 0.375 in., Class 2:
-  1,125 psig) within 0.5 %. In Code Line, a straight connection and a fixed orifice both fail the
-  Class 3 rating (the orifice only after the customer shuts in), and relaying the Class 3 section
-  passes at 2 stars.
+  1,125 psig) within 0.5 %, and the allowed buildup follows para. 845.4.1 for F = 0.50, 0.72 and
+  0.80. In Code Line, the station regulator left at 1145 psia fails the Class 3 rating, a set point
+  below the limit with no protection fails once the regulator fails open at 240 s, the reference
+  relief valve passes at 3 stars, and a monitor regulator or relaying the Class 3 section passes at 2.
 * In Pneumatic Test, leaving out the burst disc, setting the regulator to the gauge value, rating the
-  disc below the hold pressure, or undersizing it each fails.
+  disc below the hold pressure, or undersizing it each fails; the hold lasts at least 10 minutes and
+  ends before the regulator fails.
 * ASME B31 code checks (`tests/codes.test.js`), for each rule a design that breaks it and one that
-  does not: a straight connection in Code Line breaks B31.8 para. 841.1.1 on the Class 3 section
+  does not: the station regulator left at its 1145 psia set in Code Line breaks B31.8 para. 841.1.1 on the Class 3 section
   (logged the step it went over, with the design pressure from the formula) and scores 0 stars,
-  while the regulator design passes; rating Long Haul's line with too thin a wall brings the check
+  while the reference design (lock-up plus relief) passes; rating Long Haul's line with too thin a wall brings the check
   into that mission and fails it, and a heavier wall passes; gas from a 760 °R supply in a rated
   pipe breaks B31.8 Table 841.1.8-1 and a 709.67 °R supply does not, a heat exchanger at 600 °R
   between them clears it while one at 740 °R does not, and behind a closed valve it is logged only
   when the valve opens; Pneumatic Test without the burst disc goes above 1.33 × design after the
   regulator fails, its starting regulator holds below 1.1 × design from the start of the hold, and
-  the reference design stays inside the window. Every warning names the code and paragraph, gives
+  the reference design stays inside the window; a 195 psid disc breaks B31.3 para. 345.5.2 when
+  the hold ends (limit 191.7 psig for the 174.3 psig test) while the 188 psid reference does not, the
+  margin becomes 50 psi above a 500 psig test, and a relief on the regulator inlet is not counted;
+  in Code Line a set point below the limit with no relief breaks B31.8 para. 845.4.1 after the
+  regulator fails, while the relief valve and a monitor regulator stay inside it. Every warning names the code and paragraph, gives
   the amount, has no links and typesets. The free build warns without objectives; the code
   objective is listed only where the checks apply; a saved Pneumatic Test design gets its test
   window back. Every mission's reference design and every suggested alternative is scored with the
@@ -324,7 +333,8 @@ flowchart LR
   MF --> UX["#4 #5 phone fixes"]
   UX --> B31["#6 instruments<br/>#7 B31 missions"]
   B31 --> US["#8 to #10 US units,<br/>equations, solutions"]
-  US --> NOW["#11 to #14 star costs, racks,<br/>Cv, B31 code checks"]
+  US --> CC["#11 to #14 star costs, racks,<br/>Cv, B31 code checks"]
+  CC --> NOW["#15 history<br/>#16 overpressure protection,<br/>10 min hold, relief set"]
 ```
 
 ### Mach Lab (first version)
@@ -365,3 +375,5 @@ that version.
 | #12 | Added the K-bottle rack supply with real-gas inventory and usable gas, reworked Pressurant and added Mission 10, Purge Cart |
 | #13 | Sized valves and regulators by Cv, moved diameters to inches and volumes to ft³, and rated regulators and relief valves in scfm |
 | #14 | Added ASME B31 code checks that warn and fail a mission on a violation |
+| #15 | Added this project history to the README |
+| #16 | Reworked Code Line around overpressure protection (B31.8 para. 845), held Pneumatic Test for 10 minutes and checked its relief set pressure (B31.3 paras. 345.2.2(a) and 345.5.2) |

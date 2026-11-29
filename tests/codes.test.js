@@ -42,17 +42,20 @@ function wellFormed(v) {
 test('the rules cite only the paragraphs the B31 study guide gives', () => {
   // B31.8 study page: para. 841.1.1 (design formula), Table 841.1.8-1 (T is 1.000 at 250 degF and below).
   // B31.3 study page: para. 345.5.4 (pneumatic leak test 1.1 to 1.33 x design pressure).
+  // B31.8 para. 845.4.1 (allowed pressure buildup when pressure control fails).
+  // B31.3 para. 345.5.2 (relief device set on a pneumatic test).
   const cited = Object.values(Codes.RULES).map(r => r.code + ' ' + r.para);
-  assert.deepEqual([...new Set(cited)].sort(), ['ASME B31.3 para. 345.5.4', 'ASME B31.8 Table 841.1.8-1', 'ASME B31.8 para. 841.1.1']);
+  assert.deepEqual([...new Set(cited)].sort(), ['ASME B31.3 para. 345.5.2', 'ASME B31.3 para. 345.5.4', 'ASME B31.8 Table 841.1.8-1', 'ASME B31.8 para. 841.1.1', 'ASME B31.8 para. 845.4.1']);
 });
 
 /* ---------- B31.8 para. 841.1.1: design pressure ---------- */
 
-test('B31.8 841.1.1: a straight connection in Code Line breaks the Class 3 design pressure and fails', () => {
+test('B31.8 841.1.1: the station regulator left at its 1145 psia set breaks the Class 3 design pressure and fails', () => {
   const d = M.startingDesign(line);
-  d.pipes.push({ id: 'p1', a: { c: 'cs', p: 'out' }, b: { c: 'hdr', p: 'w' }, params: { L: 5, D: 2 } });
+  d.pipes.push({ id: 'p1', a: { c: 'sreg', p: 'out' }, b: { c: 'hdr', p: 'w' }, params: { L: 2, D: 2 } });
   const r = run(line, d);
-  assert.deepEqual(rulesOf(r), ['b31.8-design']);
+  assert.deepEqual(rulesOf(r), ['b31.8-design', 'b31.8-buildup'], 'over MAOP in normal running, then over the buildup limit once the regulator fails');
+  r.vs.forEach(wellFormed);
   const v = r.vs[0];
   wellFormed(v);
   assert.equal(v.comp, 'seg2');
@@ -68,11 +71,48 @@ test('B31.8 841.1.1: a straight connection in Code Line breaks the Class 3 desig
   assert.equal(r.stars, 0);
 });
 
-test('B31.8 841.1.1: the Code Line reference design (regulator lock-up) has no violation', () => {
+test('B31.8 841.1.1: the Code Line reference design (lock-up plus relief) has no violation', () => {
   const r = run(line, M.solvedDesign(line));
   assert.deepEqual(r.vs, []);
   assert.equal(codeResult(r).status, 'pass');
   assert.equal(r.stars, 3);
+});
+
+/* ---------- B31.8 para. 845.4.1: allowed buildup after a regulator failure ---------- */
+
+const lowSetNoRelief = () => {
+  const d = M.startingDesign(line);
+  d.components.find(c => c.id === 'sreg').params.set = 925;
+  d.pipes.push({ id: 'p1', a: { c: 'sreg', p: 'out' }, b: { c: 'hdr', p: 'w' }, params: { L: 2, D: 2 } });
+  return d;
+};
+
+test('B31.8 845.4.1: a low set point with no relief passes until the regulator fails open, then breaks the allowed buildup', () => {
+  const d = lowSetNoRelief();
+  const r = run(line, d);
+  assert.deepEqual(rulesOf(r), ['b31.8-buildup']);
+  const v = r.vs[0];
+  wellFormed(v);
+  assert.equal(v.comp, 'seg2');
+  assert.ok(v.t >= 240, `after the failure, at ${v.t} s`);
+  const seg2 = Object.assign(C.defaults('pipe'), d.pipes.find(p => p.id === 'seg2').params);
+  assert.ok(Math.abs(v.limit - C.allowedBuildup(seg2)) < 1e-9);
+  assert.ok(v.limit > C.designPressure(seg2), 'the buildup limit is above MAOP');
+  assert.match(v.explain, /845\.1/);
+  assert.equal(codeResult(r).status, 'fail');
+});
+
+test('B31.8 845.4.1: a relief valve or a monitor regulator keeps the buildup inside the limit', () => {
+  const relief = run(line, M.solvedDesign(line));
+  assert.deepEqual(relief.vs, []);
+  const d = lowSetNoRelief();
+  d.pipes = d.pipes.filter(p => p.id !== 'p1');
+  d.components.push({ id: 'mon', type: 'regulator', x: 265, y: 240, params: { set: 945, Cv: 20, xT: 0.72, droop: 5, qr: 10000 } });
+  d.pipes.push({ id: 'p1', a: { c: 'sreg', p: 'out' }, b: { c: 'mon', p: 'in' }, params: { L: 1, D: 2 } },
+    { id: 'p2', a: { c: 'mon', p: 'out' }, b: { c: 'hdr', p: 'w' }, params: { L: 1, D: 2 } });
+  const mon = run(line, d);
+  assert.deepEqual(mon.vs, []);
+  mon.res.forEach((r, i) => assert.ok(r.pass, `${mon.objs[i].label}: ${r.detail}`));
 });
 
 test('B31.8 841.1.1: rating a pipe in a mission that is not a B31 mission brings the check in', () => {
@@ -157,7 +197,7 @@ test('B31.3 345.5.4: without overpressure protection the failed regulator takes 
   assert.deepEqual(rulesOf(r), ['b31.3-test-max']);
   const v = r.vs[0];
   wellFormed(v);
-  assert.ok(v.t > 240, `logged at ${v.t} s, after the regulator fails`);
+  assert.ok(v.t > 780, `logged at ${v.t} s, after the regulator fails`);
   assert.ok(Math.abs(v.limit - 199.5) < 1e-9, 'upper limit 1.33 × 150 psig');
   assert.match(v.what, /199\.5 psig upper limit/);
   assert.equal(codeResult(r).status, 'fail');
@@ -179,6 +219,71 @@ test('B31.3 345.5.4: the Pneumatic Test reference design stays inside the window
   assert.deepEqual(r.vs, []);
   assert.equal(codeResult(r).status, 'pass');
   assert.equal(r.stars, 3);
+});
+
+test('B31.3 345.2.2(a): the Pneumatic Test holds for at least 10 minutes before the regulator fails', () => {
+  const band = ptest.objectives.find(o => o.type === 'band');
+  assert.ok(band.to - band.from >= 600, `hold ${band.to - band.from} s`);
+  assert.equal(ptest.test.from, band.from);
+  assert.equal(ptest.test.to, band.to);
+  const reg = ptest.components.find(c => c.id === 'reg');
+  assert.ok(reg.params.failOpenAt > band.to, 'the regulator fails after the hold');
+  assert.ok(ptest.duration > reg.params.failOpenAt + 60, 'time to see the disc work');
+});
+
+/* ---------- B31.3 para. 345.5.2: relief device set on a pneumatic test ---------- */
+
+test('B31.3 345.5.2: a burst disc rated above the test pressure plus 10 % is a violation logged when the hold ends', () => {
+  const d = M.solvedDesign(ptest);
+  d.components.find(c => c.id === 'bd').params.dp = 195; // still under 199.5, but over 174.3 + 17.4
+  const r = run(ptest, d);
+  assert.deepEqual(rulesOf(r), ['b31.3-relief-set']);
+  const v = r.vs[0];
+  wellFormed(v);
+  assert.equal(v.comp, 'bd');
+  assert.ok(Math.abs(v.t - 720) < 0.5, `logged at ${v.t} s`);
+  const tp = r.net.codeTest.tp / 6894.757293168361;
+  assert.ok(Math.abs(v.limit - (tp + Math.min(50, 0.1 * tp))) < 1e-9, `limit ${v.limit} for TP ${tp}`);
+  assert.ok(Math.abs(v.peak - 195) < 1e-9);
+  assert.match(v.what, /195 psid/);
+  assert.equal(codeResult(r).status, 'fail');
+  assert.ok(r.res.filter(x => x !== codeResult(r)).every(x => x.pass), 'the other objectives still pass');
+  assert.equal(r.stars, 0);
+});
+
+test('B31.3 345.5.2: the margin is 50 psi once 10 % of the test pressure is more than 50 psi', () => {
+  const sys = { gas: 'n2', test: { c: 'tk', code: 'B31.3', design: 600, lo: 1.1, hi: 1.33, from: 5, to: 10 },
+    components: [{ id: 'src', type: 'supply', params: { p: 3000, T: 528 } },
+      { id: 'rg', type: 'regulator', params: { set: 700, Cv: 0.5, droop: 5 } },
+      { id: 'tk', type: 'tank', params: { V: 1, p0: 690, T0: 528 } },
+      { id: 'rv', type: 'relief', params: { set: 760, qr: 500 } }, { id: 'vt', type: 'vent', params: { p: 14.696 } }],
+    pipes: [{ id: 'a', a: { c: 'src', p: 'out' }, b: { c: 'rg', p: 'in' }, params: { L: 1, D: 0.5 } },
+      { id: 'b', a: { c: 'rg', p: 'out' }, b: { c: 'tk', p: 'w' }, params: { L: 1, D: 0.5 } },
+      { id: 'c', a: { c: 'tk', p: 'n' }, b: { c: 'rv', p: 'in' }, params: { L: 1, D: 1 } },
+      { id: 'd', a: { c: 'rv', p: 'out' }, b: { c: 'vt', p: 'in' }, params: { L: 1, D: 1 } }] };
+  const net = new Network(sys);
+  net.advance(12, 0.1);
+  const tp = net.codeTest.tp / 6894.757293168361;
+  assert.ok(tp > 600, `TP ${tp} psig`);
+  assert.ok(Math.abs(net.codeTest.reliefMax / 6894.757293168361 - (tp + 50)) < 1e-6);
+  const vs = Codes.violations(net).filter(v => v.rule === 'b31.3-relief-set');
+  assert.equal(vs.length, 1);
+  wellFormed(vs[0]);
+  assert.match(vs[0].what, /psia/);
+});
+
+test('B31.3 345.5.2: a relief on the regulator inlet does not protect the spool and is not checked', () => {
+  const d = M.solvedDesign(ptest);
+  d.components.push({ id: 'hp', type: 'relief', x: 190, y: 100, params: { set: 3200, qr: 600 } }, { id: 'v2', type: 'vent', x: 190, y: 40, params: { p: 14.696 } });
+  d.pipes = d.pipes.filter(p => p.id !== 't1');
+  d.components.push({ id: 'j1', type: 'junction', x: 190, y: 240, params: {} });
+  d.pipes.push({ id: 't1', a: { c: 'cart', p: 'out' }, b: { c: 'j1', p: 'w' }, locked: true, params: { L: 1, D: 0.25 } },
+    { id: 't1b', a: { c: 'j1', p: 'e' }, b: { c: 'reg', p: 'in' }, params: { L: 1, D: 0.25 } },
+    { id: 'h1', a: { c: 'j1', p: 'n' }, b: { c: 'hp', p: 'in' }, params: { L: 0.5, D: 0.5 } },
+    { id: 'h2', a: { c: 'hp', p: 'out' }, b: { c: 'v2', p: 'in' }, params: { L: 0.5, D: 0.5 } });
+  const r = run(ptest, d);
+  assert.deepEqual(r.net.codeTest.devices.map(x => x.id), ['bd']);
+  assert.deepEqual(rulesOf(r), []);
 });
 
 /* ---------- where the checks apply ---------- */

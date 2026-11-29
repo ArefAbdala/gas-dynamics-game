@@ -236,6 +236,19 @@
     return 2 * S * p.t / OD * parseFloat(p.F);
   }
 
+  // B31.8 para. 845.4.1(a): how far the relief or pressure-limiting devices may let a rated
+  // pipe rise once pressure control has failed, in psig. Its operating hoop stress at the
+  // design pressure is F x SMYS (E = T = 1). Over 72 % SMYS: MAOP + 4 %. At or below:
+  // the lesser of MAOP + 10 % and the pressure that makes a hoop stress of 75 % SMYS.
+  // The MAOP is taken as the design pressure (para. 845.2.2(a)). Null for an unrated pipe.
+  function allowedBuildup(p) {
+    var Pd = designPressure(p);
+    if (Pd === null) return null;
+    var F = parseFloat(p.F);
+    if (F > 0.72) return 1.04 * Pd;
+    return Math.min(1.1 * Pd, Pd * 0.75 / F);
+  }
+
   // Unrated pipe: a generic cost. Rated steel pipe adds its steel mass (kg/m), so a
   // heavier wall costs more. Sizes are converted to mm, the scale the costs were set in.
   function pipeCost(p) {
@@ -312,7 +325,7 @@
   }
 
   var api = { K_BOTTLE: K_BOTTLE, bottleArea: bottleArea, CATALOG: CATALOG, PIPE_PARAMS: PIPE_PARAMS, PALETTE: PALETTE, INSTRUMENTS: INSTRUMENTS, isSensor: isSensor, canAttach: canAttach, defaults: defaults,
-    GRADES: GRADES, isRated: isRated, designPressure: designPressure, paramList: paramList, cost: cost, portPos: portPos, portDir: portDir,
+    GRADES: GRADES, isRated: isRated, designPressure: designPressure, allowedBuildup: allowedBuildup, paramList: paramList, cost: cost, portPos: portPos, portDir: portDir,
     MM: MM, XT_DEF: XT_DEF, toInches: toInches, cvEquivalent: cvEquivalent,
     reliefCdA: reliefCdA, reliefCapacity: reliefCapacity, reliefEquivalent: reliefEquivalent };
   if (isNode) module.exports = api;

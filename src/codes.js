@@ -7,10 +7,12 @@
  *
  * Paragraph numbers are the ones the study guide gives. No Code text is reproduced.
  *
- *   b31.8-design    B31.8 para. 841.1.1      rated pipe above its design pressure
+ *   b31.8-design    B31.8 para. 841.1.1      rated pipe above its design pressure in normal running
+ *   b31.8-buildup   B31.8 para. 845.4.1      rated pipe above the allowed buildup after a regulator fails open
  *   b31.8-temp      B31.8 Table 841.1.8-1    gas from a source above 250 degF fed into a rated pipe (T = 1.000 no longer holds)
  *   b31.3-test-max  B31.3 para. 345.5.4      pneumatic leak test above 1.33 x design pressure
  *   b31.3-test-min  B31.3 para. 345.5.4      pneumatic leak test below 1.1 x design pressure in the hold
+ *   b31.3-relief-set B31.3 para. 345.5.2     relief device on a pneumatic test set above TP + lesser(50 psi, 10 % TP)
  */
 (function (root) {
   'use strict';
@@ -23,9 +25,11 @@
 
   var RULES = {
     'b31.8-design': { code: 'ASME B31.8', para: 'para. 841.1.1', title: 'Pipe above its design pressure' },
+    'b31.8-buildup': { code: 'ASME B31.8', para: 'para. 845.4.1', title: 'Pipe above its allowed buildup after a regulator failure' },
     'b31.8-temp': { code: 'ASME B31.8', para: 'Table 841.1.8-1', title: 'Gas above 250 °F in a rated pipe' },
     'b31.3-test-max': { code: 'ASME B31.3', para: 'para. 345.5.4', title: 'Pneumatic test above 1.33 × design pressure' },
-    'b31.3-test-min': { code: 'ASME B31.3', para: 'para. 345.5.4', title: 'Pneumatic test below 1.1 × design pressure' }
+    'b31.3-test-min': { code: 'ASME B31.3', para: 'para. 345.5.4', title: 'Pneumatic test below 1.1 × design pressure' },
+    'b31.3-relief-set': { code: 'ASME B31.3', para: 'para. 345.5.2', title: 'Pneumatic test relief device set too high' }
   };
 
   function f(v, d) { return R.fmt(v, d || 4); }
@@ -66,13 +70,13 @@
       if (!e.rule || !RULES[e.rule]) return;
       var rule = RULES[e.rule], w = { rule: e.rule, code: rule.code, para: rule.para, title: rule.title, t: e.t, comp: e.comp, name: nameOf(design, e.comp) };
       var li, L;
-      if (e.rule === 'b31.8-design' || e.rule === 'b31.8-temp') {
+      if (e.rule === 'b31.8-design' || e.rule === 'b31.8-temp' || e.rule === 'b31.8-buildup') {
         li = net.pipeLink[e.comp] !== undefined ? net.pipeLink[e.comp] : net.compLink[e.comp];
         L = net.links[li];
       }
       if (e.rule === 'b31.8-design') {
         var P = pipeParams(design, e.comp), S = Comp.GRADES[P.grade].smys, tIn = P.t, OD = P.D + 2 * P.t; // inches
-        var lim = psi(L.pDesign), peak = psi(L.pMax - net.pamb), over = peak - lim;
+        var lim = psi(L.pDesign), peak = psi(L.pMaxN - net.pamb), over = peak - lim;
         w.limit = lim; w.peak = peak; w.over = over; w.unit = 'psig';
         w.what = w.name + ' reached ' + f(peak) + ' psig at its worst against a design pressure of ' + f(lim) + ' psig: ' +
           f(over, 3) + ' psi (' + pct(over, lim) + ') over. It first went over at ' + e.t.toFixed(1) + ' s.';
@@ -83,6 +87,20 @@
           '(a regulator locks up at its set pressure; a fixed restriction lowers the pressure only while gas flows), or give the pipe a heavier wall or a stronger grade.';
         w.tex = al('P&=\\frac{2\\,S\\,t}{D_o}\\,F\\,E\\,T', '&=\\frac{2\\times' + n(S) + '\\times' + n(tIn, 4) + '}{' + n(OD, 4) + '}\\times' + P.F,
           '&=' + n(lim) + u('psig'), 'p_{\\max}&=' + n(peak) + u('psig'), '&=P+' + n(over, 3) + u('psi'));
+      } else if (e.rule === 'b31.8-buildup') {
+        var Pb = pipeParams(design, e.comp), Fb = parseFloat(Pb.F), Pdb = psi(L.pDesign), lb = psi(L.pBuildup), pkb = psi(L.pMaxU - net.pamb), ovb = pkb - lb;
+        var hi = Fb > 0.72, p75 = Pdb * 0.75 / Fb, which = hi ? 'MAOP + 4 %' : (1.1 * Pdb <= p75 ? 'MAOP + 10 %' : 'the pressure for a hoop stress of 75 % SMYS');
+        w.limit = lb; w.peak = pkb; w.over = ovb; w.unit = 'psig';
+        w.what = w.name + ' reached ' + f(pkb) + ' psig after the regulator failed open at ' + net.failAt + ' s, against the ' + f(lb) + ' psig its relief or pressure-limiting ' +
+          'devices must hold it to: ' + f(ovb, 3) + ' psi (' + pct(ovb, lb) + ') over. It first went over at ' + e.t.toFixed(1) + ' s.';
+        w.explain = 'B31.8 requires every line fed from a source that could overpressure it, should pressure control fail, to have pressure-relieving or pressure-limiting devices ' +
+          '(para. 845.1): a relief valve, or a second regulator in series that takes over if one stays wide open (para. 845.4.2). They must keep the pressure from passing ' +
+          (hi ? 'the MAOP plus 4 %, because this pipe runs above 72 % of SMYS at its MAOP' : 'the lesser of the MAOP plus 10 % and the pressure that makes a hoop stress of 75 % of SMYS, because this pipe runs at or below 72 % of SMYS') +
+          ' (para. 845.4.1). Its MAOP is its design pressure, ' + f(Pdb) + ' psig, in ' + classOf(Pb.F) + ', so the limit is ' + which + '. ' +
+          'Add a relief valve that is fully open below that pressure and passes the whole failed-open flow, or a monitor regulator that holds the line below it.';
+        w.tex = hi ? al('p_{allow}&=1.04\\,P', '&=1.04\\times' + n(Pdb) + '=' + n(lb) + u('psig'), 'p_{\\max}&=' + n(pkb) + u('psig'), '&=p_{allow}+' + n(ovb, 3) + u('psi'))
+          : al('p_{allow}&=\\min\\!\\left(1.1\\,P,\\ \\tfrac{0.75}{F}\\,P\\right)', '&=\\min(' + n(1.1 * Pdb) + ',\\ ' + n(p75) + ')=' + n(lb) + u('psig'),
+            'p_{\\max}&=' + n(pkb) + u('psig'), '&=p_{allow}+' + n(ovb, 3) + u('psi'));
       } else if (e.rule === 'b31.8-temp') {
         var TL = U.kToR(e.limit), Tp = U.kToR(e.value), dT = Tp - TL, src = nameOf(design, e.source);
         w.limit = TL; w.peak = Tp; w.over = dT; w.unit = '°R'; w.source = e.source;
@@ -92,6 +110,18 @@
           'Manifold rates every pipe with T = 1, so no gas hotter than 250 °F (709.67 °R) may be fed into a rated pipe; with hotter gas its real design pressure is lower than the one shown. ' +
           'Bring the source down to 250 °F or less, or put a heat exchanger between it and the pipe.';
         w.tex = al('T&=1.000\\ \\text{at}\\ T_g\\le 709.67\\,{}^{\\circ}\\mathrm{R}', 'T_g&=' + n(Tp) + '\\,{}^{\\circ}\\mathrm{R}', '&=709.67+' + n(dT, 3) + '\\,{}^{\\circ}\\mathrm{R}');
+      } else if (e.rule === 'b31.3-relief-set') {
+        var tpG = psi(e.tp), add = Math.min(50, 0.1 * tpG), limR = psi(e.limit), setG = psi(e.value), ovR = setG - limR, disc = e.device === 'burst';
+        var tName = nameOf(design, net.codeTest.c), atmR = U.P_ATM_PSIA;
+        w.limit = limR; w.peak = setG; w.over = ovR; w.unit = 'psig';
+        w.what = w.name + (disc ? ' ruptures at ' + f(setG) + ' psid' : ' is set at ' + f(setG) + ' psig (' + f(setG + atmR) + ' psia)') + ', but ' + tName + ' was tested at ' +
+          f(tpG) + ' psig, so its relief device may be set no higher than ' + f(limR) + ' psig: ' + f(ovR, 3) + ' psi (' + pct(ovR, limR) + ') too high. Checked when the hold ended at ' + e.t.toFixed(1) + ' s.';
+        w.explain = 'A pneumatic test must have a pressure relief device, and B31.3 limits how high it may be set: no more than the test pressure plus the lesser of 50 psi and 10 % of the test pressure (para. 345.5.2). ' +
+          'Here the test pressure is the highest pressure held, ' + f(tpG) + ' psig, so the margin is ' + f(add, 3) + ' psi. ' +
+          (disc ? 'A burst disc ruptures on the pressure difference across it; it vents to atmosphere, so that difference is the gauge pressure in the part. ' : 'A relief valve is set in psia, so take 14.7 psi off its set pressure to compare. ') +
+          'Lower the set pressure, keeping it above the pressure held so the device stays shut during the test.';
+        w.tex = al('p_{rel}&\le TP+\min(50,\ 0.1\,TP)', '&=' + n(tpG) + '+' + n(add, 3) + '=' + n(limR) + u('psig'),
+          'p_{set}&=' + n(setG) + u(disc ? 'psid' : 'psig'), '&=p_{rel}+' + n(ovR, 3) + u('psi'));
       } else {
         var ct = net.codeTest, Pd = psi(ct.design), hiG = ct.hi * Pd, loG = ct.lo * Pd, atm = U.P_ATM_PSIA;
         var win = 'B31.3 lets a system be leak tested with gas instead of water at no less than ' + ct.lo + ' times its design pressure and no more than ' + ct.hi +
