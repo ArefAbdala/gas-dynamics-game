@@ -10,14 +10,15 @@ const C = require('../src/components.js');
 function run(m, design) {
   const net = new Network(design);
   net.advance(m.duration, m.duration / 300);
-  return m.objectives.map(o => M.evaluate(o, net, true));
+  // the mission's objectives plus "no B31 code violations" wherever the B31 checks apply
+  return M.objectivesFor(m, design).map(o => M.evaluate(o, net, true));
 }
 
 for (const m of M.MISSIONS) {
   test(`mission "${m.title}": reference design earns 3 stars`, () => {
     const d = M.solvedDesign(m);
     const res = run(m, d);
-    res.forEach((r, i) => assert.ok(r.pass, `${m.objectives[i].label}: ${r.detail}`));
+    res.forEach((r, i) => assert.ok(r.pass, `${M.objectivesFor(m, d)[i].label}: ${r.detail}`));
     assert.equal(M.stars(m, res, M.designCost(d, C)), 3);
   });
   test(`mission "${m.title}": starting diagram does not pass`, () => {

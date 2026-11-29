@@ -153,6 +153,8 @@ valve and failure events.
 flowchart LR
   UI[app.js<br/>runner · chart · panels] --> ED[editor.js<br/>SVG piping diagram]
   UI --> MI[missions.js<br/>missions · objectives · scoring]
+  MI --> CO[codes.js<br/>ASME B31 code checks]
+  UI --> CO
   UI --> NW[network.js<br/>transient network solver]
   NW --> FL[flow.js<br/>orifice · pipe friction · choking]
   NW --> GS[gas.js<br/>Peng-Robinson real gas]
@@ -199,6 +201,51 @@ In a mission, a pipe marked as already in the ground costs nothing until the pla
 No Code text is reproduced here. For study notes and links to free editions of the Code, see the
 [ASME B31 study guide](https://arefabdala.github.io/ASME-B31/study/b31-8/).
 
+## ASME B31 code checks
+
+A design that breaks a rule of the ASME B31 Code gets a warning and fails the mission. The
+rules are the ones from the [ASME B31 study guide](https://arefabdala.github.io/ASME-B31/) that a
+design in the game can actually break and the solver can evaluate, and each cites only the
+paragraph the study guide gives:
+
+| Code and paragraph | What is checked | When it is logged |
+|---|---|---|
+| B31.8 para. 841.1.1 | A rated pipe never goes above its design pressure $P = \frac{2St}{D}FET$ (gauge pressure at its higher end) | The time step it first goes over |
+| B31.8 Table 841.1.8-1 | No gas from a source above 250 °F (709.67 °R) flows into a rated pipe, because the game rates pipe with $T = 1.000$, which holds only at 250 °F and below. The source is a supply or a heat exchanger outlet; its gas is followed through pipes, tees, tanks and valves (a check valve only forward) up to the next heat exchanger | The time step gas from it first flows through the pipe |
+| B31.3 para. 345.5.4 | A pneumatic leak test stays at or below 1.33 × the design pressure | The time step it first goes over |
+| B31.3 para. 345.5.4 | During the hold, a pneumatic leak test stays at or above 1.1 × the design pressure | The time step it first falls below |
+
+The solver checks every time step, not just the plotted samples, and logs each violation once,
+with the time. During a test a new violation pops up as it happens. After the test the
+Mission panel lists them under **Code check**, in the order they happened: the code and
+paragraph, the part, what was violated and by how much (in psig, psi and percent, or °R and
+°F), the rule's equation with the numbers in it (KaTeX), and a plain explanation of the rule and
+how to fix the design. A part's Inspector readouts also show its violations.
+
+Where they apply:
+
+* **Every mission** whose design has a rated pipe (a pipe or Pipe part given a material), or that
+  puts the design under a code pressure test. Such a mission gets the extra objective **No ASME B31
+  code violations**, so any violation fails it. Today that is Code Line and Pneumatic Test (the
+  spool under test is declared in the mission as a B31.3 pneumatic test at 150 psig with a hold
+  from 120 s to 235 s), and any other mission where you rate a pipe yourself.
+* **Free build** warns the same way, but has no objectives to fail.
+
+The study guide's other rules are not checked, because the game cannot break them yet: the
+B31.1, B31.3, B31.4 and B31.9 hydrostatic tests need water; B31.4 and B31.5 are liquid and
+refrigerant lines; the B31.8 strength test after construction (Table 841.3.2-1) and the Class 1
+Division 1 "water test only" note need a B31.8 test mission; B31.8 para. 840.3 (places of public
+assembly) needs buildings on the map; the B31.9 limits need building-service piping; and the
+B31.3 fluid service category is the owner's choice, not a pass or fail rule. The study guide names
+B31.8 para. 845 (overpressure protection) but gives no requirement to check against, so relief
+accumulation is not cited as a code rule. The gas temperature inside a pipe is not checked
+against 250 °F: the pipe model is isothermal and its end volumes have no wall heat capacity, so
+packing a line from atmosphere shows compression heating that steel pipe in the ground would not
+(in the Code Line reference design the Class 3 end would reach about 880 °R and stay above 250 °F for about 90 s).
+
+The rules and the warning text live in `src/codes.js`; the network logs the violations
+(`src/network.js`, `commit()`). `tests/codes.test.js` covers them.
+
 ## Verification
 
 ```bash
@@ -234,3 +281,17 @@ npm test          # Node ≥ 18, no install needed
   passes at 2 stars.
 * In Pneumatic Test, leaving out the burst disc, setting the regulator to the gauge value, rating the
   disc below the hold pressure, or undersizing it each fails.
+* ASME B31 code checks (`tests/codes.test.js`), for each rule a design that breaks it and one that
+  does not: a straight connection in Code Line breaks B31.8 para. 841.1.1 on the Class 3 section
+  (logged the step it went over, with the design pressure from the formula) and scores 0 stars,
+  while the regulator design passes; rating Long Haul's line with too thin a wall brings the check
+  into that mission and fails it, and a heavier wall passes; gas from a 760 °R supply in a rated
+  pipe breaks B31.8 Table 841.1.8-1 and a 709.67 °R supply does not, a heat exchanger at 600 °R
+  between them clears it while one at 740 °R does not, and behind a closed valve it is logged only
+  when the valve opens; Pneumatic Test without the burst disc goes above 1.33 × design after the
+  regulator fails, its starting regulator holds below 1.1 × design from the start of the hold, and
+  the reference design stays inside the window. Every warning names the code and paragraph, gives
+  the amount, has no links and typesets. The free build warns without objectives; the code
+  objective is listed only where the checks apply; a saved Pneumatic Test design gets its test
+  window back. Every mission's reference design and every suggested alternative is scored with the
+  code objective included and still earns the stars it did.

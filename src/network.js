@@ -30,6 +30,9 @@
   var BAR = 1e5, K0 = 273.15, PSI = U.PSI; // part parameters are in psia / psi and degR
   function rk(TR) { return TR / 1.8; }
   var V_PORT = 2e-6, V_TEE = 1e-5; // m^3 of gas inside a device port / a tee
+  // B31.8 Table 841.1.8-1: the temperature derating factor T is 1.000 at 250 degF and
+  // below. Rated pipes are rated with T = 1, so no gas source hotter than this may feed one.
+  var T_B318 = rk(250 + 459.67);
   var H_NATURAL = 20;              // W/(m^2 K) wall heat transfer coefficient
 
   function area(dmm) { return Math.PI * 0.25 * dmm * dmm * 1e-6; }
@@ -111,10 +114,53 @@
       L.index = links.length; links.push(L); pipeLink[pp.id] = L.index;
     });
 
+    // A pressure test the design is under (a mission sets it): the part tested, the code,
+    // its design pressure (psig) and the hold window. Checked every step in commit().
+    var ts = sys.test;
+    this.codeTest = null;
+    if (ts && compNodes[ts.c] && compNodes[ts.c].main !== undefined) {
+      this.codeTest = { c: ts.c, k: compNodes[ts.c].main, code: ts.code, design: ts.design * PSI,
+        lo: ts.lo, hi: ts.hi, from: ts.from, to: ts.to };
+    }
+
     this.dyn = nodes.filter(function (n) { return !n.fixed; }).map(function (n) { return n.index; });
     // incidence: for each node, list of [link index, sign] (+1: flow a->b enters node b)
     this.inc = nodes.map(function () { return []; });
     links.forEach(function (L) { self.inc[L.a].push([L.index, -1]); self.inc[L.b].push([L.index, 1]); });
+    this.findHotSources();
+  };
+
+  // The design temperature of a rated pipe: the hottest gas source that can feed it. A
+  // supply, or a heat exchanger outlet, set above 250 degF is a hot source; its gas reaches
+  // every pipe it can flow to through pipes, tees, tanks and valves (a check valve forward
+  // only), up to another heat exchanger, which sets its own outlet temperature. Recorded
+  // as L.hot = { id, T } on each rated pipe it reaches. (The gas temperature inside a pipe
+  // is not used: the pipe model is isothermal and its end volumes have no wall heat
+  // capacity, so packing a line from atmosphere shows brief compression heating that
+  // steel pipe in the ground would not see.)
+  Network.prototype.findHotSources = function () {
+    var nodes = this.nodes, links = this.links, inc = this.inc, sys = this.system, self = this;
+    var starts = [];
+    (sys.components || []).forEach(function (c) {
+      var P = Object.assign(Comp.defaults(c.type), c.params || {}), cn = self.compNodes[c.id];
+      if (c.type === 'supply' && rk(P.T) > T_B318) starts.push({ id: c.id, T: rk(P.T), k: cn.main });
+      if (c.type === 'cooler' && rk(P.Tout) > T_B318) starts.push({ id: c.id, T: rk(P.Tout), k: cn.out });
+    });
+    starts.forEach(function (s) {
+      var seen = {}, stack = [s.k];
+      seen[s.k] = true;
+      while (stack.length) {
+        var k = stack.pop();
+        if (nodes[k].fixed && k !== s.k) continue; // a vent or another supply: the gas leaves here
+        inc[k].forEach(function (e) {
+          var L = links[e[0]], other = e[1] < 0 ? L.b : L.a;
+          if (L.type === 'cooler') return;
+          if (L.type === 'check' && e[1] > 0) return; // against the arrow
+          if (L.pDesign !== undefined && (!L.hot || s.T > L.hot.T)) L.hot = { id: s.id, T: s.T };
+          if (!seen[other]) { seen[other] = true; stack.push(other); }
+        });
+      }
+    });
   };
 
   // Device link: mass flow a -> b given pressures and frozen upstream properties.
@@ -207,6 +253,7 @@
       L.regulating = false; L.regSince = null; L.wideOpen = false; L.chokedSince = null; L.armed = false; L.unchoked = false;
       if (L.pDesign !== undefined) L.pMax = Math.max(nodes[L.a].p, nodes[L.b].p);
     });
+    if (this.codeTest) { var ct = this.codeTest; ct.pMax = nodes[ct.k].p - this.pamb; ct.holdMin = Infinity; }
     this.t = 0;
     this.dt = 1e-4;
     this.steps = 0;
@@ -477,9 +524,35 @@
       if (p > L.pMax) L.pMax = p;
       if (p - self.pamb > L.pDesign && !self.flagged[L.id]) {
         self.flagged[L.id] = true;
-        self.events.push({ t: self.t, comp: L.id, kind: 'overpressure', msg: 'Pressure exceeded the pipe design pressure' });
+        self.events.push({ t: self.t, comp: L.id, kind: 'overpressure', rule: 'b31.8-design', value: p - self.pamb, limit: L.pDesign,
+          msg: 'Pressure exceeded the pipe design pressure' });
+      }
+      // gas from a source above 250 degF first flows through it
+      if (L.hot && Math.abs(L.F) > 1e-6 && !self.flagged[L.id + ':T']) {
+        self.flagged[L.id + ':T'] = true;
+        self.events.push({ t: self.t, comp: L.id, kind: 'code', rule: 'b31.8-temp', value: L.hot.T, limit: T_B318, source: L.hot.id,
+          msg: 'Gas above 250 °F flows through a rated pipe' });
       }
     });
+    // a pressure test: never above hi x design, and not below lo x design during the hold
+    var ct = this.codeTest;
+    if (ct) {
+      var g = nodes[ct.k].p - self.pamb, t = self.t;
+      if (g > ct.pMax) ct.pMax = g;
+      if (g > ct.hi * ct.design && !self.flagged['test:hi']) {
+        self.flagged['test:hi'] = true;
+        self.events.push({ t: t, comp: ct.c, kind: 'code', rule: 'b31.3-test-max', value: g, limit: ct.hi * ct.design,
+          msg: 'Test pressure above ' + ct.hi + ' × design pressure' });
+      }
+      if (t >= ct.from - 1e-9 && t <= ct.to + 1e-9) {
+        if (g < ct.holdMin) ct.holdMin = g;
+        if (g < ct.lo * ct.design && !self.flagged['test:lo']) {
+          self.flagged['test:lo'] = true;
+          self.events.push({ t: t, comp: ct.c, kind: 'code', rule: 'b31.3-test-min', value: g, limit: ct.lo * ct.design,
+            msg: 'Test pressure below ' + ct.lo + ' × design pressure during the hold' });
+        }
+      }
+    }
   };
 
   // Where a finite supply stops being useful downstream. A regulator that had been

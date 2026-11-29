@@ -1,0 +1,207 @@
+// ASME B31 code checks (src/codes.js): for each rule a design that breaks it gets a
+// warning naming the code and paragraph, logged when it happened, and fails the mission;
+// a compliant design passes. The free build warns but has nothing to fail.  Run: npm test
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const katex = require('../vendor/katex/katex.min.js');
+const { Network } = require('../src/network.js');
+const M = require('../src/missions.js');
+const C = require('../src/components.js');
+const R = require('../src/reference.js');
+const Codes = require('../src/codes.js');
+
+const mission = id => M.MISSIONS.find(m => m.id === id);
+const line = mission('code-line'), ptest = mission('pneumatic-test'), haul = mission('long-haul');
+
+function run(m, d, dur) {
+  const net = new Network(d);
+  const T = dur || m.duration;
+  net.advance(T, T / 300);
+  const objs = M.objectivesFor(m, d);
+  const res = objs.map(o => M.evaluate(o, net, true));
+  return { net, res, objs, vs: Codes.violations(net), stars: M.stars(m, res, M.designCost(d, C)) };
+}
+const codeResult = r => r.res[r.objs.findIndex(o => o.type === 'code')];
+const rulesOf = r => r.vs.map(v => v.rule);
+
+// Every warning names the code and paragraph, says by how much, explains the rule
+// without links, and its equation typesets and reads as plain text.
+function wellFormed(v) {
+  assert.ok(/^ASME B31\.\d$/.test(v.code), v.code);
+  assert.ok(v.para && v.title && v.name, 'para, title and part name');
+  assert.ok(v.over > 0 && isFinite(v.peak) && isFinite(v.limit), `by how much: ${v.over}`);
+  assert.ok(/ at [\d.]+ s\.$/.test(v.what), `when it happened: ${v.what}`);
+  assert.ok(!/https?:|www\.|<a /.test(v.what + v.explain), 'no links');
+  assert.ok(!/NaN|undefined|Infinity/.test(v.what + v.explain + v.tex), 'no broken numbers');
+  katex.renderToString(v.tex, { throwOnError: true, displayMode: true });
+  const txt = R.tex.toText(v.tex);
+  assert.ok(txt && !/[\\{}&]/.test(txt), `plain text: ${txt}`);
+}
+
+test('the rules cite only the paragraphs the B31 study guide gives', () => {
+  // B31.8 study page: para. 841.1.1 (design formula), Table 841.1.8-1 (T is 1.000 at 250 degF and below).
+  // B31.3 study page: para. 345.5.4 (pneumatic leak test 1.1 to 1.33 x design pressure).
+  const cited = Object.values(Codes.RULES).map(r => r.code + ' ' + r.para);
+  assert.deepEqual([...new Set(cited)].sort(), ['ASME B31.3 para. 345.5.4', 'ASME B31.8 Table 841.1.8-1', 'ASME B31.8 para. 841.1.1']);
+});
+
+/* ---------- B31.8 para. 841.1.1: design pressure ---------- */
+
+test('B31.8 841.1.1: a straight connection in Code Line breaks the Class 3 design pressure and fails', () => {
+  const d = M.startingDesign(line);
+  d.pipes.push({ id: 'p1', a: { c: 'cs', p: 'out' }, b: { c: 'hdr', p: 'w' }, params: { L: 5, D: 50 } });
+  const r = run(line, d);
+  assert.deepEqual(rulesOf(r), ['b31.8-design']);
+  const v = r.vs[0];
+  wellFormed(v);
+  assert.equal(v.comp, 'seg2');
+  assert.match(v.name, /Estate boundary to Customer valve/);
+  // logged the step it happened: the pressure was below the rating just before, above just after
+  const L = r.net.links[r.net.pipeLink.seg2], H = r.net.history;
+  const gauge = i => (Math.max(H.p[L.a][i], H.p[L.b][i]) - r.net.pamb) / 6894.757293168361;
+  const before = H.t.findIndex(t => t >= v.t) - 1;
+  assert.ok(gauge(before) <= v.limit + 1e-6, 'below the rating before');
+  assert.ok(Math.abs(v.limit - C.designPressure(Object.assign(C.defaults('pipe'), d.pipes.find(p => p.id === 'seg2').params))) < 1e-9);
+  assert.ok(Math.abs(v.over - (v.peak - v.limit)) < 1e-9 && v.peak > 1100, `peak ${v.peak} psig`);
+  assert.equal(codeResult(r).status, 'fail');
+  assert.equal(r.stars, 0);
+});
+
+test('B31.8 841.1.1: the Code Line reference design (regulator lock-up) has no violation', () => {
+  const r = run(line, M.solvedDesign(line));
+  assert.deepEqual(r.vs, []);
+  assert.equal(codeResult(r).status, 'pass');
+  assert.equal(r.stars, 3);
+});
+
+test('B31.8 841.1.1: rating a pipe in a mission that is not a B31 mission brings the check in', () => {
+  const d = M.solvedDesign(haul);
+  assert.ok(!M.objectivesFor(haul, d).some(o => o.type === 'code'), 'unrated: no code objective');
+  // Long Haul's 130 psia compressor line as 150 mm API 5L Grade B with a 0.5 mm wall in
+  // Class 4 is good for only about 93 psig, so 115 psig at the compressor end breaks it
+  const thin = d.pipes.find(p => p.id === 'line');
+  Object.assign(thin.params, { D: 150, grade: 'b', t: 0.5, F: '0.4' });
+  assert.ok(C.designPressure(Object.assign(C.defaults('pipe'), thin.params)) < 115);
+  const r = run(haul, d);
+  assert.deepEqual(rulesOf(r), ['b31.8-design']);
+  assert.equal(codeResult(r).status, 'fail');
+  assert.equal(r.stars, 0);
+  // a wall that carries it passes, with the code objective still listed
+  thin.params.t = 2;
+  const ok = run(haul, d);
+  assert.deepEqual(ok.vs, []);
+  assert.equal(codeResult(ok).status, 'pass');
+});
+
+/* ---------- B31.8 Table 841.1.8-1: temperature ---------- */
+
+function hotLine(T, extra) {
+  const d = { gas: 'n2', components: [
+    { id: 's', type: 'supply', name: 'Hot supply', params: { p: 300, T } },
+    { id: 'o', type: 'orifice', params: { d: 3, Cd: 0.62 } },
+    { id: 'v', type: 'vent', params: { p: 14.696 } }
+  ], pipes: [
+    { id: 'a', a: { c: 's', p: 'out' }, b: { c: 'o', p: 'in' }, params: { L: 5, D: 20, grade: 'b', t: 3, F: '0.72' } },
+    { id: 'b', a: { c: 'o', p: 'out' }, b: { c: 'v', p: 'in' }, params: { L: 1, D: 20 } }
+  ] };
+  if (extra) extra(d);
+  return d;
+}
+const SANDBOX = M.SANDBOX;
+
+test('B31.8 Table 841.1.8-1: gas from a supply above 250 °F in a rated pipe is a violation; at 250 °F it is not', () => {
+  const hot = run(SANDBOX, hotLine(760), 5);
+  assert.deepEqual(rulesOf(hot), ['b31.8-temp']);
+  wellFormed(hot.vs[0]);
+  assert.equal(hot.vs[0].source, 's');
+  assert.ok(Math.abs(hot.vs[0].over - (760 - 709.67)) < 1e-9);
+  assert.match(hot.vs[0].what, /Hot supply at 760 °R/);
+  assert.deepEqual(run(SANDBOX, hotLine(709.67), 5).vs, []);
+});
+
+test('B31.8 Table 841.1.8-1: a heat exchanger between the hot supply and the rated pipe clears it; a hot one does not', () => {
+  const withHx = Tout => hotLine(760, d => {
+    d.components.push({ id: 'hx', type: 'cooler', params: { Tout, d: 20 } });
+    d.pipes[0] = { id: 'h1', a: { c: 's', p: 'out' }, b: { c: 'hx', p: 'in' }, params: { L: 1, D: 20 } };
+    d.pipes.push({ id: 'a', a: { c: 'hx', p: 'out' }, b: { c: 'o', p: 'in' }, params: { L: 5, D: 20, grade: 'b', t: 3, F: '0.72' } });
+  });
+  assert.deepEqual(run(SANDBOX, withHx(600), 5).vs, []);
+  const r = run(SANDBOX, withHx(740), 5);
+  assert.deepEqual(rulesOf(r), ['b31.8-temp']);
+  assert.equal(r.vs[0].source, 'hx');
+});
+
+test('B31.8 Table 841.1.8-1: only logged once gas flows; a closed valve keeps a rated pipe clear until it opens', () => {
+  const d = hotLine(760, d => {
+    d.components.push({ id: 'vv', type: 'valve', params: { d: 10, init: 'closed', tAct: 3, stroke: 0.2 } });
+    d.pipes[0] = { id: 'h1', a: { c: 's', p: 'out' }, b: { c: 'vv', p: 'in' }, params: { L: 1, D: 20 } };
+    d.pipes.push({ id: 'a', a: { c: 'vv', p: 'out' }, b: { c: 'o', p: 'in' }, params: { L: 5, D: 20, grade: 'b', t: 3, F: '0.72' } });
+  });
+  const r = run(SANDBOX, d, 6);
+  assert.deepEqual(rulesOf(r), ['b31.8-temp']);
+  assert.ok(r.vs[0].t >= 3, `logged at ${r.vs[0].t} s, when the valve opens`);
+});
+
+/* ---------- B31.3 para. 345.5.4: pneumatic leak test window ---------- */
+
+const dropDisc = d => {
+  d.components = d.components.filter(c => c.id !== 'bd' && c.id !== 'v1');
+  d.pipes = d.pipes.filter(p => p.id !== 'p1' && p.id !== 'p2');
+};
+
+test('B31.3 345.5.4: without overpressure protection the failed regulator takes the test above 1.33 × design', () => {
+  const d = M.solvedDesign(ptest);
+  dropDisc(d);
+  const r = run(ptest, d);
+  assert.deepEqual(rulesOf(r), ['b31.3-test-max']);
+  const v = r.vs[0];
+  wellFormed(v);
+  assert.ok(v.t > 240, `logged at ${v.t} s, after the regulator fails`);
+  assert.ok(Math.abs(v.limit - 199.5) < 1e-9, 'upper limit 1.33 × 150 psig');
+  assert.match(v.what, /199\.5 psig upper limit/);
+  assert.equal(codeResult(r).status, 'fail');
+  assert.equal(r.stars, 0);
+});
+
+test('B31.3 345.5.4: a test held below 1.1 × design is a violation logged when the hold starts', () => {
+  const r = run(ptest, M.startingDesign(ptest)); // regulator at 115 psia: about 100 psig
+  assert.ok(rulesOf(r).includes('b31.3-test-min'));
+  const v = r.vs.find(x => x.rule === 'b31.3-test-min');
+  wellFormed(v);
+  assert.ok(Math.abs(v.t - 120) < 0.5, `logged at ${v.t} s`);
+  assert.ok(Math.abs(v.limit - 165) < 1e-9 && v.peak < 110, `fell to ${v.peak} psig against 165`);
+  assert.match(v.what, /short/);
+});
+
+test('B31.3 345.5.4: the Pneumatic Test reference design stays inside the window', () => {
+  const r = run(ptest, M.solvedDesign(ptest));
+  assert.deepEqual(r.vs, []);
+  assert.equal(codeResult(r).status, 'pass');
+  assert.equal(r.stars, 3);
+});
+
+/* ---------- where the checks apply ---------- */
+
+test('the free build warns but has no code objective to fail', () => {
+  const d = hotLine(760);
+  assert.ok(Codes.applies(d));
+  assert.deepEqual(M.objectivesFor(SANDBOX, d), []);
+  assert.equal(run(SANDBOX, d, 5).vs.length, 1);
+});
+
+test('the code objective is listed in every mission whose design is rated or under a code test, and only there', () => {
+  for (const m of M.MISSIONS) {
+    const listed = M.objectivesFor(m, M.startingDesign(m)).some(o => o.type === 'code');
+    assert.equal(listed, m.id === 'code-line' || m.id === 'pneumatic-test', m.id);
+  }
+});
+
+test('a saved Pneumatic Test design from before the code checks gets the test window back', () => {
+  const d = M.solvedDesign(ptest);
+  delete d.test;
+  const back = M.restoreDesign(ptest, { sig: M.signature(ptest), design: d });
+  assert.deepEqual(back.test, ptest.test);
+  const sb = M.restoreDesign(SANDBOX, { sig: M.signature(SANDBOX), design: Object.assign(hotLine(700), { test: ptest.test }) });
+  assert.equal(sb.test, undefined, 'a test spec never comes from a saved copy');
+});

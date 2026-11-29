@@ -293,3 +293,13 @@ svg.preview .pipe.changed .pipe-body { stroke: var(--accent-2); }
 svg.preview .pipe-note { fill: var(--accent-2); font-size: 16px; font-weight: 600; text-anchor: middle; }
 svg.preview .comp-pt .comp-label, svg.preview .comp-tc .comp-label, svg.preview .comp-fm .comp-label { display: none; }
 svg.preview .comp-label, svg.preview .comp-value, svg.preview .pipe-note { paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
+
+/* ASME B31 code check: violations listed after a test */
+.codecheck { margin: 12px 0; padding: 10px 12px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--panel-2); }
+.codecheck h3 { margin: 0 0 6px; }
+.codecheck.bad { border-color: var(--warn); }
+.codecheck.ok { border-color: var(--good); }
+.codecheck .violation { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; }
+.codecheck .v-head { color: var(--warn); font-size: 14px; }
+.codecheck .v-when { margin-top: 2px; }
+.codecheck .tex { overflow-x: auto; font-size: 13px; }

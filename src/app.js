@@ -3,7 +3,7 @@
   'use strict';
 
   var G = window.GSGas, F = window.GSFlow, C = window.GSComponents, N = window.GSNetwork, M = window.GSMissions, E = window.GSEditor;
-  var U = window.GSUnits, R = window.GSRef, SOL = window.GSSolutions;
+  var U = window.GSUnits, R = window.GSRef, SOL = window.GSSolutions, CODES = window.GSCodes;
   var STORE = 'manifold.progress.v1', DESIGN_STORE = 'manifold.design.v2.', OLD_DESIGN_STORE = 'manifold.design.v1.';
   var K0 = 273.15;
   // Display conversions: the solver works in SI, the player sees psia, degR and scfm.
@@ -253,7 +253,7 @@
     } catch (e) { toast('Cannot build the system: ' + e.message); S.net = null; return; }
     S.dur = duration();
     S.dtOut = S.dur / 400;
-    S.running = true; S.finished = false; S.results = null; S.idx = -1;
+    S.running = true; S.finished = false; S.results = null; S.idx = -1; S.codeSeen = 0;
     editor.readOnly = true;
     runButtons(true);
     $('scrubBar').hidden = true;
@@ -320,6 +320,7 @@
       return;
     }
     S.idx = net.history.t.length - 1;
+    announceViolations();
     $('clock').textContent = 't = ' + net.t.toFixed(1) + ' s';
     paintDiagram();
     editor.animate(dtw);
@@ -346,7 +347,7 @@
     }
     showScrub();
     renderMissionPanel(); renderInspector(); drawChart();
-    if (!m.sandbox) showSide('mission');
+    if (!m.sandbox || codeViolations().length) showSide('mission');
     // keep animating the final state
     requestAnimationFrame(idleAnim);
   }
@@ -360,9 +361,49 @@
     requestAnimationFrame(idleAnim);
   }
 
+  // The mission's objectives for the design on the diagram (with "no B31 code violations"
+  // when the B31 checks apply to it).
+  function objectives() { return M.objectivesFor(S.mission, S.design); }
+
+  // B31 code violations so far, each logged by the solver the moment it happened. A new
+  // one during a run pops up at once; all of them are listed under Code check.
+  function codeViolations() { return S.net ? CODES.violations(S.net) : []; }
+  function announceViolations() {
+    var vs = codeViolations();
+    if (vs.length > (S.codeSeen || 0)) {
+      var v = vs[vs.length - 1];
+      toast('⚠ ' + v.code + ' ' + v.para + ' at ' + v.t.toFixed(1) + ' s: ' + v.title.toLowerCase() + ' (' + v.name + ')');
+      S.codeSeen = vs.length;
+    }
+  }
+  function renderCodeCheck(p) {
+    if (!S.net) return;
+    var vs = codeViolations(), applies = CODES.applies(S.design);
+    if (!vs.length && !(applies && S.finished)) return;
+    var box = h('div', { class: 'codecheck' + (vs.length ? ' bad' : ' ok') });
+    box.appendChild(h('h3', null, 'Code check'));
+    if (!vs.length) {
+      box.appendChild(h('p', { class: 'small' }, '✓ No ASME B31 code violations in this test.'));
+      p.appendChild(box);
+      return;
+    }
+    box.appendChild(h('p', { class: 'small' }, vs.length + (vs.length === 1 ? ' violation' : ' violations') + ' of the ASME B31 Code, in the order they happened.' +
+      (S.mission.sandbox ? ' The free build has no objectives to fail, so these are warnings only.' : ' Any violation fails the mission.')));
+    vs.forEach(function (v) {
+      var it = h('div', { class: 'violation' });
+      it.appendChild(h('div', { class: 'v-head' }, '⚠ <b>' + esc(v.code + ' ' + v.para) + '</b> · ' + esc(v.title)));
+      it.appendChild(h('div', { class: 'v-when small muted' }, esc(v.name) + ' · at ' + v.t.toFixed(1) + ' s'));
+      it.appendChild(h('p', { class: 'small' }, esc(v.what)));
+      it.appendChild(texEl(v.tex));
+      it.appendChild(h('p', { class: 'small muted' }, esc(v.explain)));
+      box.appendChild(it);
+    });
+    p.appendChild(box);
+  }
+
   function evaluateObjectives(final) {
     if (!S.net) { S.results = null; return; }
-    S.results = (S.mission.objectives || []).map(function (o) { return M.evaluate(o, S.net, final); });
+    S.results = objectives().map(function (o) { return M.evaluate(o, S.net, final); });
   }
 
   function showScrub() {
@@ -594,6 +635,7 @@
     if (m.sandbox) {
       p.appendChild(h('h2', null, 'Free build'));
       p.appendChild(h('p', null, esc(m.brief)));
+      renderCodeCheck(p);
       var gas = G.gas(S.design.gas), st = gas.state(U.rToK(U.T_STD_R), U.rhoStd(gas.id));
       p.appendChild(h('h3', null, esc(gas.name) + ' at 14.696 psia, 519.67 °R (60 °F)'));
       p.appendChild(h('dl', { class: 'readouts' },
@@ -624,13 +666,15 @@
     if (S.finished && S.results) {
       var st = S.lastStars !== undefined ? S.lastStars : 0, allPass = S.results.every(function (r) { return r.pass; });
       var msg;
-      if (!allPass) msg = 'Not yet. Check the failed objectives against the chart, adjust, and test again.';
+      if (!allPass) msg = codeViolations().length ? 'Not yet. The design breaks the ASME B31 Code: see Code check below for the rule, by how much and how to fix it.' :
+        'Not yet. Check the failed objectives against the chart, adjust, and test again.';
       else if (st === 1) msg = 'All objectives met. Bring the cost down to ' + m.budget + ' or less for a second star.';
       else if (st === 2) msg = 'Two stars. Bring the cost down to ' + m.par + ' or less for the third.';
       else msg = 'Three stars: every objective met for ' + m.par + ' or less. Nicely engineered.';
       if (S.design.assisted) msg = 'The suggested design scores ' + st + (st === 1 ? ' star' : ' stars') + ', but it does not count toward your record. Reset to the starting diagram to earn stars with your own design.';
       p.appendChild(h('div', { class: 'result ' + (allPass ? 'win' : 'lose') }, '<div class="stars">' + starsStr(st) + '</div><div>' + msg + '</div>'));
     }
+    renderCodeCheck(p);
     var d = h('details', { class: 'concept' });
     d.appendChild(h('summary', null, 'The physics'));
     d.appendChild(h('p', { class: 'small' }, esc(m.concept)));
@@ -773,7 +817,7 @@
   function renderObjectivesOnly() {
     var ul = $('objList'); if (!ul) return;
     ul.innerHTML = '';
-    (S.mission.objectives || []).forEach(function (o, i) {
+    objectives().forEach(function (o, i) {
       var r = S.results && S.results[i];
       var status = r ? r.status : 'pending';
       var icon = status === 'pass' ? '✓' : status === 'fail' ? '✗' : '•';
@@ -1088,6 +1132,12 @@
     if (!net || S.idx < 0 || !sel) { dl.innerHTML = '<dt>Run a test to see values.</dt><dd></dd>'; return; }
     var i = S.idx, H = net.history, g = net.gas, t = H.t[i], rows = [];
     function row(k, v) { rows.push('<dt>' + k + '</dt><dd>' + v + '</dd>'); }
+    // B31 code violations of this part up to the moment on the timeline
+    function codeRows(id) {
+      codeViolations().filter(function (v) { return v.comp === id && v.t <= t; }).forEach(function (v) {
+        row('Code', '<span class="badge hot">⚠</span> ' + esc(v.code + ' ' + v.para + ': ' + v.title.toLowerCase()) + ' at ' + v.t.toFixed(1) + ' s');
+      });
+    }
     function pipeRows(L, li) {
       var Fv = at(H.F[li], i), pa = at(H.p[L.a], i), pb = at(H.p[L.b], i);
       var up = Fv >= 0 ? L.a : L.b, pu = at(H.p[up], i), Tu = at(H.T[up], i), rho = g.density(pu, Tu);
@@ -1105,6 +1155,7 @@
         row('Pressure (higher end)', fmt(psia(pg), 1) + ' psig (' + fmt(psia(pg + net.pamb), 1) + ' psia)');
         row('Design pressure', fmt(psia(L.pDesign), 0) + ' psig (' + fmt(psia(L.pDesign + net.pamb), 0) + ' psia)' + (pg > L.pDesign ? ' <span class="badge hot">exceeded</span>' : ''));
       }
+      codeRows(L.id);
     }
     function scf(kg) { return fmt(kg / U.rhoStd(g.id) / U.FT3) + ' scf (' + fmt(kg / U.LBM) + ' lbm)'; }
     function rackRows(c, nd, k, p, T, r, st) {
@@ -1185,6 +1236,7 @@
         }
       }
     }
+    codeRows(sel.id);
     dl.innerHTML = rows.join('');
   }
 
