@@ -277,6 +277,10 @@
     return Math.round(2 + p.L * perM);
   }
   CATALOG.line.params = PIPE_PARAMS.map(function (q) { return Object.assign({}, q, q.key === 'L' ? { def: 5 } : {}); });
+  // A line can also trade heat with its steel wall, held at ambient: a long line has a large
+  // wall area and far more heat capacity in its steel than in its gas, so a slow fill or a
+  // long hold settles back to the ground temperature. Off by default, as before.
+  CATALOG.line.params.push({ key: 'heat', label: 'Wall heat transfer', type: 'select', options: [['adiabatic', 'None (adiabatic)'], ['wall', 'Steel wall at ambient']], def: 'adiabatic' });
 
   var PALETTE = ['supply', 'rack', 'vent', 'tank', 'line', 'junction', 'orifice', 'valve', 'check', 'regulator', 'relief', 'burst', 'cooler'];
 

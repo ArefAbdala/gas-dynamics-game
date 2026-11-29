@@ -61,7 +61,7 @@
     ALL.forEach(function (m, i) {
       var st = progress[m.id] || 0; if (!m.sandbox) total += st;
       var b = h('button', { 'aria-current': S.mission === m ? 'true' : 'false' });
-      b.innerHTML = '<span class="m-num">' + (m.sandbox ? 'Free build' : 'Mission ' + (i + 1)) + '</span><span class="m-title"></span>' +
+      b.innerHTML = '<span class="m-num">' + (m.sandbox ? 'Free build' : 'Mission ' + (i + 1)) + (m.codeTag ? ' · ' + esc(m.codeTag.code.replace('ASME ', '')) : '') + '</span><span class="m-title"></span>' +
         (m.sandbox ? '<span class="m-num">any gas, any parts</span>' : '<span class="m-stars">' + starsStr(st) + '</span>');
       b.querySelector('.m-title').textContent = m.title;
       b.addEventListener('click', function () { loadMission(m); });
@@ -651,6 +651,7 @@
       return;
     }
     p.appendChild(h('h2', null, esc(m.title)));
+    if (m.codeTag) p.appendChild(h('p', { class: 'code-tag' }, '<span class="chip">' + esc(m.codeTag.code) + '</span> <span class="small muted">' + esc(m.codeTag.paras) + '</span>'));
     p.appendChild(h('p', null, esc(m.brief)));
     var cost = M.designCost(S.design, C);
     p.appendChild(h('div', { class: 'budget' }, '<span>Gas <b>' + esc(G.gas(m.gas).name) + '</b></span><span>Test <b>' + m.duration + ' s</b></span>' +

@@ -236,6 +236,7 @@
     },
     {
       id: 'code-line', title: 'Code Line', gas: 'n2', duration: 320,
+      codeTag: { code: 'ASME B31.8', paras: 'para. 841.1.1 and 845.4.1' },
       brief: 'A 600 m steel line runs from the compressor station to a customer. A housing estate has gone up beside its last 200 m, so that section is now Location Class 3 under ASME B31.8 and its design pressure has fallen below the station\'s 1160 psia. Connect the station regulator to the line and set it so the customer still gets at least 2500 scfm and both sections stay within their design pressure, also after the customer shuts its valve at 200 s. The regulator is old and will fail wide open at 240 s. B31.8 para. 845 then needs relief or pressure-limiting devices that keep each section within its allowed buildup: for the Class 3 section, its design pressure plus 10 %. (Manifold has no natural gas yet, so nitrogen stands in.)',
       concept: 'B31.8 gives the design pressure of steel gas pipe as P = (2 S t / D) × F × E × T, where S is the specified minimum yield strength, t the wall thickness and D the outside diameter. Here E and T are both 1 (seamless pipe, at or below 250 °F). With S in psi the result is in psig. The design factor F falls as more people live near the line: 0.72 in open country (Class 1 Division 2), 0.50 in suburban Class 3. When the class along a line changes, the operator lowers the operating pressure or replaces that section with heavier pipe. A regulator locks up at its set pressure, so it holds the limit with no flow at all. But a regulator can fail wide open, and a section whose MAOP is now below what the station can deliver must then be protected (para. 854.3): every line that a failed pressure control could overpressure needs a relief valve, or a second (monitor) regulator in series that takes over if one stays wide open (paras. 845.1, 845.2.1 and 845.4.2). During that upset the pressure may build up a little: for pipe at or below 72 % of SMYS, to the lesser of the MAOP plus 10 % and the pressure for a hoop stress of 75 % of SMYS; above 72 %, to the MAOP plus 4 % (para. 845.4.1).',
       ref: { label: 'B31.8 study notes: location classes and the design formula', url: 'https://arefabdala.github.io/ASME-B31/study/b31-8/' },
@@ -288,6 +289,7 @@
     },
     {
       id: 'pneumatic-test', title: 'Pneumatic Test', gas: 'n2', duration: 900,
+      codeTag: { code: 'ASME B31.3', paras: 'para. 345.2.2(a), 345.5.2 and 345.5.4' },
       brief: 'A new process spool, designed for 150 psig under ASME B31.3, has to be leak tested with nitrogen. Bring it into the pneumatic test window, 165 to 199.5 psig (179.7 to 214.2 psia), and hold it there for the 10 minutes B31.3 asks for before the leak examination, from 120 s to 720 s. The test regulator has a worn seat and will fail wide open at 780 s: make sure the spool never goes above 199.5 psig (214.2 psia), and that the relief device on it is set no higher than B31.3 allows for the pressure you test at.',
       concept: 'B31.3 lets a system be leak tested with gas instead of water, at no less than 1.1 times its design pressure and no more than 1.33 times, with extra precautions: the test pressure is held for at least 10 minutes before the joints are examined (para. 345.2.2(a)), and a pressure relief device protects the system, set no higher than the test pressure plus the lesser of 50 psi and 10 % of it (para. 345.5.2). Those precautions matter because a gas test stores far more energy than a water test: gas is compressible, so the spool holds a charge that a rupture would release at once. Watch your units too. Design and test pressures are gauge (psig), the regulator is set in psia, and a burst disc ruptures on the pressure difference across it, which here is the gauge pressure in the spool.',
       ref: { label: 'B31.3 study notes: fluid service and leak tests', url: 'https://arefabdala.github.io/ASME-B31/study/b31-3-b31-12/' },
@@ -356,6 +358,39 @@
         pipes: [{ id: 'p1', a: { c: 'rack', p: 'out' }, b: { c: 'r1', p: 'in' }, params: { L: 2, D: 0.25 } },
           { id: 'p2', a: { c: 'r1', p: 'out' }, b: { c: 'noz', p: 'in' }, params: { L: 1, D: 0.4 } }],
         edits: { rack: { n: 4 }, noz: { d: 0.2 } }
+      }
+    },
+    {
+      id: 'strength-test', title: 'Strength Test', gas: 'air', duration: 9300,
+      codeTag: { code: 'ASME B31.8', paras: 'Table 841.3.2-1 and para. 841.3.2(d)' },
+      brief: 'A new section of gas pipeline, 2000 ft (610 m) of 6.625 in API 5L X42 line pipe with a 0.156 in wall in a Class 2 location, has to pass its ASME B31.8 strength test before it can run at 1100 psig. Test it with air from the 2400 psia trailer. The far end must reach at least 1.25 × 1100 = 1375 psig (1389.7 psia) within 30 minutes, then hold 1375 to 1483.5 psig (1389.7 to 1498.2 psia) for 2 hours, from 1800 s to 9000 s. Never go above 1.25 × the pipe\'s 1187 psig design pressure. A run covers 2 h 35 min, so set the speed to Max.',
+      concept: 'B31.8 proves a new steel pipeline with a strength test before it goes into service: at least 2 hours at the test pressure, after temperatures have settled (para. 841.3.2(d)). Table 841.3.2-1 sets the test by location class. Water is the recommended medium and the only one allowed in Class 3 and 4; in Class 1 Division 2 and Class 2, air may be used. The minimum is 1.25 times the maximum operating pressure. With air the maximum is 1.25 times the design pressure, which in Class 2 (F = 0.6) is a hoop stress of 75 % of SMYS, the Table 841.3.3-1 limit for an air test there. The test sets the line\'s MAOP: the lesser of the test pressure ÷ 1.25 and the design pressure. Hold the test lower and the line may never run at the pressure it was built for. Air stores far more energy than water at the same pressure, which is why the code caps it. The section here trades heat with its steel wall: gas warmed by the fill cools back toward 528 °R, its pressure sags, and the regulator tops it up. That is why the code starts the clock once temperatures have settled.',
+      ref: { label: 'B31.8 study notes: design, testing and MAOP', url: 'https://arefabdala.github.io/ASME-B31/study/b31-8/' },
+      // B31.8 strength test of the new section (Table 841.3.2-1, Class 2 with air): at least
+      // 1.25 x MOP (1100 psig) through the 2 h hold of para. 841.3.2(d), and never above
+      // 1.25 x its design pressure, which the network takes from the section's rating.
+      test: { c: 'sec', code: 'B31.8', mop: 1100, lo: 1.25, hi: 1.25, from: 1800, to: 9000 },
+      hints: [
+        'The window is in gauge pressure: at least 1.25 × 1100 = 1375 psig, at most 1.25 × 1186.8 = 1483.5 psig. The regulator is set in psia, so add 14.7.',
+        'A regulator locks up at its set pressure once the line is full, so set it inside the window. While the line is still filling, its outlet droops below set.',
+        'The section holds about 435 ft³. The regulator\'s Cv sets how fast it fills: too small and the far end is still below 1375 psig when the hold starts at 1800 s.'
+      ],
+      parts: ['regulator', 'valve', 'orifice', 'check', 'junction', 'relief', 'burst', 'vent'],
+      budget: 300, par: 215,
+      components: [
+        { id: 'tr', type: 'supply', name: 'Air trailer', x: 100, y: 240, locked: true, params: { p: 2400, T: 528 } },
+        { id: 'sec', type: 'line', name: 'New section (Class 2)', x: 560, y: 240, locked: true, params: { L: 610, D: 6.313, eps: 0.0018, K: 0.5, grade: 'x42', t: 0.156, F: '0.6', heat: 'wall' } },
+        { id: 'PT-1', type: 'pt', name: 'PT-1', x: 700, y: 150, locked: true, at: { c: 'sec', p: 'out' }, params: {} }
+      ],
+      pipes: [],
+      objectives: [
+        { type: 'reach', label: 'PT-1 (far end) reaches 1389.7 psia (1375 psig, 1.25 × MOP) within 1800 s', probe: { id: 'PT-1', qty: 'p' }, min: 1389.7, by: 1800 },
+        { type: 'band', label: 'PT-1 (far end) held at 1389.7 to 1498.2 psia (1375 to 1483.5 psig) from 1800 s to 9000 s (2 h)', probe: { id: 'PT-1', qty: 'p' }, min: 1389.7, max: 1498.2, from: 1800, to: 9000 }
+      ],
+      solution: {
+        components: [{ id: 'reg', type: 'regulator', x: 300, y: 240, params: { set: 1450, Cv: 1.1, xT: 0.72, droop: 5, qr: 1700 } }],
+        pipes: [{ id: 'p1', a: { c: 'tr', p: 'out' }, b: { c: 'reg', p: 'in' }, params: { L: 3, D: 1 } },
+          { id: 'p2', a: { c: 'reg', p: 'out' }, b: { c: 'sec', p: 'in' }, params: { L: 3, D: 1 } }]
       }
     }
   ];
@@ -484,6 +519,9 @@
       }
       r.detail = 'None so far';
       if (final) { r.pass = true; r.status = 'pass'; r.detail = 'None'; }
+      // A finished B31.8 strength test sets the line's MAOP (Table 841.3.2-1).
+      var ct = net.codeTest;
+      if (final && ct && ct.maop !== undefined) r.detail += '. The test supports an MAOP of ' + Math.round(ct.maop / U.PSI) + ' psig';
       return r;
     }
     var t = net.history.t, v = probeSeries(net, obj.probe), u = UNITS[obj.probe.qty];

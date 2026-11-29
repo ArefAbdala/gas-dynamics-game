@@ -358,6 +358,39 @@
         checks: [{ probe: { id: 'PT-1', qty: 'p' }, at: 'peak', approx: 203, tol: 0.02 }],
         result: 'A test holds the spool at 188 to 189 psia from 120 s to 720 s, the disc ruptures at about 782 s, just after the regulator fails, and the spool peaks near 203 psia.'
       };
+    },
+
+    'strength-test': function (m) {
+      var sec = part(m, 'sec'), reg = part(m, 'reg'), ts = m.test, tr = part(m, 'tr');
+      var P = Comp.designPressure(Object.assign(Comp.defaults('line'), sec)), S = Comp.GRADES[sec.grade].smys, Do = sec.D + 2 * sec.t, F = parseFloat(sec.F);
+      var lo = ts.lo * ts.mop, hi = ts.hi * P, A = U.P_ATM_PSIA, set = reg.set, tp = set - A, maop = Math.min(tp / ts.lo, P);
+      var V = area(sec.D) / 144 * sec.L / U.FT, r1 = rho('air', lo + A, tr.T), r0 = rho('air', A, tr.T), dm = (r1 - r0) * V;
+      var c0 = cvFlow('air', tr.p, A, tr.T, reg.Cv, reg.xT), c1 = cvFlow('air', tr.p, lo + A, tr.T, reg.Cv, reg.xT), mAvg = 0.5 * (c0.m + c1.m), tf = dm / mAvg;
+      var Q0 = lbmToScfm('air', c0.m);
+      return {
+        summary: 'Feed the section from the trailer through one regulator, Cv ' + reg.Cv + ', set at ' + set + ' psia and rated ' + reg.qr + ' scfm. It fills the line inside 30 minutes and then holds it in the test window for the 2 hours.',
+        steps: [
+          { title: 'Design pressure', text: 'API 5L X42 has SMYS ' + n(S).replace(/\\,/g, ',') + ' psi. The 6.313 in bore with a ' + sec.t + ' in wall gives a ' + fmt(Do, 4) + ' in outside diameter. Class 2 takes F = ' + sec.F + ', and the gas is at or below 250 °F, so T = 1.',
+            tex: al('P&=\\frac{2\\,S\\,t}{D_o}\\,F', '&=\\frac{2\\times' + n(S) + '\\times' + n(sec.t) + '}{' + n(Do, 4) + '}\\times' + n(F), '&=' + n(P, 5) + u('psig')) },
+          { title: 'Test window', text: 'Table 841.3.2-1, Class 2 with air: at least 1.25 times the ' + ts.mop + ' psig MOP, at most 1.25 times the design pressure. The regulator works in psia, so add 14.7.',
+            tex: al('p_{min}&=1.25\\times' + n(ts.mop) + '=' + n(lo, 5) + u('psig'), '&=' + n(lo + A, 5) + u('psia'), 'p_{max}&=1.25\\times' + n(P, 5) + '=' + n(hi, 5) + u('psig'), '&=' + n(hi + A, 5) + u('psia')) },
+          { title: 'Set point and MAOP', text: 'Once the line is full the regulator locks up at its set pressure, so ' + set + ' psia must sit in the window. The test sets the MAOP: the lesser of the held test pressure ÷ 1.25 and the design pressure. A set near the top of the window keeps the full ' + ts.mop + ' psig MOP with room to spare; a set just above 1389.7 psia would leave an MAOP barely at it.',
+            tex: al(n(lo + A, 5) + '&<p_{set}=' + n(set) + '<' + n(hi + A, 5), 'MAOP&=\\min\\left(\\tfrac{' + n(tp, 5) + '}{1.25},\\ ' + n(P, 5) + '\\right)', '&=' + n(maop, 4) + u('psig')) },
+          { title: 'Air to fill the section', text: 'The section holds ' + fmt(V, 3) + ' ft³ (' + fmt(sec.L / U.FT, 4) + ' ft of 6.313 in bore) and starts at atmospheric pressure. The far end must reach 1389.7 psia. The steel wall soaks up the heat of compression, so take the gas at the trailer\'s ' + tr.T + ' °R. The densities come from the Peng-Robinson model.',
+            tex: al('m&=(\\rho_1-\\rho_0)\\,V', '&=(' + n(r1, 4) + '-' + n(r0, 4) + ')\\times' + n(V, 4), '&=' + n(dm, 4) + u('lbm') + '=' + n(lbmToScf('air', dm), 4) + u('scf')) },
+          { title: 'Fill time', text: 'Wide open from the ' + tr.p + ' psia trailer, the Cv ' + reg.Cv + ' regulator is choked at first. By the time the far end reaches 1389.7 psia it passes ' + fmt(lbmToScfm('air', c1.m), 3) + ' scfm. The average of the two gives an estimate inside the 1800 s the mission allows. A smaller Cv fills more slowly in proportion: below about 0.95 the far end is still short of 1375 psig when the hold starts.',
+            tex: al.apply(null, c0.tex.concat(['&=' + n(Q0, 4) + u('scfm'), 't&\\approx\\frac{' + n(dm, 4) + '}{' + n(mAvg, 4) + '}=' + n(tf, 3) + u('s')])) },
+          stepRating('air', Q0, reg.qr, 'The flow peaks at the start, when the regulator is wide open and choked: about ' + fmt(Q0, 3) + ' scfm.') ],
+        alternatives: [{ title: 'A bigger regulator, Cv 2', stars: 2,
+          text: 'Cv 2, rated 3000 scfm, fills the section in about 15 minutes and holds it at 1450 psia. It works, but the bigger regulator costs more than par, so it misses the third star.',
+          edit: function (d) { var c = d.components.filter(function (x) { return x.id === 'reg'; })[0]; c.params.Cv = 2; c.params.qr = 3000; } },
+        { title: 'Set at 1520 psia', stars: 0,
+          text: '1520 psia is ' + fmt(1520 - A, 5) + ' psig, over 1.25 times the design pressure. The far end passes the Table 841.3.2-1 maximum during the hold and the code check fails.',
+          edit: function (d) { d.components.filter(function (x) { return x.id === 'reg'; })[0].params.set = 1520; } }],
+        checks: [{ probe: { id: 'PT-1', qty: 'p' }, at: 'reach', value: lo + A, approx: 1550, tol: 0.03 }, { probe: { id: 'PT-1', qty: 'p' }, at: 'end', approx: 1450, tol: 0.005 },
+          { probe: { id: 'reg', qty: 'mdot' }, at: 'max', approx: 1623, tol: 0.02 }],
+        result: 'A test run reaches 1389.7 psia at the far end at about 1550 s. The gas, a little warm from the fill, cools back to 528 °R as the regulator tops the line up, and the far end holds 1433 to 1450 psia through the 2 hours. The regulator peaks at about 1623 scfm. The lowest pressure held, 1433 psia (1418 psig), gives an MAOP of about 1135 psig, above the 1100 psig MOP.'
+      };
     }
   };
 

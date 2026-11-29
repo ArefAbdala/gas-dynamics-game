@@ -14,6 +14,9 @@
  *   b31.3-test-max  B31.3 para. 345.5.4      pneumatic leak test above 1.33 x design pressure
  *   b31.3-test-min  B31.3 para. 345.5.4      pneumatic leak test below 1.1 x design pressure in the hold
  *   b31.3-relief-set B31.3 para. 345.5.2     relief device on a pneumatic test set above TP + lesser(50 psi, 10 % TP)
+ *   b31.8-test-max  B31.8 Table 841.3.2-1    strength test with air above 1.25 x design pressure (75 % SMYS in Class 2,
+ *                   the Table 841.3.3-1 air limit)
+ *   b31.8-test-min  B31.8 Table 841.3.2-1    strength test below 1.25 x MOP during the 2 h hold (para. 841.3.2(d))
  */
 (function (root) {
   'use strict';
@@ -30,7 +33,9 @@
     'b31.8-temp': { code: 'ASME B31.8', para: 'Table 841.1.8-1', title: 'Gas above 450 °F in a rated pipe' },
     'b31.3-test-max': { code: 'ASME B31.3', para: 'para. 345.5.4', title: 'Pneumatic test above 1.33 × design pressure' },
     'b31.3-test-min': { code: 'ASME B31.3', para: 'para. 345.5.4', title: 'Pneumatic test below 1.1 × design pressure' },
-    'b31.3-relief-set': { code: 'ASME B31.3', para: 'para. 345.5.2', title: 'Pneumatic test relief device set too high' }
+    'b31.3-relief-set': { code: 'ASME B31.3', para: 'para. 345.5.2', title: 'Pneumatic test relief device set too high' },
+    'b31.8-test-max': { code: 'ASME B31.8', para: 'Table 841.3.2-1', title: 'Strength test above 1.25 × design pressure' },
+    'b31.8-test-min': { code: 'ASME B31.8', para: 'Table 841.3.2-1', title: 'Strength test below 1.25 × MOP' }
   };
 
   function f(v, d) { return R.fmt(v, d || 4); }
@@ -126,6 +131,30 @@
           'Lower the set pressure, keeping it above the pressure held so the device stays shut during the test.';
         w.tex = al('p_{rel}&\le TP+\min(50,\ 0.1\,TP)', '&=' + n(tpG) + '+' + n(add, 3) + '=' + n(limR) + u('psig'),
           'p_{set}&=' + n(setG) + u(disc ? 'psid' : 'psig'), '&=p_{rel}+' + n(ovR, 3) + u('psi'));
+      } else if (e.rule === 'b31.8-test-max' || e.rule === 'b31.8-test-min') {
+        var c8 = net.codeTest, DP8 = psi(c8.design), MOP8 = psi(c8.mop !== null ? c8.mop : c8.design), mx8 = psi(c8.max), mn8 = psi(c8.min), at8 = U.P_ATM_PSIA;
+        var tp8 = design.components && partOf(design, c8.c), P8 = tp8 ? Object.assign(Comp.defaults(tp8.type), tp8.params || {}) : null;
+        var hoop8 = P8 && Comp.isRated(P8) ? f(100 * mx8 * (P8.D + 2 * P8.t) / (2 * Comp.GRADES[P8.grade].smys * P8.t), 3) + ' % of SMYS' : 'its air-test hoop stress limit';
+        var win8 = 'Before a new steel pipeline goes into service, B31.8 strength tests it for at least 2 hours, after temperatures settle (para. 841.3.2(d)). ' +
+          'Table 841.3.2-1 sets the test by location class: here, with air, at least ' + c8.lo + ' × the maximum operating pressure and at most ' + c8.hi + ' × the design pressure, ' +
+          'which is ' + hoop8 + ' (Table 841.3.3-1 caps an air test in Class 2 at 75 % of SMYS). ' + w.name + ' has a design pressure of ' + f(DP8) + ' psig and is to run at ' + f(MOP8) +
+          ' psig, so the test window is ' + f(mn8) + ' to ' + f(mx8) + ' psig (' + f(mn8 + at8) + ' to ' + f(mx8 + at8) + ' psia). The MAOP it qualifies is the lesser of the test pressure ÷ ' + c8.lo + ' and the design pressure.';
+        if (e.rule === 'b31.8-test-max') {
+          var pk8 = psi(c8.pMax), ov8 = pk8 - mx8;
+          w.limit = mx8; w.peak = pk8; w.over = ov8; w.unit = 'psig';
+          w.what = w.name + ' reached ' + f(pk8) + ' psig (' + f(pk8 + at8) + ' psia) against the ' + f(mx8) + ' psig maximum for an air test: ' + f(ov8, 3) + ' psi (' + pct(ov8, mx8) +
+            ') over. It first went over at ' + e.t.toFixed(1) + ' s.';
+          w.explain = win8 + ' Feed the test through a regulator set inside the window: it locks up at its set pressure once the line is full.';
+          w.tex = al('p_{\\max}&=' + c8.hi + '\\,P_d', '&=' + c8.hi + '\\times' + n(DP8) + '=' + n(mx8) + u('psig'), 'p_{\\text{peak}}&=' + n(pk8) + u('psig'), '&=p_{\\max}+' + n(ov8, 3) + u('psi'));
+        } else {
+          var lo8 = psi(c8.holdMin), sh8 = mn8 - lo8;
+          w.limit = mn8; w.peak = lo8; w.over = sh8; w.unit = 'psig';
+          w.what = w.name + ' fell to ' + f(lo8) + ' psig (' + f(lo8 + at8) + ' psia) during the hold, from ' + c8.from + ' s to ' + c8.to + ' s, against the ' + f(mn8) +
+            ' psig minimum: ' + f(sh8, 3) + ' psi (' + pct(sh8, mn8) + ') short. It first fell below at ' + e.t.toFixed(1) + ' s.';
+          w.explain = win8 + ' A test held lower qualifies a lower MAOP, ' + f(Math.max(lo8, 0) / c8.lo) + ' psig here, below the ' + f(MOP8) + ' psig the line must run at. ' +
+            'Fill it to at least ' + f(mn8) + ' psig everywhere before the hold starts and keep it there.';
+          w.tex = al('p_{\\min}&=' + c8.lo + '\\,\\mathrm{MOP}', '&=' + c8.lo + '\\times' + n(MOP8) + '=' + n(mn8) + u('psig'), 'p_{\\text{low}}&=' + n(lo8) + u('psig'), '&=p_{\\min}-' + n(sh8, 3) + u('psi'));
+        }
       } else {
         var ct = net.codeTest, Pd = psi(ct.design), hiG = ct.hi * Pd, loG = ct.lo * Pd, atm = U.P_ATM_PSIA;
         var win = 'B31.3 lets a system be leak tested with gas instead of water at no less than ' + ct.lo + ' times its design pressure and no more than ' + ct.hi +

@@ -161,7 +161,8 @@
     tc: [{ name: 'On a pipe', value: 'reads the gas entering the pipe', check: 'game', why: 'The pipe model is isothermal, so it has one gas temperature: the upstream one.' }],
     fm: [{ name: 'Standard conditions', value: '14.696 psia and 60 °F (519.67 °R)', check: 'game', why: 'The usual US gas-industry base for a standard cubic foot. Some gas suppliers use 70 °F, which reads about 2 % higher for the same mass flow. Federal hazmat rules define the standard cubic foot the same way (60 °F and 14.7 psia).', src: ['atm', 'cfr171'] }]
   };
-  DEFAULTS.line = DEFAULTS.pipe;
+  DEFAULTS.line = DEFAULTS.pipe.concat([
+    { key: 'heat', check: 'source', src: ['incropera'], why: '"Steel wall at ambient" uses h = 20 W/(m²·K) = 3.52 Btu/(h·ft²·°R) over the inner wall area, with the wall held at ambient temperature (528 °R). A long steel line has many times more heat capacity in its wall and the ground around it than in its gas, so a slow fill stays close to ambient and the gas settles back to it during a long hold. Off by default, which makes the line adiabatic as before.' }]);
 
   // Defaults list with the parameter's label, value and unit filled in.
   function defaults(type) {

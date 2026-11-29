@@ -12,7 +12,7 @@ const R = require('../src/reference.js');
 const Codes = require('../src/codes.js');
 
 const mission = id => M.MISSIONS.find(m => m.id === id);
-const line = mission('code-line'), ptest = mission('pneumatic-test'), haul = mission('long-haul');
+const line = mission('code-line'), ptest = mission('pneumatic-test'), haul = mission('long-haul'), stest = mission('strength-test');
 
 function run(m, d, dur) {
   const net = new Network(d);
@@ -44,8 +44,9 @@ test('the rules cite only the paragraphs the B31 study guide gives', () => {
   // B31.3 study page: para. 345.5.4 (pneumatic leak test 1.1 to 1.33 x design pressure).
   // B31.8 para. 845.4.1 (allowed pressure buildup when pressure control fails).
   // B31.3 para. 345.5.2 (relief device set on a pneumatic test).
+  // B31.8 Table 841.3.2-1 (strength test by location class: 1.25 x MOP to 1.25 x design pressure with air).
   const cited = Object.values(Codes.RULES).map(r => r.code + ' ' + r.para);
-  assert.deepEqual([...new Set(cited)].sort(), ['ASME B31.3 para. 345.5.2', 'ASME B31.3 para. 345.5.4', 'ASME B31.8 Table 841.1.8-1', 'ASME B31.8 para. 841.1.1', 'ASME B31.8 para. 845.4.1']);
+  assert.deepEqual([...new Set(cited)].sort(), ['ASME B31.3 para. 345.5.2', 'ASME B31.3 para. 345.5.4', 'ASME B31.8 Table 841.1.8-1', 'ASME B31.8 Table 841.3.2-1', 'ASME B31.8 para. 841.1.1', 'ASME B31.8 para. 845.4.1']);
 });
 
 /* ---------- B31.8 para. 841.1.1: design pressure ---------- */
@@ -326,6 +327,65 @@ test('B31.3 345.5.2: a relief on the regulator inlet does not protect the spool 
 
 /* ---------- where the checks apply ---------- */
 
+/* ---------- B31.8 Table 841.3.2-1: strength test ---------- */
+
+const setReg = (d, params) => Object.assign(d.components.find(c => c.id === 'reg').params, params);
+
+test('B31.8 Table 841.3.2-1: the Strength Test reference design passes, never breaks the section\'s design pressure rule, and sets its MAOP', () => {
+  const r = run(stest, M.solvedDesign(stest));
+  assert.deepEqual(r.vs, [], 'the tested section is above its design pressure on purpose; that is not a b31.8-design violation');
+  assert.equal(r.stars, 3);
+  const P = C.designPressure(Object.assign(C.defaults('line'), stest.components.find(c => c.id === 'sec').params));
+  assert.ok(Math.abs(P - 1186.78) < 0.05, `design pressure ${P} psig`);
+  const ct = r.net.codeTest, maop = ct.maop / 6894.757293;
+  assert.ok(maop > 1100 && maop < 1150 && maop <= P, `MAOP ${maop} psig: lesser of the held test pressure / 1.25 and the design pressure`);
+  assert.match(codeResult(r).detail, /MAOP of 11\d\d psig/);
+});
+
+test('B31.8 Table 841.3.2-1: a regulator set above 1.25 × design pressure is a violation during the hold', () => {
+  const d = M.solvedDesign(stest);
+  setReg(d, { set: 1520 });
+  const r = run(stest, d);
+  assert.deepEqual(rulesOf(r), ['b31.8-test-max']);
+  const v = r.vs[0];
+  wellFormed(v);
+  assert.equal(v.code, 'ASME B31.8');
+  assert.equal(v.para, 'Table 841.3.2-1');
+  assert.ok(Math.abs(v.limit - 1.25 * 1186.78) < 0.1, `limit ${v.limit} psig`);
+  assert.equal(r.stars, 0);
+});
+
+test('B31.8 Table 841.3.2-1: a test held below 1.25 × MOP is a violation logged when the hold starts', () => {
+  const d = M.solvedDesign(stest);
+  setReg(d, { set: 1385 });
+  const r = run(stest, d);
+  assert.deepEqual(rulesOf(r), ['b31.8-test-min']);
+  const v = r.vs[0];
+  wellFormed(v);
+  assert.ok(v.t >= 1800 && v.t <= 1800 + stest.duration / 300 + 1e-6, `logged at ${v.t} s, the first check after the hold starts`);
+  assert.ok(Math.abs(v.limit - 1375) < 1e-9, 'lower limit 1.25 × 1100 psig');
+  assert.equal(r.stars, 0);
+});
+
+test('Strength Test: a regulator too small to fill the section in 30 minutes fails the reach and the hold', () => {
+  const d = M.solvedDesign(stest);
+  setReg(d, { Cv: 0.8 });
+  const r = run(stest, d);
+  assert.equal(r.res[0].pass, false, 'far end short of 1389.7 psia at 1800 s');
+  assert.deepEqual(rulesOf(r), ['b31.8-test-min']);
+  assert.equal(r.stars, 0);
+});
+
+test('Strength Test: the steel wall brings the fill heat back out, so the section ends at ambient', () => {
+  const r = run(stest, M.solvedDesign(stest));
+  const n = r.net.nodes[r.net.compNodes.sec.out];
+  assert.ok(Math.abs(n.T * 1.8 - 528) < 1, `far end at ${n.T * 1.8} °R`);
+  const adiabatic = M.solvedDesign(stest);
+  adiabatic.components.find(c => c.id === 'sec').params.heat = 'adiabatic';
+  const ra = run(stest, adiabatic);
+  assert.ok(ra.net.nodes[ra.net.compNodes.sec.out].T * 1.8 > 700, 'an adiabatic line stays hot from the fill');
+});
+
 test('the free build warns but has no code objective to fail', () => {
   const d = hotLine(950);
   assert.ok(Codes.applies(d));
@@ -336,7 +396,21 @@ test('the free build warns but has no code objective to fail', () => {
 test('the code objective is listed in every mission whose design is rated or under a code test, and only there', () => {
   for (const m of M.MISSIONS) {
     const listed = M.objectivesFor(m, M.startingDesign(m)).some(o => o.type === 'code');
-    assert.equal(listed, m.id === 'code-line' || m.id === 'pneumatic-test', m.id);
+    assert.equal(listed, ['code-line', 'pneumatic-test', 'strength-test'].includes(m.id), m.id);
+  }
+});
+
+test('every mission under a code check carries a code tag naming that code and the paragraphs it checks, and only those', () => {
+  const cited = Object.values(Codes.RULES);
+  for (const m of M.MISSIONS) {
+    const listed = M.objectivesFor(m, M.startingDesign(m)).some(o => o.type === 'code');
+    assert.equal(!!m.codeTag, listed, m.id);
+    if (!m.codeTag) continue;
+    assert.ok(cited.some(r => r.code === m.codeTag.code), `${m.id}: ${m.codeTag.code} has rules`);
+    for (const para of m.codeTag.paras.match(/\d{3}(\.\d+)+(-\d)?(\(\w\))?/g)) {
+      assert.ok(cited.some(r => r.code === m.codeTag.code && r.para.includes(para.replace(/\(\w\)$/, ''))) || new RegExp(para.replace(/[.()]/g, '\\$&')).test(m.concept + m.brief),
+        `${m.id}: ${para} is a rule or is explained in the mission`);
+    }
   }
 });
 

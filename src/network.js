@@ -93,6 +93,7 @@
         compNodes[c.id] = { in: a, out: b };
         var L = self.makeDevice(c, P, a, b);
         if (L.volume) { nodes[a].V += 0.5 * L.volume; nodes[b].V += 0.5 * L.volume; }
+        if (L.wallHA) { nodes[a].hA += 0.5 * L.wallHA; nodes[b].hA += 0.5 * L.wallHA; }
         L.index = links.length; links.push(L); compLink[c.id] = L.index;
       }
     });
@@ -126,17 +127,27 @@
 
     // A pressure test the design is under (a mission sets it): the part tested, the code,
     // its design pressure (psig) and the hold window. Checked every step in commit().
-    var ts = sys.test;
+    //   B31.3 pneumatic leak test: lo x DP to hi x DP (para. 345.5.4), on a vessel-like part.
+    //   B31.8 strength test: at least lo x MOP and at most hi x DP (Table 841.3.2-1), on a
+    //   rated Pipe part, whose DP comes from its rating; its lowest end pressure is the one
+    //   held (the minimum must hold everywhere) and its highest the one capped.
+    var ts = sys.test, tc = ts && compById[ts.c], tn = ts && compNodes[ts.c];
     this.codeTest = null;
-    if (ts && compNodes[ts.c] && compNodes[ts.c].main !== undefined) {
-      this.codeTest = { c: ts.c, k: compNodes[ts.c].main, code: ts.code, design: ts.design * PSI,
+    if (ts && tn && (tn.main !== undefined || (tc.type === 'line' && ts.code === 'B31.8'))) {
+      var dp = ts.design;
+      if (ts.code === 'B31.8') dp = Comp.designPressure(Object.assign(Comp.defaults(tc.type), tc.params || {}));
+      var ks = tn.main !== undefined ? [tn.main] : [tn.in, tn.out];
+      this.codeTest = { c: ts.c, k: ks[0], ks: ks, code: ts.code, design: dp * PSI, mop: ts.mop !== undefined ? ts.mop * PSI : null,
         lo: ts.lo, hi: ts.hi, from: ts.from, to: ts.to, devices: [] };
+      var ct0 = this.codeTest;
+      ct0.min = ts.lo * (ct0.mop !== null ? ct0.mop : ct0.design);
+      ct0.max = ts.hi * ct0.design;
       // The relief devices that protect the tested part: each relief valve or burst disc
       // whose inlet it reaches through pipes, Pipe parts and junctions. Their set pressure,
       // Pa gauge (a disc ruptures on the difference across it, its outlet at atmosphere),
       // is checked against B31.3 para. 345.5.2 when the hold ends.
-      var reach = {}, todo = [this.codeTest.k];
-      reach[this.codeTest.k] = true;
+      var reach = {}, todo = ks.slice();
+      ks.forEach(function (k) { reach[k] = true; });
       while (todo.length) {
         var k = todo.pop();
         links.forEach(function (L) {
@@ -261,6 +272,7 @@
       case 'line': {
         var pipe = { L: P.L, D: P.D * IN, eps: P.eps * IN, K: P.K }, A = area(P.D);
         L.area = A; L.pipe = pipe; L.volume = A * P.L;
+        if (P.heat === 'wall') L.wallHA = H_NATURAL * Math.PI * P.D * IN * P.L; // inner wall area, split between the two ends
         var Pl = Comp.designPressure(P);
         if (Pl !== null) { L.rated = P; L.pDesign = Pl * PSI; L.pBuildup = Comp.allowedBuildup(P) * PSI; L.Tfac = 1; } // B31.8 design pressure and para. 845.4.1 buildup, Pa gauge
         L.flow = function (pa, pb, NA, NB) { return A * Flow.pipeFlux(pa, pb, NA, NB, pipe); };
@@ -563,9 +575,12 @@
     this.trackRatings();
     // rated pipes: track the higher end pressure against the B31 design pressure (gauge) in
     // normal running, and against the para. 845.4.1 buildup once pressure control has failed
-    var upset = this.failAt !== null && this.t >= this.failAt;
+    var upset = this.failAt !== null && this.t >= this.failAt, ctest = this.codeTest;
     this.links.forEach(function (L) {
       if (L.pDesign === undefined) return;
+      // a pipe under a B31.8 strength test is meant to go above its design pressure: the
+      // test's own limits (Table 841.3.2-1) apply to it instead
+      if (ctest && ctest.code === 'B31.8' && L.id === ctest.c) return;
       var p = Math.max(nodes[L.a].p, nodes[L.b].p);
       if (p > L.pMax) L.pMax = p;
       if (!upset) {
@@ -590,28 +605,33 @@
           msg: 'Gas above 450 °F flows through a rated pipe' });
       }
     });
-    // a pressure test: never above hi x design, and not below lo x design during the hold
+    // a pressure test: never above its maximum, and not below its minimum during the hold
     var ct = this.codeTest;
     if (ct) {
-      var g = nodes[ct.k].p - self.pamb, t = self.t;
+      var t = self.t, gHi = -Infinity, gLo = Infinity, cd = ct.code === 'B31.8' ? 'b31.8' : 'b31.3';
+      ct.ks.forEach(function (k) { var x = nodes[k].p - self.pamb; if (x > gHi) gHi = x; if (x < gLo) gLo = x; });
+      var g = gHi;
       if (g > ct.pMax) ct.pMax = g;
-      if (g > ct.hi * ct.design && !self.flagged['test:hi']) {
+      if (g > ct.max && !self.flagged['test:hi']) {
         self.flagged['test:hi'] = true;
-        self.events.push({ t: t, comp: ct.c, kind: 'code', rule: 'b31.3-test-max', value: g, limit: ct.hi * ct.design,
+        self.events.push({ t: t, comp: ct.c, kind: 'code', rule: cd + '-test-max', value: g, limit: ct.max,
           msg: 'Test pressure above ' + ct.hi + ' × design pressure' });
       }
       if (t >= ct.from - 1e-9 && t <= ct.to + 1e-9) {
-        if (g < ct.holdMin) ct.holdMin = g;
+        if (gLo < ct.holdMin) ct.holdMin = gLo;
         if (g > ct.holdMax) ct.holdMax = g;
-        if (g < ct.lo * ct.design && !self.flagged['test:lo']) {
+        if (gLo < ct.min && !self.flagged['test:lo']) {
           self.flagged['test:lo'] = true;
-          self.events.push({ t: t, comp: ct.c, kind: 'code', rule: 'b31.3-test-min', value: g, limit: ct.lo * ct.design,
-            msg: 'Test pressure below ' + ct.lo + ' × design pressure during the hold' });
+          self.events.push({ t: t, comp: ct.c, kind: 'code', rule: cd + '-test-min', value: gLo, limit: ct.min,
+            msg: 'Test pressure below the minimum during the hold' });
         }
       }
       // B31.3 para. 345.5.2: once the hold is over the test pressure is known, the highest
       // held; no relief device on the part may be set above it plus the lesser of 50 psi and 10 %.
-      if (t >= ct.to - 1e-9 && !self.flagged['test:relief'] && ct.holdMax > -Infinity) {
+      // B31.8 Table 841.3.2-1: the MAOP the test qualifies, the lesser of TP / factor and DP,
+      // with TP the lowest pressure held.
+      if (cd === 'b31.8' && t >= ct.to - 1e-9 && ct.maop === undefined && ct.holdMin < Infinity) ct.maop = Math.min(ct.holdMin / ct.lo, ct.design);
+      if (cd === 'b31.3' && t >= ct.to - 1e-9 && !self.flagged['test:relief'] && ct.holdMax > -Infinity) {
         self.flagged['test:relief'] = true;
         var tp = ct.holdMax, lim = tp + Math.min(50 * PSI, 0.1 * tp);
         ct.tp = tp; ct.reliefMax = lim;
