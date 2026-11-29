@@ -227,26 +227,45 @@
 
   function isRated(p) { return !!p.grade && p.grade !== 'none' && !!GRADES[p.grade]; }
 
+  // B31.8 Table 841.1.8-1, temperature derating factor T for steel pipe by design
+  // temperature: 1.000 at 250 degF and below, then 0.967 at 300, 0.933 at 350, 0.900 at
+  // 400 and 0.867 at 450 degF, interpolated in between. The table stops at 450 degF, so a
+  // hotter design temperature returns null (outside the table).
+  var T_TABLE = [[250, 1], [300, 0.967], [350, 0.933], [400, 0.9], [450, 0.867]];
+  function tempFactor(degF) {
+    if (degF <= 250) return 1;
+    if (degF > 450 + 1e-9) return null;
+    for (var i = 1; i < T_TABLE.length; i++) {
+      if (degF <= T_TABLE[i][0] + 1e-9) {
+        var a = T_TABLE[i - 1], b = T_TABLE[i];
+        return a[1] + (b[1] - a[1]) * (degF - a[0]) / (b[0] - a[0]);
+      }
+    }
+    return null;
+  }
+
   // B31.8 steel pipe design pressure P = (2 S t / D) F E T (para. 841.1.1), in psig, with
-  // D the outside diameter (inner diameter + 2 t), both in inches. E = 1 (seamless) and
-  // T = 1 (at or below 250 degF). Returns null for an unrated pipe.
-  function designPressure(p) {
+  // D the outside diameter (inner diameter + 2 t), both in inches. E = 1 (seamless); T is
+  // the temperature derating factor (default 1, at or below 250 degF; a run derates a pipe
+  // fed by hotter gas with tempFactor). Returns null for an unrated pipe.
+  function designPressure(p, T) {
     if (!isRated(p)) return null;
     var S = GRADES[p.grade].smys, OD = p.D + 2 * p.t;
-    return 2 * S * p.t / OD * parseFloat(p.F);
+    return 2 * S * p.t / OD * parseFloat(p.F) * (T === undefined ? 1 : T);
   }
 
   // B31.8 para. 845.4.1(a): how far the relief or pressure-limiting devices may let a rated
-  // pipe rise once pressure control has failed, in psig. Its operating hoop stress at the
-  // design pressure is F x SMYS (E = T = 1). Over 72 % SMYS: MAOP + 4 %. At or below:
-  // the lesser of MAOP + 10 % and the pressure that makes a hoop stress of 75 % SMYS.
-  // The MAOP is taken as the design pressure (para. 845.2.2(a)). Null for an unrated pipe.
-  function allowedBuildup(p) {
-    var Pd = designPressure(p);
+  // pipe rise once pressure control has failed, in psig. Its hoop stress at the design
+  // pressure is F x T x SMYS (E = 1). Over 72 % SMYS: MAOP + 4 %. At or below: the lesser
+  // of MAOP + 10 % and the pressure that makes a hoop stress of 75 % SMYS. The MAOP is
+  // taken as the design pressure (para. 845.2.2(a)). Null for an unrated pipe.
+  function allowedBuildup(p, T) {
+    T = T === undefined ? 1 : T;
+    var Pd = designPressure(p, T);
     if (Pd === null) return null;
-    var F = parseFloat(p.F);
-    if (F > 0.72) return 1.04 * Pd;
-    return Math.min(1.1 * Pd, Pd * 0.75 / F);
+    var hoop = parseFloat(p.F) * T;
+    if (hoop > 0.72) return 1.04 * Pd;
+    return Math.min(1.1 * Pd, Pd * 0.75 / hoop);
   }
 
   // Unrated pipe: a generic cost. Rated steel pipe adds its steel mass (kg/m), so a
@@ -325,7 +344,7 @@
   }
 
   var api = { K_BOTTLE: K_BOTTLE, bottleArea: bottleArea, CATALOG: CATALOG, PIPE_PARAMS: PIPE_PARAMS, PALETTE: PALETTE, INSTRUMENTS: INSTRUMENTS, isSensor: isSensor, canAttach: canAttach, defaults: defaults,
-    GRADES: GRADES, isRated: isRated, designPressure: designPressure, allowedBuildup: allowedBuildup, paramList: paramList, cost: cost, portPos: portPos, portDir: portDir,
+    GRADES: GRADES, isRated: isRated, designPressure: designPressure, allowedBuildup: allowedBuildup, tempFactor: tempFactor, paramList: paramList, cost: cost, portPos: portPos, portDir: portDir,
     MM: MM, XT_DEF: XT_DEF, toInches: toInches, cvEquivalent: cvEquivalent,
     reliefCdA: reliefCdA, reliefCapacity: reliefCapacity, reliefEquivalent: reliefEquivalent };
   if (isNode) module.exports = api;

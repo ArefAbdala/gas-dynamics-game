@@ -942,7 +942,7 @@
     }
     if (isPipe || type === 'line') {
       var pd0 = C.designPressure(Object.assign(C.defaults(type), item.params));
-      if (pd0 !== null) p.appendChild(h('p', { class: 'small' }, 'B31.8 design pressure: <b>' + fmt(pd0, 0) + ' psig</b> (' + fmt(pd0 + U.P_ATM_PSIA, 0) + ' psia)'));
+      if (pd0 !== null) p.appendChild(h('p', { class: 'small' }, 'B31.8 design pressure: <b>' + fmt(pd0, 0) + ' psig</b> (' + fmt(pd0 + U.P_ATM_PSIA, 0) + ' psia) at or below 250 °F. Gas from a hotter source lowers it during a test (Table 841.1.8-1).'));
     }
     renderEquations(p, item, type, isPipe);
   }

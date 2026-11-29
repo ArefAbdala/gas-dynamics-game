@@ -150,30 +150,68 @@ function hotLine(T, extra) {
 }
 const SANDBOX = M.SANDBOX;
 
-test('B31.8 Table 841.1.8-1: gas from a supply above 250 °F in a rated pipe is a violation; at 250 °F it is not', () => {
-  const hot = run(SANDBOX, hotLine(760), 5);
+test('B31.8 Table 841.1.8-1: the T factor is 1 at 250 °F, 0.867 at 450 °F, interpolated, and none past the table', () => {
+  assert.equal(C.tempFactor(70), 1);
+  assert.equal(C.tempFactor(250), 1);
+  assert.ok(Math.abs(C.tempFactor(300) - 0.967) < 1e-12);
+  assert.ok(Math.abs(C.tempFactor(375) - (0.933 + 0.9) / 2) < 1e-12);
+  assert.ok(Math.abs(C.tempFactor(450) - 0.867) < 1e-12);
+  assert.equal(C.tempFactor(451), null);
+  const base = Object.assign(C.defaults('pipe'), { D: 4.26, t: 0.12, grade: 'b', F: '0.5' });
+  assert.ok(Math.abs(C.designPressure(base, 0.9) - 0.9 * C.designPressure(base)) < 1e-9);
+});
+
+test('B31.8 Table 841.1.8-1: gas between 250 and 450 °F derates a rated pipe instead of breaking a rule', () => {
+  const hot = run(SANDBOX, hotLine(760), 5); // 300.3 °F
+  assert.deepEqual(hot.vs, []);
+  const L = hot.net.links[hot.net.pipeLink.a];
+  assert.ok(Math.abs(L.Tfac - C.tempFactor(760 - 459.67)) < 1e-12);
+  const P = Object.assign(C.defaults('pipe'), hotLine(760).pipes[0].params);
+  assert.ok(Math.abs(L.pDesign / 6894.757293168361 - C.designPressure(P, L.Tfac)) < 1e-6);
+  const cool = run(SANDBOX, hotLine(709.67), 5).net;
+  assert.equal(cool.links[cool.pipeLink.a].Tfac, 1);
+});
+
+test('B31.8 Table 841.1.8-1: gas above 450 °F in a rated pipe is a violation; at 450 °F it is not', () => {
+  const hot = run(SANDBOX, hotLine(950), 5);
   assert.deepEqual(rulesOf(hot), ['b31.8-temp']);
   wellFormed(hot.vs[0]);
   assert.equal(hot.vs[0].source, 's');
-  assert.ok(Math.abs(hot.vs[0].over - (760 - 709.67)) < 1e-9);
-  assert.match(hot.vs[0].what, /Hot supply at 760 °R/);
-  assert.deepEqual(run(SANDBOX, hotLine(709.67), 5).vs, []);
+  assert.ok(Math.abs(hot.vs[0].over - (950 - 909.67)) < 1e-9);
+  assert.match(hot.vs[0].what, /Hot supply at 950 °R/);
+  assert.deepEqual(run(SANDBOX, hotLine(909.67), 5).vs, []);
+});
+
+test('B31.8 841.1.1 with Table 841.1.8-1: a pipe that holds the pressure at 250 °F breaks its derated rating at 400 °F', () => {
+  const line = T => hotLine(T, d => {
+    d.components[0].params.p = 1150; // 1135 psig against 1200 psig at T = 1 and 1080 psig at T = 0.900
+    d.pipes[0].params.t = 0.02;
+  });
+  assert.deepEqual(run(SANDBOX, line(709.67), 5).vs, []);
+  const r = run(SANDBOX, line(859.67), 5); // 400 °F
+  assert.deepEqual(rulesOf(r), ['b31.8-design']);
+  wellFormed(r.vs[0]);
+  assert.ok(Math.abs(r.vs[0].limit - 0.9 * C.designPressure(Object.assign(C.defaults('pipe'), line(859.67).pipes[0].params))) < 1e-6);
+  assert.match(r.vs[0].explain, /T = 0\.9/);
+  assert.match(r.vs[0].tex, /\\times0\.9/);
 });
 
 test('B31.8 Table 841.1.8-1: a heat exchanger between the hot supply and the rated pipe clears it; a hot one does not', () => {
-  const withHx = Tout => hotLine(760, d => {
+  const withHx = Tout => hotLine(950, d => {
     d.components.push({ id: 'hx', type: 'cooler', params: { Tout, d: 0.8 } });
     d.pipes[0] = { id: 'h1', a: { c: 's', p: 'out' }, b: { c: 'hx', p: 'in' }, params: { L: 1, D: 0.8 } };
     d.pipes.push({ id: 'a', a: { c: 'hx', p: 'out' }, b: { c: 'o', p: 'in' }, params: { L: 5, D: 0.8, grade: 'b', t: 0.12, F: '0.72' } });
   });
-  assert.deepEqual(run(SANDBOX, withHx(600), 5).vs, []);
-  const r = run(SANDBOX, withHx(740), 5);
+  const cool = run(SANDBOX, withHx(600), 5);
+  assert.deepEqual(cool.vs, []);
+  assert.equal(cool.net.links[cool.net.pipeLink.a].Tfac, 1);
+  const r = run(SANDBOX, withHx(940), 5);
   assert.deepEqual(rulesOf(r), ['b31.8-temp']);
   assert.equal(r.vs[0].source, 'hx');
 });
 
 test('B31.8 Table 841.1.8-1: only logged once gas flows; a closed valve keeps a rated pipe clear until it opens', () => {
-  const d = hotLine(760, d => {
+  const d = hotLine(950, d => {
     d.components.push({ id: 'vv', type: 'valve', params: { Cv: 10, init: 'closed', tAct: 3, stroke: 0.2 } });
     d.pipes[0] = { id: 'h1', a: { c: 's', p: 'out' }, b: { c: 'vv', p: 'in' }, params: { L: 1, D: 0.8 } };
     d.pipes.push({ id: 'a', a: { c: 'vv', p: 'out' }, b: { c: 'o', p: 'in' }, params: { L: 5, D: 0.8, grade: 'b', t: 0.12, F: '0.72' } });
@@ -289,7 +327,7 @@ test('B31.3 345.5.2: a relief on the regulator inlet does not protect the spool 
 /* ---------- where the checks apply ---------- */
 
 test('the free build warns but has no code objective to fail', () => {
-  const d = hotLine(760);
+  const d = hotLine(950);
   assert.ok(Codes.applies(d));
   assert.deepEqual(M.objectivesFor(SANDBOX, d), []);
   assert.equal(run(SANDBOX, d, 5).vs.length, 1);

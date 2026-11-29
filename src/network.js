@@ -31,8 +31,9 @@
   function rk(TR) { return TR / 1.8; }
   var V_PORT = 2e-6, V_TEE = 1e-5; // m^3 of gas inside a device port / a tee
   // B31.8 Table 841.1.8-1: the temperature derating factor T is 1.000 at 250 degF and
-  // below. Rated pipes are rated with T = 1, so no gas source hotter than this may feed one.
-  var T_B318 = rk(250 + 459.67);
+  // below and falls to 0.867 at 450 degF, where the table ends. A rated pipe fed by gas
+  // above 250 degF is derated by T; above 450 degF it is outside the table.
+  var T_B318 = rk(250 + 459.67), T_B318_MAX = rk(450 + 459.67);
   var H_NATURAL = 20;              // W/(m^2 K) wall heat transfer coefficient
 
   var IN = 0.0254;                 // m per inch: part diameters are in inches
@@ -111,7 +112,7 @@
       var L = { kind: 'pipe', id: pp.id, a: a, b: b, area: A, pipe: pipe,
         flow: function (pa, pb, NA, NB) { return A * Flow.pipeFlux(pa, pb, NA, NB, pipe); } };
       var Pd = Comp.designPressure(P);
-      if (Pd !== null) { L.pDesign = Pd * PSI; L.pBuildup = Comp.allowedBuildup(P) * PSI; } // B31.8 design pressure and para. 845.4.1 buildup, Pa gauge
+      if (Pd !== null) { L.rated = P; L.pDesign = Pd * PSI; L.pBuildup = Comp.allowedBuildup(P) * PSI; L.Tfac = 1; } // B31.8 design pressure and para. 845.4.1 buildup, Pa gauge
       L.index = links.length; links.push(L); pipeLink[pp.id] = L.index;
     });
 
@@ -190,6 +191,16 @@
         });
       }
     });
+    // Derate each pipe by the T factor for its design temperature. Above 450 degF the
+    // table gives none: it keeps T = 1 and the b31.8-temp rule flags it once gas flows.
+    links.forEach(function (L) {
+      if (!L.hot) return;
+      var Tf = Comp.tempFactor(L.hot.T * 1.8 - 459.67);
+      if (Tf === null) { L.hot.beyond = true; return; }
+      L.Tfac = Tf;
+      L.pDesign = Comp.designPressure(L.rated, Tf) * PSI;
+      L.pBuildup = Comp.allowedBuildup(L.rated, Tf) * PSI;
+    });
   };
 
   // Device link: mass flow a -> b given pressures and frozen upstream properties.
@@ -251,7 +262,7 @@
         var pipe = { L: P.L, D: P.D * IN, eps: P.eps * IN, K: P.K }, A = area(P.D);
         L.area = A; L.pipe = pipe; L.volume = A * P.L;
         var Pl = Comp.designPressure(P);
-        if (Pl !== null) { L.pDesign = Pl * PSI; L.pBuildup = Comp.allowedBuildup(P) * PSI; } // B31.8 design pressure and para. 845.4.1 buildup, Pa gauge
+        if (Pl !== null) { L.rated = P; L.pDesign = Pl * PSI; L.pBuildup = Comp.allowedBuildup(P) * PSI; L.Tfac = 1; } // B31.8 design pressure and para. 845.4.1 buildup, Pa gauge
         L.flow = function (pa, pb, NA, NB) { return A * Flow.pipeFlux(pa, pb, NA, NB, pipe); };
         break;
       }
@@ -572,11 +583,11 @@
             msg: 'Pressure exceeded the allowed buildup after pressure control failed' });
         }
       }
-      // gas from a source above 250 degF first flows through it
-      if (L.hot && Math.abs(L.F) > 1e-6 && !self.flagged[L.id + ':T']) {
+      // gas from a source above 450 degF, beyond Table 841.1.8-1, first flows through it
+      if (L.hot && L.hot.beyond && Math.abs(L.F) > 1e-6 && !self.flagged[L.id + ':T']) {
         self.flagged[L.id + ':T'] = true;
-        self.events.push({ t: self.t, comp: L.id, kind: 'code', rule: 'b31.8-temp', value: L.hot.T, limit: T_B318, source: L.hot.id,
-          msg: 'Gas above 250 °F flows through a rated pipe' });
+        self.events.push({ t: self.t, comp: L.id, kind: 'code', rule: 'b31.8-temp', value: L.hot.T, limit: T_B318_MAX, source: L.hot.id,
+          msg: 'Gas above 450 °F flows through a rated pipe' });
       }
     });
     // a pressure test: never above hi x design, and not below lo x design during the hold
