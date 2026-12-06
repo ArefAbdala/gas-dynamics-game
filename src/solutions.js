@@ -43,7 +43,7 @@
     return { V: V, rho: r, m: r * V, Z: g.state(K, g.density(P.p0 * U.PSI, K)).Z };
   }
   function stepBottle(id, P, b) {
-    return { title: 'Gas in one K bottle', text: 'Water volume ' + P.Vw + ' ft³, filled to ' + P.p0 + ' psia at ' + P.T0 + ' °R (70 °F). The density comes from the Peng-Robinson model, so Z = ' + fmt(b.Z, 4) + ' is included.',
+    return { title: 'Gas in one K bottle', text: 'Water volume ' + P.Vw + ' ft³, filled to ' + P.p0 + ' psia at ' + P.T0 + ' °R (70 °F). The density comes from the Peng-Robinson model, so $Z=' + fmt(b.Z, 4) + '$ is included.',
       tex: al('m&=\\rho(p_0,T_0)\\,V_w', '&=' + n(b.rho, 4) + '\\times' + n(b.V, 4), '&=' + n(b.m, 4) + u('lbm'), 'V_s&=\\frac{m}{\\rho_s}=' + n(lbmToScf(id, b.m), 4) + u('scf')) };
   }
   // Inlet pressure (psia) a fully open restriction of effective area CdA (in2) needs to
@@ -84,7 +84,7 @@
 
   function stepFlux(c, label) {
     return { title: label || 'Choked flow per unit area',
-      text: 'With the downstream pressure below r* = ' + fmt(c.rc, 3) + ' of the upstream pressure, the flow is choked and set by the upstream state alone. κ = ' + fmt(c.k, 4) + ' and Z = ' + fmt(c.Z, 4) + ' come from the gas model.',
+      text: 'With the downstream pressure below $r^*=' + fmt(c.rc, 3) + '$ of the upstream pressure, the flow is choked and set by the upstream state alone. $\\kappa=' + fmt(c.k, 4) + '$ and $Z=' + fmt(c.Z, 4) + '$ come from the gas model.',
       tex: al('\\frac{\\dot m}{C_dA}&=p_0\\sqrt{\\frac{g_c}{Z R T_0}}\\;\\psi^*(\\kappa)',
         '&=' + n(c.p) + '\\sqrt{\\frac{32.174}{' + n(c.Z, 4) + '\\times' + n(c.R, 4) + '\\times' + n(c.T) + '}}',
         '&\\quad\\times' + n(c.ps, 4),
@@ -123,12 +123,12 @@
   var BUILD = {
     'first-flow': function (m) {
       var o = part(m, 'o1'), mf = stepMassFlow('air', 50), c = choke('air', 115, 528), b = stepBore(mf.m, c, o.Cd,
-        'A sharp-edged orifice has Cd ≈ 0.62. This is the bore if the orifice saw the full 115 psia.');
+        'A sharp-edged orifice has $C_d\\approx0.62$. This is the bore if the orifice saw the full 115 psia.');
       var c110 = choke('air', 110, 528), d110 = bore(mf.m / c110.flux, o.Cd);
       return {
-        summary: 'Size the calibration orifice to a ' + o.d + ' in bore (Cd ' + o.Cd + ') and pipe it between the shop air and the discharge line on short 0.4 in bore pipes. Choked, it passes 50 scfm whatever happens downstream.',
+        summary: 'Size the calibration orifice to a ' + o.d + ' in bore ($C_d=' + o.Cd + '$) and pipe it between the shop air and the discharge line on short 0.4 in bore pipes. Choked, it passes 50 scfm whatever happens downstream.',
         steps: [mf.step, stepFlux(c), b.step,
-          { title: 'Allow for the feed pipe', text: 'The short 0.4 in pipe to the orifice loses about 5 psi at this flow, so the orifice sees about 110 psia. Sizing at 110 psia gives ' + fmtD(d110) + ', which rounds to the ' + o.d + ' in used here. Downstream, the discharge line sits near 16 psia: far below r* × 110 = ' + fmt(c110.rc * 110, 3) + ' psia, so it stays choked.',
+          { title: 'Allow for the feed pipe', text: 'The short 0.4 in pipe to the orifice loses about 5 psi at this flow, so the orifice sees about 110 psia. Sizing at 110 psia gives ' + fmtD(d110) + ', which rounds to the ' + o.d + ' in used here. Downstream, the discharge line sits near 16 psia: far below $r^*\\times110=' + fmt(c110.rc * 110, 3) + '\\ \\mathrm{psia}$, so it stays choked.',
             tex: al('p_d/p_0&\\approx\\frac{16}{110}=' + n(16 / 110, 2), '&<r^*=' + n(c110.rc, 3) + '\\ \\Rightarrow\\ \\text{choked}') }],
         checks: [{ probe: { id: 'FM-1', qty: 'mdot' }, at: 'end', approx: 50.2, tol: 0.02, text: 'FM-1 reads about 50.2 scfm' },
           { probe: { id: 'o1', qty: 'pin' }, at: 'end', approx: 110, tol: 0.02 }],
@@ -138,12 +138,12 @@
 
     'steady-feed': function (m) {
       var o = part(m, 'o1'), mf = stepMassFlow('n2', 35), c = choke('n2', 175, 528), b = stepBore(mf.m, c, o.Cd,
-        'With Cd = 0.62 this rounds to the ' + o.d + ' in used here.');
+        'With $C_d=0.62$ this rounds to the ' + o.d + ' in used here.');
       var V = part(m, 'rcv').V, dm = mf.m * 45, r0 = rho('n2', 14.696, 528), pE = Gas.gas('n2').state(528 / 1.8, (r0 + dm / V) * U.LBM / U.FT3).p / U.PSI;
       return {
-        summary: 'Size the feed orifice to a ' + o.d + ' in bore (Cd ' + o.Cd + ') and pipe it from the header to the receiver on short 0.4 in bore pipes. It stays choked for the whole 45 s, so the flow cannot sag as the receiver fills.',
+        summary: 'Size the feed orifice to a ' + o.d + ' in bore ($C_d=' + o.Cd + '$) and pipe it from the header to the receiver on short 0.4 in bore pipes. It stays choked for the whole 45 s, so the flow cannot sag as the receiver fills.',
         steps: [mf.step, stepFlux(c), b.step,
-          { title: 'Does it stay choked?', text: 'In 45 s the receiver gains ṁ·t of gas. At 528 °R that brings it to about ' + fmt(pE, 3) + ' psia; compression heats it a little more, and a test reads about 77 psia. Both are below the choking limit, so the flow holds.',
+          { title: 'Does it stay choked?', text: 'In 45 s the receiver gains $\\dot m\\,t$ of gas. At 528 °R that brings it to about ' + fmt(pE, 3) + ' psia; compression heats it a little more, and a test reads about 77 psia. Both are below the choking limit, so the flow holds.',
             tex: al('\\Delta m&=' + n(mf.m, 4) + '\\times45=' + n(dm, 4) + u('lbm'), 'p_{45}&\\approx' + n(pE, 3) + u('psia'), 'r^*p_0&=' + n(c.rc, 3) + '\\times175=' + n(c.rc * 175, 3) + u('psia')) }],
         checks: [{ probe: { id: 'PT-1', qty: 'p' }, at: 'end', approx: 77, tol: 0.03 }, { probe: { id: 'FM-1', qty: 'mdot' }, at: 'end', approx: 35.2, tol: 0.02 }],
         result: 'A test holds FM-1 at about 35.2 scfm for the whole fill, and the receiver ends near 77 psia, well below the ' + fmt(c.rc * 175, 3) + ' psia where the orifice would unchoke.'
@@ -155,14 +155,14 @@
       var c = choke('n2', 3000, 528), b = stepBore(mAvg, c, o.Cd, 'That is the smallest orifice that could do it in time if it stayed choked throughout.');
       var mRef = c.flux * o.Cd * area(o.d);
       return {
-        summary: 'A ' + o.d + ' in orifice (Cd ' + o.Cd + ') from the gas bank to the accumulator, on short 0.25 in bore pipes: as fast a fill as the 610 °R limit allows, with the walls carrying away part of the heat of compression.',
+        summary: 'A ' + o.d + ' in orifice ($C_d=' + o.Cd + '$) from the gas bank to the accumulator, on short 0.25 in bore pipes: as fast a fill as the 610 °R limit allows, with the walls carrying away part of the heat of compression.',
         steps: [
           { title: 'Gas needed', text: 'The fill runs to the end of the test, so the 2400 psia is read with the gas still warm, at about 605 °R. Densities from the Peng-Robinson model.',
             tex: al('\\Delta m&=V\\,(\\rho_{2400,\\,605}-\\rho_{75,\\,528})', '&=' + n(V, 4) + '\\times(' + n(r2400, 4) + '-' + n(r75, 4) + ')', '&=' + n(dm, 4) + u('lbm')) },
           { title: 'Average flow over 10 minutes', text: 'Spread over the whole test, the fill is as slow as it can be, which keeps the gas cool.',
             tex: al('\\dot m&=\\frac{' + n(dm, 4) + '}{600}=' + n(mAvg, 4) + u('lbm/s'), '&=' + n(lbmToScfm('n2', mAvg), 3) + u('scfm')) },
           stepFlux(c), b.step,
-          { title: 'Margin', text: 'Once the accumulator passes r* × 3000 ≈ ' + fmt(c.rc * 3000, 3) + ' psia the orifice unchokes and the flow tapers, so the design goes a little larger. ' + o.d + ' in passes ' + fmt(lbmToScfm('n2', mRef), 3) + ' scfm while choked. A test ends near 2500 psia, with the gas peaking about 605 °R, just under the 610 °R limit.',
+          { title: 'Margin', text: 'Once the accumulator passes $r^*\\times3000\\approx' + fmt(c.rc * 3000, 3) + '\\ \\mathrm{psia}$ the orifice unchokes and the flow tapers, so the design goes a little larger. ' + o.d + ' in passes ' + fmt(lbmToScfm('n2', mRef), 3) + ' scfm while choked. A test ends near 2500 psia, with the gas peaking about 605 °R, just under the 610 °R limit.',
             tex: al('\\dot m&=' + n(o.Cd, 3) + '\\times' + n(area(o.d), 4) + '\\times' + n(c.flux, 4), '&=' + n(mRef, 4) + u('lbm/s')) }],
         alternatives: [{ title: 'A bigger orifice, 0.0315 in', stars: 0, text: 'Fills faster and ends higher, but the faster compression takes the gas to about 611 °R, just over the limit.',
           edit: function (d) { d.components.filter(function (x) { return x.id === 'o1'; })[0].params.d = 0.0315; } },
@@ -182,11 +182,11 @@
       return {
         summary: 'A rack of ' + nb + ' K bottles and a Cv ' + rg.Cv + ' regulator rated ' + rg.qr + ' scfm, set at ' + rg.set + ' psia (' + rg.droop + ' % droop), between the rack and the injector.',
         steps: [
-          { title: 'What the burn uses', text: 'At 300 psia the injector (' + thr.d + ' in, Cd ' + thr.Cd + ') is choked, so its flow is fixed by that pressure. Over the ' + m.duration + ' s burn:',
+          { title: 'What the burn uses', text: 'At 300 psia the injector (' + thr.d + ' in, $C_d=' + thr.Cd + '$) is choked, so its flow is fixed by that pressure. Over the ' + m.duration + ' s burn:',
             tex: al('\\dot m&=' + n(thr.Cd, 3) + '\\times' + n(area(thr.d), 4) + '\\times' + n(c.flux, 4), '&=' + n(mt, 4) + u('lbm/s') + '=' + n(lbmToScfm('he', mt), 3) + u('scfm'),
               'm_{burn}&=' + n(mt, 4) + '\\times' + m.duration + '=' + n(mBurn, 4) + u('lbm'), '&=' + n(lbmToScf('he', mBurn), 3) + u('scf')) },
           stepBottle('he', rk, b0),
-          { title: 'Gas the regulator cannot use', text: 'Per bottle: wide open, the regulator (Cv ' + rg.Cv + ') still has to pass ' + fmt(lbmToScfm('he', mt), 3) + ' scfm with its outlet at set × (1 − droop) = ' + fmt(pOut, 3) + ' psia. That takes about ' + fmt(pIn, 3) + ' psia at its inlet. Below that the regulator is wide open and the injector pressure falls with the rack. The rack is cold by then: a test of the reference rack ends near ' + Tc + ' °R, and cold gas is denser.',
+          { title: 'Gas the regulator cannot use', text: 'Per bottle: wide open, the regulator (Cv ' + rg.Cv + ') still has to pass ' + fmt(lbmToScfm('he', mt), 3) + ' scfm with its outlet at $p_{set}(1-\\delta)=' + fmt(pOut, 3) + '\\ \\mathrm{psia}$. That takes about ' + fmt(pIn, 3) + ' psia at its inlet. Below that the regulator is wide open and the injector pressure falls with the rack. The rack is cold by then: a test of the reference rack ends near ' + Tc + ' °R, and cold gas is denser.',
             tex: al('p_{in}&\\approx' + n(pIn, 3) + u('psia'), 'm_{left}&=\\rho(p_{in},T_c)\\,V', '&=' + n(rho('he', pIn, Tc), 4) + '\\times' + n(b0.V, 4), '&=' + n(left, 4) + u('lbm'), 'm_{use}&=' + n(b0.m, 4) + '-' + n(left, 4) + '=' + n(use, 4) + u('lbm')) },
           { title: 'Bottles', text: 'Divide the burn by the usable gas per bottle and round up. Two bottles hold enough helium in total, but not enough usable helium.',
             tex: al('N&\\ge\\frac{m_{burn}}{m_{use}}=\\frac{' + n(mBurn, 4) + '}{' + n(use, 4) + '}=' + n(mBurn / use, 3), '&\\Rightarrow\\ N=' + nb) },
@@ -212,7 +212,7 @@
           { title: 'Gas the purge needs', text: Q + ' scfm for ' + (m.duration / 60) + ' minutes.',
             tex: al('V_s&=' + Q + '\\times' + (m.duration / 60) + '=' + n(Q * m.duration / 60) + u('scf'), 'm&=' + n(need, 4) + u('lbm')) },
           stepBottle('n2', rk, b0),
-          { title: 'Keep the nozzle choked', text: 'The enclosure holds ' + pBack + ' psia, and the 33 ft (10 m) purge line adds its own loss, so the nozzle outlet sits a few psi higher. To stay choked the nozzle inlet must be above p_out / r*. Setting the regulator at ' + rg.set + ' psia puts about ' + pNoz + ' psia on the nozzle, about twice what it needs.',
+          { title: 'Keep the nozzle choked', text: 'The enclosure holds ' + pBack + ' psia, and the 33 ft (10 m) purge line adds its own loss, so the nozzle outlet sits a few psi higher. To stay choked the nozzle inlet must be above $p_{out}/r^*$. Setting the regulator at ' + rg.set + ' psia puts about ' + pNoz + ' psia on the nozzle, about twice what it needs.',
             tex: al('p_{in}&>\\frac{p_{out}}{r^*}=\\frac{' + n(pBack, 3) + '+\\Delta p_{line}}{' + n(rcN.rc, 3) + '}', '&>' + n(pBack / rcN.rc, 3) + u('psia') + '+\\frac{\\Delta p_{line}}{r^*}') },
           stepFlux(c, 'Nozzle flux at ' + pNoz + ' psia'), bb.step,
           { title: 'Gas the regulator cannot use', text: 'Per bottle: wide open, the Cv ' + rg.Cv + ' regulator needs about ' + fmt(pIn, 3) + ' psia at its inlet to pass ' + Q + ' scfm with its outlet at ' + fmt(pOut, 3) + ' psia. That gas stays in the bottles, and the rack is cold by then: a test ends near ' + Tc + ' °R.',
@@ -235,7 +235,7 @@
       return {
         summary: 'A relief valve rated ' + rv.qr + ' scfm of air, set at ' + rv.set + ' psia, on the vessel\'s top port, venting to atmosphere. Its lines matter: ' + p1.L + ' m of ' + p1.D + ' in bore from the vessel to the valve and ' + p2.L + ' m of ' + p2.D + ' in bore from the valve to the vent. On the default 0.3 in pipes the valve cannot pass its rated flow, and the vessel goes past 150 psia.',
         steps: [
-          { title: 'Worst case: the regulator fails open', text: 'Wide open, the regulator (Cv ' + reg.Cv + ', x_T ' + reg.xT + ') is choked from the 600 psia supply, so Y = 2/3 and x is held at F_γ x_T.',
+          { title: 'Worst case: the regulator fails open', text: 'Wide open, the regulator (Cv ' + reg.Cv + ', $x_T=' + reg.xT + '$) is choked from the 600 psia supply, so $Y=2/3$ and $x$ is held at $F_\\gamma x_T$.',
             tex: al.apply(null, cf.tex.concat(['&=' + n(lbmToScfm('n2', mf), 3) + u('scfm')])) },
           { title: 'Set pressure', text: 'The valve is fully open at 10 % over set. That must be at or below the 150 psia rating, and set must sit above the 120 psia normal pressure so nothing is vented in normal running.',
             tex: al('1.1\\,p_{set}&\\le150\\ \\Rightarrow\\ p_{set}\\le136', 'p_{set}&=' + n(rv.set) + ',\\quad 1.1\\,p_{set}=' + n(pr, 4)) },
@@ -260,11 +260,11 @@
       return {
         summary: 'Open the existing 80 m line up from 0.25 in to ' + Dref + ' in bore. Nothing else is needed.',
         steps: [
-          { title: 'What the tool draws', text: 'At 100 psia the tool (' + tool.d + ' in, Cd ' + tool.Cd + ') is choked.',
+          { title: 'What the tool draws', text: 'At 100 psia the tool (' + tool.d + ' in, $C_d=' + tool.Cd + '$) is choked.',
             tex: al('\\dot m&=' + n(tool.Cd, 2) + '\\times' + n(area(tool.d), 4) + '\\times' + n(c.flux, 4), '&=' + n(mt, 4) + u('lbm/s') + '=' + n(lbmToScfm('air', mt), 3) + u('scfm')) },
-          { title: 'Friction at ' + Dref + ' in', text: 'Smooth copper, ε = 0.00006 in. Mass flux, Reynolds number and the Haaland friction factor.',
+          { title: 'Friction at ' + Dref + ' in', text: 'Smooth copper, $\\varepsilon=0.00006\\ \\mathrm{in}$. Mass flux, Reynolds number and the Haaland friction factor.',
             tex: al('G&=' + n(a.G, 4) + u('lbm/(ft^2 s)'), 'Re&=' + n(a.Re, 4) + ',\\quad f=' + n(a.f, 4), 'f\\frac{L}{D}&=' + n(a.fLD, 4)) },
-          { title: 'Pressure at the tool', text: 'Solve the isothermal pipe equation for p₂ with p₁ = 130 psia and K = 2 (Z ≈ 1 here). One size smaller, ' + Dsm + ' in, leaves only ' + fmt(s.p2, 3) + ' psia.',
+          { title: 'Pressure at the tool', text: 'Solve the isothermal pipe equation for $p_2$ with $p_1=130\\ \\mathrm{psia}$ and $K=2$ ($Z\\approx1$ here). One size smaller, ' + Dsm + ' in, leaves only ' + fmt(s.p2, 3) + ' psia.',
             tex: al('p_2^2&=p_1^2-\\frac{G^2 R\\,T}{g_c}', '&\\quad\\times\\left[f\\frac{L}{D}+K+1+2\\ln\\frac{p_1}{p_2}\\right]', 'p_2&=' + n(a.p2, 4) + u('psia') + '\\ (' + Dref + u('in') + ')', 'p_2&=' + n(s.p2, 4) + u('psia') + '\\ (' + Dsm + u('in') + ')') }],
         alternatives: [{ title: 'One size smaller', stars: 0, text: Dsm + ' in is cheaper but leaves the tool just under 100 psia, so the objective fails.',
           edit: function (d) { d.pipes.filter(function (x) { return x.id === 'line'; })[0].params.D = Dsm; } }],
@@ -277,11 +277,11 @@
       var hx = part(m, 'hx'), o = part(m, 'o1'), c = choke('h2', 6500, hx.Tout), mf = c.flux * o.Cd * area(o.d);
       var V = part(m, 'car').V, r0 = rho('h2', 300, 528), r1 = rho('h2', 4800, 600), dm = (r1 - r0) * V;
       return {
-        summary: 'Precool the hydrogen to ' + hx.Tout + ' °R (−40 °F) with a heat exchanger, then fill through a ' + o.d + ' in orifice (Cd ' + o.Cd + ').',
+        summary: 'Precool the hydrogen to ' + hx.Tout + ' °R (−40 °F) with a heat exchanger, then fill through a ' + o.d + ' in orifice ($C_d=' + o.Cd + '$).',
         steps: [
           { title: 'Why precool', text: 'Without the cooler, a fill fast enough to finish in time takes the tank to about 738 °R, far over the 645 °R limit: hydrogen warms when throttled and the tank heats by compression. Stations precool to about 420 °R.',
             tex: al('T_{out}&=' + n(hx.Tout) + u('^{\\circ}R') + '=' + n(U.rToF(hx.Tout), 3) + u('^{\\circ}F')) },
-          { title: 'Gas needed', text: 'From 300 psia at 528 °R to 4800 psia at about 600 °R (the tank warms as it fills). At this pressure hydrogen is far from ideal: Z ≈ ' + fmt(c.Z, 3) + ' at the dispenser.',
+          { title: 'Gas needed', text: 'From 300 psia at 528 °R to 4800 psia at about 600 °R (the tank warms as it fills). At this pressure hydrogen is far from ideal: $Z\\approx' + fmt(c.Z, 3) + '$ at the dispenser.',
             tex: al('\\Delta m&=V(\\rho_{4800}-\\rho_{300})', '&=' + n(V, 4) + '\\times(' + n(r1, 4) + '-' + n(r0, 4) + ')', '&=' + n(dm, 4) + u('lbm')) },
           stepFlux(c, 'Choked flow from the cooled dispenser'),
           { title: 'Fill time', text: 'At ' + o.d + ' in the tank reaches 4800 psia with time to spare. Anything from about 0.040 to 0.044 in works; much larger and the tank passes its 6340 psia rating before the test ends, since nothing stops the fill.',
@@ -309,11 +309,11 @@
       return {
         summary: 'Set the station regulator (Cv ' + r1.Cv + ') to ' + set + ' psia so it locks up below the Class 3 limit, and protect the line against its failure with a relief valve set at ' + rv.set + ' psia, rated ' + rv.qr + ' scfm, on the line inlet.',
         steps: [
-          { title: 'The weakest section', text: 'API 5L Grade B, 0.12 in wall, now in Class 3 (F = 0.5). B31.8 gives a gauge pressure; add 14.7 for the regulator, which is set in psia.',
+          { title: 'The weakest section', text: 'API 5L Grade B, 0.12 in wall, now in Class 3 ($F=0.5$). B31.8 gives a gauge pressure; add 14.7 for the regulator, which is set in psia.',
             tex: al('P&=\\frac{2\\,S\\,t}{D_o}\\,F', '&=\\frac{2\\times' + n(S) + '\\times' + n(seg.t) + '}{' + n(Do, 4) + '}\\times0.5', '&=' + n(P3, 4) + u('psig') + '=' + n(P3 + U.P_ATM_PSIA, 4) + u('psia')) },
-          { title: 'Set point', text: 'A regulator locks up at its set pressure when the customer shuts in, so set must be at or below ' + fmt(P3 + U.P_ATM_PSIA, 4) + ' psia. ' + set + ' psia leaves room for the relief above it. At full customer flow the outlet droops by about ' + fmt(r1.droop / 100 * x * set, 2) + ' psi (opening h from the next step), and the line still delivers over 2500 scfm.',
+          { title: 'Set point', text: 'A regulator locks up at its set pressure when the customer shuts in, so set must be at or below ' + fmt(P3 + U.P_ATM_PSIA, 4) + ' psia. ' + set + ' psia leaves room for the relief above it. At full customer flow the outlet droops by about ' + fmt(r1.droop / 100 * x * set, 2) + ' psi (opening $h$ from the next step), and the line still delivers over 2500 scfm.',
             tex: al('p_{set}&=' + n(set) + '\\le' + n(P3 + U.P_ATM_PSIA, 4) + u('psia'), '\\delta\\,h\\,p_{set}&=' + n(r1.droop / 100, 2) + '\\times' + n(x, 3) + '\\times' + n(set), '&=' + n(r1.droop / 100 * x * set, 3) + u('psi')) },
-          { title: 'Regulator opening', text: 'Full-open flow of the Cv ' + r1.Cv + ' regulator from the 1160 psia station to about ' + set + ' psia. That drop is under F_γ x_T, so it is not choked. The opening h for 2500 scfm is well under 1, so the regulator has authority to spare.',
+          { title: 'Regulator opening', text: 'Full-open flow of the Cv ' + r1.Cv + ' regulator from the 1160 psia station to about ' + set + ' psia. That drop is under $F_\\gamma x_T$, so it is not choked. The opening $h$ for 2500 scfm is well under 1, so the regulator has authority to spare.',
             tex: al.apply(null, cr.tex.concat(['\\dot m_{2500}&=' + n(q, 4) + u('lbm/s'), 'h&=\\frac{' + n(q, 4) + '}{' + n(cr.m, 4) + '}=' + n(x, 3)])) },
           { title: 'Allowed buildup', text: 'The station can deliver 1145 psig, more than the Class 3 MAOP, so B31.8 para. 845.1 (and 854.3, for a section whose MAOP was lowered) needs relief or pressure-limiting devices. The Class 3 pipe runs at 50 % of SMYS at its MAOP, at or below 72 %, so para. 845.4.1 lets the pressure build up during the upset to the lesser of MAOP + 10 % and the pressure for 75 % of SMYS.',
             tex: al('p_{allow}&=\\min(1.1\\,P,\\ \\tfrac{0.75}{F}\\,P)', '&=\\min(' + n(1.1 * P3, 4) + ',\\ ' + n(P75, 4) + ')', '&=' + n(Pb, 4) + u('psig') + '=' + n(Pb + U.P_ATM_PSIA, 4) + u('psia')) },
@@ -350,7 +350,7 @@
             tex: al('p_{burst}&=' + n(bd.dp) + '+14.7=' + n(pr, 4) + u('psia'), '&' + n(regSet) + '<' + n(pr, 4) + '<214.2') },
           { title: 'Relief set limit', text: 'B31.3 para. 345.5.2 caps a pneumatic test\'s relief device at the test pressure plus the lesser of 50 psi and 10 % of it. The regulator locks up the spool at ' + fmt(tp, 4) + ' psig, so the disc may rupture at no more than ' + fmt(tp + Math.min(50, 0.1 * tp), 4) + ' psig. ' + bd.dp + ' psid clears it; anything near the 199.5 psig limit would not.',
             tex: al('TP&=' + n(regSet) + '-14.7=' + n(tp, 4) + u('psig'), 'p_{rel}&\\le TP+\\min(50,\\ 0.1\\,TP)=' + n(tp + Math.min(50, 0.1 * tp), 4) + u('psig'), '&' + n(bd.dp) + '<' + n(tp + Math.min(50, 0.1 * tp), 4)) },
-          { title: 'Disc size', text: 'Failed open, the regulator (Cv ' + reg.Cv + ') is choked from the 3000 psia cart. The disc (Cd 0.7) must pass that at its burst pressure. The reference uses ' + bd.d + ' in, about twice this, because the lines to and from the disc lose pressure too.',
+          { title: 'Disc size', text: 'Failed open, the regulator (Cv ' + reg.Cv + ') is choked from the 3000 psia cart. The disc ($C_d=0.7$) must pass that at its burst pressure. The reference uses ' + bd.d + ' in, about twice this, because the lines to and from the disc lose pressure too.',
             tex: al.apply(null, cf.tex.concat(['&=' + n(lbmToScfm('n2', mf), 3) + u('scfm'), 'd&\\ge\\sqrt{\\frac{4\\times' + n(CdA, 4) + '}{\\pi\\times0.7}}=' + n(d, 3) + u('in')])) }],
         alternatives: [{ title: 'A relief valve instead', stars: 2,
           text: 'A relief rated 600 scfm of air and set at 192 psia (177.3 psig, inside the 345.5.2 limit) also keeps the spool under 214.2 psia, but it costs too much for the third star: a relief valve is the dearer part, and it only reaches full lift 10 % over set, which leaves a narrow window.',
@@ -370,7 +370,7 @@
       return {
         summary: 'Feed the section from the trailer through one regulator, Cv ' + reg.Cv + ', set at ' + set + ' psia and rated ' + reg.qr + ' scfm. It fills the line inside 30 minutes and then holds it in the test window for the 2 hours.',
         steps: [
-          { title: 'Design pressure', text: 'API 5L X42 has SMYS ' + n(S).replace(/\\,/g, ',') + ' psi. The 6.313 in bore with a ' + sec.t + ' in wall gives a ' + fmt(Do, 4) + ' in outside diameter. Class 2 takes F = ' + sec.F + ', and the gas is at or below 250 °F, so T = 1.',
+          { title: 'Design pressure', text: 'API 5L X42 has SMYS ' + n(S).replace(/\\,/g, ',') + ' psi. The 6.313 in bore with a ' + sec.t + ' in wall gives a ' + fmt(Do, 4) + ' in outside diameter. Class 2 takes $F=' + sec.F + '$, and the gas is at or below 250 °F, so $T=1$.',
             tex: al('P&=\\frac{2\\,S\\,t}{D_o}\\,F', '&=\\frac{2\\times' + n(S) + '\\times' + n(sec.t) + '}{' + n(Do, 4) + '}\\times' + n(F), '&=' + n(P, 5) + u('psig')) },
           { title: 'Test window', text: 'Table 841.3.2-1, Class 2 with air: at least 1.25 times the ' + ts.mop + ' psig MOP, at most 1.25 times the design pressure. The regulator works in psia, so add 14.7.',
             tex: al('p_{min}&=1.25\\times' + n(ts.mop) + '=' + n(lo, 5) + u('psig'), '&=' + n(lo + A, 5) + u('psia'), 'p_{max}&=1.25\\times' + n(P, 5) + '=' + n(hi, 5) + u('psig'), '&=' + n(hi + A, 5) + u('psia')) },

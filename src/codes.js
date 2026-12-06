@@ -87,11 +87,11 @@
         w.limit = lim; w.peak = peak; w.over = over; w.unit = 'psig';
         w.what = w.name + ' reached ' + f(peak) + ' psig at its worst against a design pressure of ' + f(lim) + ' psig: ' +
           f(over, 3) + ' psi (' + pct(over, lim) + ') over. It first went over at ' + e.t.toFixed(1) + ' s.';
-        w.explain = 'B31.8 rates steel gas pipe by its design pressure, P = (2St/D) × F × E × T, where S is the specified minimum yield strength, ' +
-          't the wall thickness, D the outside diameter, F the design factor of the location class, E the longitudinal joint factor and T the temperature derating factor. ' +
+        w.explain = 'B31.8 rates steel gas pipe by its design pressure, $P=\\frac{2St}{D_o}\\,F\\,E\\,T$, where $S$ is the specified minimum yield strength, ' +
+          '$t$ the wall thickness, $D_o$ the outside diameter, $F$ the design factor of the location class, $E$ the longitudinal joint factor and $T$ the temperature derating factor. ' +
           'This pipe is ' + Comp.GRADES[P.grade].label.replace(/ \(.*\)/, '') + ', ' + f(tIn, 3) + ' in. wall, ' + f(OD, 4) + ' in. outside diameter, in ' + classOf(P.F) +
-          ' (F = ' + P.F + '), with E = 1 and ' + (derated ? 'T = ' + f(Tf, 3) + ', because gas from ' + nameOf(design, L.hot.id) + ' at ' + f(hotF, 4) +
-          ' °F can reach it (Table 841.1.8-1 derates steel above 250 °F)' : 'T = 1') + '. The pressure inside it must never go above that rating. Hold the pressure feeding it at or below the rating ' +
+          ' ($F=' + P.F + '$), with $E=1$ and ' + (derated ? '$T=' + f(Tf, 3) + '$, because gas from ' + nameOf(design, L.hot.id) + ' at ' + f(hotF, 4) +
+          ' °F can reach it (Table 841.1.8-1 derates steel above 250 °F)' : '$T=1$') + '. The pressure inside it must never go above that rating. Hold the pressure feeding it at or below the rating ' +
           '(a regulator locks up at its set pressure; a fixed restriction lowers the pressure only while gas flows), or give the pipe a heavier wall or a stronger grade' +
           (derated ? ', or cool the gas to 250 °F or less before it reaches the pipe.' : '.');
         w.tex = al('P&=\\frac{2\\,S\\,t}{D_o}\\,F\\,E\\,T', '&=\\frac{2\\times' + n(S) + '\\times' + n(tIn, 4) + '}{' + n(OD, 4) + '}\\times' + P.F + (derated ? '\\times' + n(Tf, 3) : ''),
@@ -115,8 +115,8 @@
         w.limit = TL; w.peak = Tp; w.over = dT; w.unit = '°R'; w.source = e.source;
         w.what = w.name + ' carries gas from ' + src + ' at ' + f(Tp) + ' °R (' + f(U.rToF(Tp), 4) + ' °F), ' + f(dT, 3) + ' °R above the 909.67 °R (450 °F) ' +
           'where Table 841.1.8-1 ends. The gas first flowed through it at ' + e.t.toFixed(1) + ' s.';
-        w.explain = 'B31.8 lowers the design pressure of steel pipe above 250 °F with the temperature derating factor T: 1.000 at 250 °F and below, down to 0.867 at 450 °F, ' +
-          'interpolated in between. Manifold derates a rated pipe by T for the hottest gas that can reach it, but the table gives no factor above 450 °F (909.67 °R), ' +
+        w.explain = 'B31.8 lowers the design pressure of steel pipe above 250 °F with the temperature derating factor $T$: 1.000 at 250 °F and below, down to 0.867 at 450 °F, ' +
+          'interpolated in between. Manifold derates a rated pipe by $T$ for the hottest gas that can reach it, but the table gives no factor above 450 °F (909.67 °R), ' +
           'so no hotter gas may be fed into a rated pipe. Bring the source down to 450 °F or less, or put a heat exchanger between it and the pipe.';
         w.tex = al('T&=0.867\\ \\text{at}\\ T_g=909.67\\,{}^{\\circ}\\mathrm{R}', 'T_g&=' + n(Tp) + '\\,{}^{\\circ}\\mathrm{R}', '&=909.67+' + n(dT, 3) + '\\,{}^{\\circ}\\mathrm{R}');
       } else if (e.rule === 'b31.3-relief-set') {
@@ -129,7 +129,7 @@
           'Here the test pressure is the highest pressure held, ' + f(tpG) + ' psig, so the margin is ' + f(add, 3) + ' psi. ' +
           (disc ? 'A burst disc ruptures on the pressure difference across it; it vents to atmosphere, so that difference is the gauge pressure in the part. ' : 'A relief valve is set in psia, so take 14.7 psi off its set pressure to compare. ') +
           'Lower the set pressure, keeping it above the pressure held so the device stays shut during the test.';
-        w.tex = al('p_{rel}&\le TP+\min(50,\ 0.1\,TP)', '&=' + n(tpG) + '+' + n(add, 3) + '=' + n(limR) + u('psig'),
+        w.tex = al('p_{rel}&\\le TP+\\min(50,\\ 0.1\\,TP)', '&=' + n(tpG) + '+' + n(add, 3) + '=' + n(limR) + u('psig'),
           'p_{set}&=' + n(setG) + u(disc ? 'psid' : 'psig'), '&=p_{rel}+' + n(ovR, 3) + u('psi'));
       } else if (e.rule === 'b31.8-test-max' || e.rule === 'b31.8-test-min') {
         var c8 = net.codeTest, DP8 = psi(c8.design), MOP8 = psi(c8.mop !== null ? c8.mop : c8.design), mx8 = psi(c8.max), mn8 = psi(c8.min), at8 = U.P_ATM_PSIA;

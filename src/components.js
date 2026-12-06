@@ -94,7 +94,7 @@
       w: 50, h: 40, ports: { in: [-25, 0], out: [25, 0] }, node: 'device',
       params: [
         { key: 'd', label: 'Bore diameter', unit: 'in', min: 0.004, max: 4, step: 0.0005, def: 0.08 },
-        { key: 'Cd', label: 'Discharge coefficient', unit: '', min: 0.3, max: 1, step: 0.01, def: 0.62 }
+        { key: 'Cd', label: 'Discharge coefficient $C_d$', unit: '', min: 0.3, max: 1, step: 0.01, def: 0.62 }
       ],
       cost: function () { return 10; }
     },
@@ -102,8 +102,8 @@
       label: 'Valve', group: 'Valves', desc: 'Actuated on/off valve. It can open or close at a set time with a finite stroke.',
       w: 50, h: 44, ports: { in: [-25, 0], out: [25, 0] }, node: 'device',
       params: [
-        { key: 'Cv', label: 'Flow coefficient Cv', unit: '', min: 0.001, max: 400, step: 0.001, def: 1 },
-        { key: 'xT', label: 'Pressure drop ratio factor xT', unit: '', min: 0.1, max: 0.9, step: 0.01, def: XT_DEF },
+        { key: 'Cv', label: 'Flow coefficient $C_v$', unit: '', min: 0.001, max: 400, step: 0.001, def: 1 },
+        { key: 'xT', label: 'Pressure drop ratio factor $x_T$', unit: '', min: 0.1, max: 0.9, step: 0.01, def: XT_DEF },
         { key: 'init', label: 'Initially', type: 'select', options: [['open', 'Open'], ['closed', 'Closed']], def: 'closed' },
         { key: 'tAct', label: 'Actuate at', unit: 's', min: 0, max: 3600, step: 0.1, def: 1 },
         { key: 'stroke', label: 'Stroke time', unit: 's', min: 0.01, max: 60, step: 0.01, def: 0.2 }
@@ -124,8 +124,8 @@
       w: 56, h: 56, ports: { in: [-28, 0], out: [28, 0] }, node: 'device',
       params: [
         { key: 'set', label: 'Set pressure', unit: 'psia', min: 17, max: 5800, step: 1, def: 150 },
-        { key: 'Cv', label: 'Flow coefficient Cv (full open)', unit: '', min: 0.001, max: 100, step: 0.001, def: 0.5 },
-        { key: 'xT', label: 'Pressure drop ratio factor xT', unit: '', min: 0.1, max: 0.9, step: 0.01, def: XT_DEF },
+        { key: 'Cv', label: 'Flow coefficient $C_v$ (full open)', unit: '', min: 0.001, max: 100, step: 0.001, def: 0.5 },
+        { key: 'xT', label: 'Pressure drop ratio factor $x_T$', unit: '', min: 0.1, max: 0.9, step: 0.01, def: XT_DEF },
         { key: 'droop', label: 'Droop at full open', unit: '%', min: 1, max: 30, step: 0.5, def: 5 },
         { key: 'qr', label: 'Rated flow', unit: 'scfm', min: 1, max: 20000, step: 1, def: 100 }
       ],
@@ -210,7 +210,7 @@
     { key: 'L', label: 'Length', unit: 'm', min: 0.05, max: 2000, step: 0.05, def: 1 },
     { key: 'D', label: 'Inner diameter', unit: 'in', min: 0.02, max: 12, step: 0.01, def: 0.3 },
     { key: 'eps', label: 'Wall roughness', unit: 'in', min: 0, max: 0.02, step: 0.00001, def: 0.0018 },
-    { key: 'K', label: 'Fittings loss K', unit: '', min: 0, max: 50, step: 0.1, def: 0.5 },
+    { key: 'K', label: 'Fittings loss $K$', unit: '', min: 0, max: 50, step: 0.1, def: 0.5 },
     { key: 'grade', label: 'Material', type: 'select', options: Object.keys(GRADES).map(function (k) { return [k, GRADES[k].label]; }), def: 'none' },
     { key: 't', label: 'Wall thickness', unit: 'in', min: 0.02, max: 1.6, step: 0.001, def: 0.08, rated: true },
     { key: 'F', label: 'Location class', type: 'select', options: DESIGN_FACTORS, def: '0.72', rated: true }

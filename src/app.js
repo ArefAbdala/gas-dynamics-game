@@ -18,8 +18,18 @@
   function h(tag, attrs, html) {
     var e = document.createElement(tag);
     if (attrs) for (var k in attrs) { if (k === 'class') e.className = attrs[k]; else e.setAttribute(k, attrs[k]); }
-    if (html !== undefined) e.innerHTML = html;
+    if (html !== undefined) {
+      e.innerHTML = html;
+      if (html.indexOf('data-inline') >= 0) e.querySelectorAll('[data-inline]').forEach(typeset);
+    }
     return e;
+  }
+  // Escaped HTML for prose that may carry inline math between $...$: each piece of math
+  // is typeset by KaTeX in place, and reads as plain text until KaTeX has loaded.
+  function rich(s) {
+    return R.tex.parts(s).map(function (x) {
+      return x.text !== undefined ? esc(x.text) : '<span class="tex-i" data-inline="1" data-tex="' + esc(x.tex) + '">' + esc(R.tex.toText(x.tex)) + '</span>';
+    }).join('');
   }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function fmt(v, d) {
@@ -400,9 +410,9 @@
       var it = h('div', { class: 'violation' });
       it.appendChild(h('div', { class: 'v-head' }, '⚠ <b>' + esc(v.code + ' ' + v.para) + '</b> · ' + esc(v.title)));
       it.appendChild(h('div', { class: 'v-when small muted' }, esc(v.name) + ' · at ' + v.t.toFixed(1) + ' s'));
-      it.appendChild(h('p', { class: 'small' }, esc(v.what)));
+      it.appendChild(h('p', { class: 'small' }, rich(v.what)));
       it.appendChild(texEl(v.tex));
-      it.appendChild(h('p', { class: 'small muted' }, esc(v.explain)));
+      it.appendChild(h('p', { class: 'small muted' }, rich(v.explain)));
       box.appendChild(it);
     });
     p.appendChild(box);
@@ -641,14 +651,14 @@
     var m = S.mission, p = $('missionPanel'); p.innerHTML = '';
     if (m.sandbox) {
       p.appendChild(h('h2', null, 'Free build'));
-      p.appendChild(h('p', null, esc(m.brief)));
+      p.appendChild(h('p', null, rich(m.brief)));
       renderCodeCheck(p);
       var gas = G.gas(S.design.gas), st = gas.state(U.rToK(U.T_STD_R), U.rhoStd(gas.id));
       p.appendChild(h('h3', null, esc(gas.name) + ' at 14.696 psia, 519.67 °R (60 °F)'));
       p.appendChild(h('dl', { class: 'readouts' },
         '<dt>Molar mass</dt><dd>' + fmt(gas.M * 1000, 3) + ' lb/lbmol</dd>' +
         '<dt>Gas constant R</dt><dd>' + fmt(U.RU_US / (gas.M * 1000), 2) + ' ft·lbf/(lbm·°R)</dd>' +
-        '<dt>γ = c<sub>p</sub>/c<sub>v</sub></dt><dd>' + fmt(st.cp / st.cv, 3) + '</dd>' +
+        '<dt>' + rich('$\\gamma=c_p/c_v$') + '</dt><dd>' + fmt(st.cp / st.cv, 3) + '</dd>' +
         '<dt>Speed of sound</dt><dd>' + fmt(st.c / U.FT, 0) + ' ft/s</dd>' +
         '<dt>Density</dt><dd>' + fmt(st.rho / U.LBM * U.FT3, 5) + ' lbm/ft³</dd>' +
         '<dt>Critical temperature</dt><dd>' + fmt(degR(gas.Tc), 1) + ' °R</dd>'));
@@ -659,7 +669,7 @@
     }
     p.appendChild(h('h2', null, esc(m.title)));
     if (m.codeTag) p.appendChild(h('p', { class: 'code-tag' }, '<span class="chip">' + esc(m.codeTag.code) + '</span> <span class="small muted">' + esc(m.codeTag.paras) + '</span>'));
-    p.appendChild(h('p', null, esc(m.brief)));
+    p.appendChild(h('p', null, rich(m.brief)));
     var cost = M.designCost(S.design, C);
     p.appendChild(h('div', { class: 'budget' }, '<span>Gas <b>' + esc(G.gas(m.gas).name) + '</b></span><span>Test <b>' + m.duration + ' s</b></span>' +
       '<span>Cost <b>' + cost + '</b></span>'));
@@ -689,13 +699,13 @@
     renderCodeCheck(p);
     var d = h('details', { class: 'concept' });
     d.appendChild(h('summary', null, 'The physics'));
-    d.appendChild(h('p', { class: 'small' }, esc(m.concept)));
+    d.appendChild(h('p', { class: 'small' }, rich(m.concept)));
     if (m.ref) d.appendChild(h('p', { class: 'small' }, '<a href="' + esc(m.ref.url) + '" target="_blank" rel="noopener">' + esc(m.ref.label) + '</a>'));
     p.appendChild(d);
     renderGasModel(p, m.gas);
     p.appendChild(h('h3', null, 'Hints'));
     var hb = h('div', { class: 'hints' });
-    for (var i = 0; i < S.hints && i < m.hints.length; i++) hb.appendChild(h('p', null, esc(m.hints[i])));
+    for (var i = 0; i < S.hints && i < m.hints.length; i++) hb.appendChild(h('p', null, rich(m.hints[i])));
     p.appendChild(hb);
     if (S.hints < m.hints.length) {
       var b = h('button', null, 'Show a hint (' + (S.hints + 1) + ' of ' + m.hints.length + ')');
@@ -787,31 +797,31 @@
       p.appendChild(d);
       return;
     }
-    d.appendChild(h('p', null, esc(w.summary)));
+    d.appendChild(h('p', null, rich(w.summary)));
     d.appendChild(solutionDiagram(m));
     var bl = SOL.buildList ? SOL.buildList(m) : [];
     if (bl.length) {
       d.appendChild(h('h4', null, 'What to build'));
       var ol = h('ol', { class: 'small build-list' });
-      bl.forEach(function (x) { ol.appendChild(h('li', null, esc(x.text))); });
+      bl.forEach(function (x) { ol.appendChild(h('li', null, rich(x.text))); });
       d.appendChild(ol);
       d.appendChild(h('p', { class: 'small muted' }, 'Pipe sizes count: a pipe left at the default 0.3 in bore can starve a part of flow.'));
     }
     var wrap = h('div', { class: 'eqs' });
     w.steps.forEach(function (st, i) {
       var box = h('div', { class: 'eq' });
-      box.appendChild(h('div', { class: 'eq-title' }, (i + 1) + '. ' + esc(st.title)));
-      box.appendChild(h('p', { class: 'small' }, esc(st.text)));
+      box.appendChild(h('div', { class: 'eq-title' }, (i + 1) + '. ' + rich(st.title)));
+      box.appendChild(h('p', { class: 'small' }, rich(st.text)));
       if (st.tex) box.appendChild(texEl(st.tex));
       wrap.appendChild(box);
     });
     d.appendChild(wrap);
     d.appendChild(h('h4', null, 'What a test shows'));
-    d.appendChild(h('p', { class: 'small' }, esc(w.result)));
+    d.appendChild(h('p', { class: 'small' }, rich(w.result)));
     if (w.alternatives && w.alternatives.length) {
       d.appendChild(h('h4', null, 'Other options'));
       w.alternatives.forEach(function (a) {
-        d.appendChild(h('p', { class: 'small' }, '<b>' + esc(a.title) + '</b> <span class="m-stars" aria-label="' + a.stars + ' stars">' + starsStr(a.stars) + '</span><br>' + esc(a.text)));
+        d.appendChild(h('p', { class: 'small' }, '<b>' + esc(a.title) + '</b> <span class="m-stars" aria-label="' + a.stars + ' stars">' + starsStr(a.stars) + '</span><br>' + rich(a.text)));
       });
     }
     var row = h('div', { class: 'row' });
@@ -844,8 +854,8 @@
       var r = S.results && S.results[i];
       var status = r ? r.status : 'pending';
       var icon = status === 'pass' ? '✓' : status === 'fail' ? '✗' : '•';
-      var li = h('li', { class: status }, '<span class="st">' + icon + '</span><span>' + esc(o.label) +
-        (r && r.detail ? '<span class="detail">' + esc(r.detail) + '</span>' : '') + '</span>');
+      var li = h('li', { class: status }, '<span class="st">' + icon + '</span><span>' + rich(o.label) +
+        (r && r.detail ? '<span class="detail">' + rich(r.detail) + '</span>' : '') + '</span>');
       ul.appendChild(li);
     });
   }
@@ -865,8 +875,8 @@
     var type = isPipe ? 'pipe' : item.type;
     var title = isPipe ? 'Pipe' : editor.displayName(item);
     p.appendChild(h('h2', null, esc(title) + (item.locked ? ' <span class="badge">fixed</span>' : '')));
-    if (!isPipe) p.appendChild(h('p', { class: 'small muted' }, esc(C.CATALOG[type].desc)));
-    else p.appendChild(h('p', { class: 'small muted' }, 'Wall friction, fittings losses and compressibility are all included. Its gas volume counts toward the line capacitance. Give it a material to rate it: its ASME B31.8 design pressure, (2 S t / D) × F with E = T = 1, is then checked against the higher end pressure.'));
+    if (!isPipe) p.appendChild(h('p', { class: 'small muted' }, rich(C.CATALOG[type].desc)));
+    else p.appendChild(h('p', { class: 'small muted' }, rich('Wall friction, fittings losses and compressibility are all included. Its gas volume counts toward the line capacitance. Give it a material to rate it: its ASME B31.8 design pressure, $P=\\frac{2St}{D_o}\\,F\\,E\\,T$ with $E=T=1$, is then checked against the higher end pressure.')));
 
     if (!isPipe && !item.locked) {
       var nf = h('div', { class: 'field' });
@@ -885,7 +895,7 @@
       if (pd.rated && !C.isRated(Object.assign(C.defaults(type), item.params))) return;
       var f = h('div', { class: 'field' });
       var id = 'f_' + pd.key;
-      f.appendChild(h('label', { for: id }, esc(pd.label)));
+      f.appendChild(h('label', { for: id }, rich(pd.label)));
       var ctl = h('div', { class: 'ctl' });
       var val = item.params[pd.key] !== undefined ? item.params[pd.key] : pd.def;
       var inp;
@@ -916,14 +926,14 @@
     });
     if (type === 'valve' || type === 'regulator') {
       var Pv = Object.assign(C.defaults(type), item.params), eq = C.cvEquivalent(Pv.Cv, Pv.xT);
-      p.appendChild(h('p', { class: 'small muted' }, 'Same choked flow as an orifice with C<sub>d</sub>A = ' + fmt(eq.CdA, 4) + ' in² (Ø ' + fmt(eq.d, 3) +
-        ' in at C<sub>d</sub> 0.8), for air or nitrogen' + (type === 'regulator' ? ' at full open' : '') + '.'));
+      p.appendChild(h('p', { class: 'small muted' }, rich('Same choked flow as an orifice with $C_dA=' + fmt(eq.CdA, 4) + '\\ \\mathrm{in^2}$ (Ø ' + fmt(eq.d, 3) +
+        ' in at $C_d=0.8$), for air or nitrogen' + (type === 'regulator' ? ' at full open' : '') + '.')));
     }
     if (type === 'regulator') p.appendChild(h('p', { class: 'small muted' }, 'Rated flow is a data-sheet limit, not a flow limit: if the regulator passes more for 0.2 s while it is regulating, the mission fails.'));
     if (type === 'relief') {
       var Pr = Object.assign(C.defaults(type), item.params), re = C.reliefEquivalent(Pr.qr, Pr.set);
-      p.appendChild(h('p', { class: 'small muted' }, 'Rated in scfm of air at 10 % overpressure (' + fmt(1.1 * Pr.set, 1) + ' psia inlet, ASME VIII): a flow area C<sub>d</sub>A = ' + fmt(re.CdA, 4) +
-        ' in² (Ø ' + fmt(re.d, 3) + ' in at C<sub>d</sub> 0.8). If its inlet climbs above ' + fmt(1.1 * Pr.set, 1) + ' psia for 0.2 s, the flow is past its rating and the mission fails.'));
+      p.appendChild(h('p', { class: 'small muted' }, 'Rated in scfm of air at 10 % overpressure (' + fmt(1.1 * Pr.set, 1) + ' psia inlet, ASME VIII): a flow area ' + rich('$C_dA=' + fmt(re.CdA, 4) + '\\ \\mathrm{in^2}$') +
+        ' (Ø ' + fmt(re.d, 3) + ' in at ' + rich('$C_d=0.8$') + '). If its inlet climbs above ' + fmt(1.1 * Pr.set, 1) + ' psia for 0.2 s, the flow is past its rating and the mission fails.'));
     }
     if (!isPipe && item.params.failOpenAt !== undefined) {
       p.appendChild(h('p', { class: 'small', style: 'color:var(--warn)' }, 'Scripted fault: this regulator fails wide open at ' + item.params.failOpenAt + ' s.'));
@@ -986,9 +996,9 @@
   function typeset(el) {
     var src = el.getAttribute('data-tex');
     if (katexState === 'ready' && window.katex) {
-      try { window.katex.render(src, el, { throwOnError: false, displayMode: true, output: 'htmlAndMathml' }); return; } catch (e) { /* fall through */ }
+      try { window.katex.render(src, el, { throwOnError: false, displayMode: !el.hasAttribute('data-inline'), output: 'htmlAndMathml' }); return; } catch (e) { /* fall through */ }
     }
-    el.textContent = R.tex.toText(src);
+    el.textContent = el.hasAttribute('data-inline') ? R.tex.toText(src).replace(/\n/g, ' ') : R.tex.toText(src);
     if (katexState === 'idle') loadKatex();
   }
   function texEl(src, cls) { var d = h('div', { class: 'tex ' + (cls || ''), 'data-tex': src }); typeset(d); return d; }
@@ -997,7 +1007,7 @@
     var ul = h('ul', { class: 'srcs' });
     list.forEach(function (sx) {
       if (!sx) return;
-      ul.appendChild(h('li', null, esc(sx.text) + (sx.url ? ' <a href="' + esc(sx.url) + '" target="_blank" rel="noopener">Open source</a>' : '')));
+      ul.appendChild(h('li', null, rich(sx.text) + (sx.url ? ' <a href="' + esc(sx.url) + '" target="_blank" rel="noopener">Open source</a>' : '')));
     });
     return ul;
   }
@@ -1005,11 +1015,11 @@
     var wrap = h('div', { class: 'eqs' });
     blocks.forEach(function (b) {
       var box = h('div', { class: 'eq' });
-      box.appendChild(h('div', { class: 'eq-title' }, esc(b.title)));
+      box.appendChild(h('div', { class: 'eq-title' }, rich(b.title)));
       box.appendChild(texEl(b.tex));
       if (b.sub) box.appendChild(texEl(b.sub, 'sub'));
-      if (b.note) box.appendChild(h('p', { class: 'small muted' }, esc(b.note)));
-      if (b.lag) box.appendChild(h('p', { class: 'small lag' }, esc(b.lag)));
+      if (b.note) box.appendChild(h('p', { class: 'small muted' }, rich(b.note)));
+      if (b.lag) box.appendChild(h('p', { class: 'small lag' }, rich(b.lag)));
       var sl = srcList(b.src); if (sl) box.appendChild(sl);
       wrap.appendChild(box);
     });
@@ -1026,7 +1036,7 @@
     if (eqOpenPref()) d.open = true;
     d.appendChild(h('summary', null, 'Equations & sources'));
     d.appendChild(h('p', { class: 'small muted' }, 'Units: psia (psi for a difference, psig for gauge), °R, lbm, ft, in, s. ' +
-      'Flow in scfm at 14.696 psia and 60 °F (519.67 °R). g<sub>c</sub> = 32.174 lbm·ft/(lbf·s²). ' +
+      'Flow in scfm at 14.696 psia and 60 °F (519.67 °R). ' + rich('$g_c=32.174\\ \\mathrm{lbm\\,ft/(lbf\\,s^2)}$') + '. ' +
       'The second line under each equation puts in the numbers at the time on the timeline.'));
     d.appendChild(h('div', { id: 'eqBody' }));
     var defs = R.defaults(type);
@@ -1035,8 +1045,8 @@
       var ul = h('ul', { class: 'defaults' });
       defs.forEach(function (x) {
         var li = h('li', { class: 'def ' + x.check });
-        li.appendChild(h('div', { class: 'def-head' }, '<b>' + esc(x.name) + '</b> <span class="def-val">' + esc(x.value) + '</span> <span class="badge chk-' + x.check + '">' + esc(R.LABELS[x.check]) + '</span>'));
-        if (x.why) li.appendChild(h('p', { class: 'small' }, esc(x.why)));
+        li.appendChild(h('div', { class: 'def-head' }, '<b>' + rich(x.name) + '</b> <span class="def-val">' + rich(x.value) + '</span> <span class="badge chk-' + x.check + '">' + esc(R.LABELS[x.check]) + '</span>'));
+        if (x.why) li.appendChild(h('p', { class: 'small' }, rich(x.why)));
         var sl = srcList(x.sources); if (sl) li.appendChild(sl);
         ul.appendChild(li);
       });
@@ -1072,7 +1082,7 @@
       }
     }
     body.innerHTML = '';
-    body.appendChild(h('p', { class: 'small muted live-note' }, lv ? 'Numbers at t = ' + fmt(lv.t, 1) + ' s of the last test.' : 'Run a test to see the equations with your numbers.'));
+    body.appendChild(h('p', { class: 'small muted live-note' }, lv ? rich('Numbers at $t=' + fmt(lv.t, 1) + '\\ \\mathrm{s}$ of the last test.') : 'Run a test to see the equations with your numbers.'));
     body.appendChild(eqBlocks(blocks));
   }
 
@@ -1084,8 +1094,8 @@
     var ul = h('ul', { class: 'defaults' });
     info.rows.forEach(function (x) {
       var li = h('li', { class: 'def' });
-      li.appendChild(h('div', { class: 'def-head' }, '<b>' + esc(x.name) + '</b> <span class="def-val">' + esc(x.value) + '</span>' + (x.check ? ' <span class="badge chk-' + x.check + '">' + esc(R.LABELS[x.check]) + '</span>' : '')));
-      if (x.note) li.appendChild(h('p', { class: 'small lag' }, esc(x.note)));
+      li.appendChild(h('div', { class: 'def-head' }, '<b>' + rich(x.name) + '</b> <span class="def-val">' + rich(x.value) + '</span>' + (x.check ? ' <span class="badge chk-' + x.check + '">' + esc(R.LABELS[x.check]) + '</span>' : '')));
+      if (x.note) li.appendChild(h('p', { class: 'small lag' }, rich(x.note)));
       var sl = srcList(x.sources); if (sl) li.appendChild(sl);
       ul.appendChild(li);
     });

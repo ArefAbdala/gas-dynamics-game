@@ -10,6 +10,7 @@ const M = require('../src/missions.js');
 const C = require('../src/components.js');
 const R = require('../src/reference.js');
 const Codes = require('../src/codes.js');
+const { checkProse } = require('./prose.js');
 
 const mission = id => M.MISSIONS.find(m => m.id === id);
 const line = mission('code-line'), ptest = mission('pneumatic-test'), haul = mission('long-haul'), stest = mission('strength-test');
@@ -37,6 +38,8 @@ function wellFormed(v) {
   katex.renderToString(v.tex, { throwOnError: true, displayMode: true });
   const txt = R.tex.toText(v.tex);
   assert.ok(txt && !/[\\{}&]/.test(txt), `plain text: ${txt}`);
+  checkProse(v.rule + ' what', v.what); // any equation in the text is TeX
+  checkProse(v.rule + ' explain', v.explain);
 }
 
 test('the rules cite only the paragraphs the B31 study guide gives', () => {
@@ -193,7 +196,7 @@ test('B31.8 841.1.1 with Table 841.1.8-1: a pipe that holds the pressure at 250 
   assert.deepEqual(rulesOf(r), ['b31.8-design']);
   wellFormed(r.vs[0]);
   assert.ok(Math.abs(r.vs[0].limit - 0.9 * C.designPressure(Object.assign(C.defaults('pipe'), line(859.67).pipes[0].params))) < 1e-6);
-  assert.match(r.vs[0].explain, /T = 0\.9/);
+  assert.match(r.vs[0].explain, /\$T=0\.9/);
   assert.match(r.vs[0].tex, /\\times0\.9/);
 });
 

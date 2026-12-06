@@ -313,3 +313,6 @@ svg.preview .comp-label, svg.preview .comp-value, svg.preview .pipe-note { paint
 .codecheck .v-head { color: var(--warn); font-size: 14px; }
 .codecheck .v-when { margin-top: 2px; }
 .codecheck .tex { overflow-x: auto; font-size: 13px; }
+/* inline math inside prose ($...$ in the text) */
+.tex-i { white-space: nowrap; }
+.tex-i .katex { font-size: 1.08em; }
