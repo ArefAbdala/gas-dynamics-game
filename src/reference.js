@@ -307,22 +307,22 @@
       note: '$p_u$, $p_d$ upstream and downstream pressure (psia). $\\kappa$ is the effective isentropic exponent of the gas at the upstream state (1.40 for air at low pressure).',
       sub: lv ? al('r&=\\frac{' + n(psia(lv.pd)) + '}{' + n(psia(lv.pu)) + '}=' + n(r, 3), '\\kappa&=' + n(lv.kappa, 4) + ',\\quad r^*=' + n(rs, 3),
         '&\\Rightarrow\\ \\text{' + (r <= rs ? 'choked' : 'not choked') + '}') : null });
-    out.push({ title: 'Mass flow (compressible nozzle)', tex: '\\dot m=C_dA_{\\mathrm{eff}}\\,p_u\\sqrt{\\frac{g_c}{Z\\,R\\,T_u}}\\;\\psi(r,\\kappa)',
-      note: '$A$ in in², $p_u$ in psia, $R$ in ft·lbf/(lbm·°R), $T_u$ in °R, $g_c=32.174\\ \\mathrm{lbm\\,ft/(lbf\\,s^2)}$: $\\dot m$ in lbm/s. $Z$ is the real-gas compressibility upstream.' });
+    out.push({ title: 'Mass flow (compressible nozzle)', tex: al('\\dot m&=\\frac{C_dA_{\\mathrm{eff}}\\,p_t}{\\sqrt{T_t}}\\sqrt{\\frac{\\kappa\\,g_c}{Z\\,R}}', '&\\quad\\times M\\left(1+\\frac{\\kappa-1}{2}M^2\\right)^{-\\frac{\\kappa+1}{2(\\kappa-1)}}'),
+      note: '$M$ is the Mach number at the throat; $p_t$, $T_t$ the upstream total pressure and temperature (the gas upstream is at rest, so $p_t=p_u$, $T_t=T_u$). $A$ in in², $p_t$ in psia, $R$ in ft·lbf/(lbm·°R), $T_t$ in °R: $\\dot m$ in lbm/s. $g_c=32.174\\ \\mathrm{lbm\\,ft/(lbf\\,s^2)}$ converts pound-force to pound-mass because pressure is in psia and flow in lbm/s; it is not gravity, and in SI it is 1. $Z$ is the real-gas compressibility upstream.' });
     var Rg = Rus(gasId);
-    var mdotUS = null, ps = null;
+    var mdotUS = null, ps = null, Mt = null, kk = null;
     if (lv) {
-      ps = Flow.psi(Math.min(1, r), lv.kappa);
+      ps = Flow.psi(Math.min(1, r), lv.kappa); kk = lv.kappa;
+      Mt = r <= rs ? 1 : Math.sqrt(2 / (kk - 1) * (Math.pow(r, -(kk - 1) / kk) - 1));
       mdotUS = x * Cd * A * psia(lv.pu) * Math.sqrt(GC / (lv.Z * Rg * degR(lv.Tu))) * ps;
     }
-    out.push({ title: 'Flow function', tex: al('&\\text{choked, } r\\le r^*:',
-      '&\\psi=\\sqrt{\\kappa}\\left(\\frac{2}{\\kappa+1}\\right)^{\\frac{\\kappa+1}{2(\\kappa-1)}}',
+    out.push({ title: 'Flow function: throat Mach number', tex: al('&\\text{choked, } r\\le r^*:\\quad M=1',
       '&\\text{not choked, } r>r^*:',
-      '&\\psi=\\sqrt{\\frac{2\\kappa}{\\kappa-1}\\left(r^{2/\\kappa}-r^{\\frac{\\kappa+1}{\\kappa}}\\right)}'),
-      note: 'Isentropic flow of a perfect gas through a converging nozzle. Very close to zero pressure difference the solver uses a smooth linear blend so flow can reverse cleanly.', src: [cite('shapiro')],
-      sub: lv ? al('\\psi&=' + n(ps, 4),
-        '\\dot m&=' + n(x * Cd * A, 4) + '\\times' + n(psia(lv.pu)),
-        '&\\quad\\times\\sqrt{\\frac{32.174}{' + n(lv.Z, 4) + '\\times' + n(Rg, 4) + '\\times' + n(degR(lv.Tu)) + '}}\\times' + n(ps, 4),
+      '&M=\\sqrt{\\frac{2}{\\kappa-1}\\left(r^{-\\frac{\\kappa-1}{\\kappa}}-1\\right)}'),
+      note: 'Isentropic flow of a perfect gas through a converging nozzle: the throat pressure is $p_d$ until it chokes at $M=1$. Very close to zero pressure difference the solver uses a smooth linear blend so flow can reverse cleanly.', src: [cite('shapiro')],
+      sub: lv ? al('M&=' + n(Mt, 4),
+        '\\dot m&=\\frac{' + n(x * Cd * A, 4) + '\\times' + n(psia(lv.pu)) + '}{\\sqrt{' + n(degR(lv.Tu)) + '}}',
+        '&\\quad\\times\\sqrt{\\frac{' + n(kk, 4) + '\\times32.174}{' + n(lv.Z, 4) + '\\times' + n(Rg, 4) + '}}\\times' + n(ps / Math.sqrt(kk), 4),
         '&=' + n(mdotUS, 4) + u('lbm/s'),
         '&\\text{solver, this step: }' + n(lbms(Math.abs(lv.mdot)), 4) + u('lbm/s')) : null,
       lag: lv && mdotUS > 0 && Math.abs(lbms(Math.abs(lv.mdot)) / mdotUS - 1) > 0.05 ?
