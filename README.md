@@ -22,8 +22,8 @@ at 10 % overpressure**, the way they are bought. The solver works in SI internal
 `src/units.js` converts at the edges.
 
 Older saved designs convert once when they load: bar / °C to psia / °R, then mm to inches,
-µm roughness to inches, litres to ft³, a valve's or regulator's port diameter and C_d to the
-Cv with the same choked flow (at x_T 0.72), and a relief valve's bore to the capacity in scfm
+µm roughness to inches, litres to ft³, a valve's or regulator's port diameter and $C_d$ to the
+Cv with the same choked flow (at $x_T = 0.72$), and a relief valve's bore to the capacity in scfm
 of air that bore passes at 10 % over its set pressure. A converted design is marked
 (`sizes: 'in-ft3'`) and is never converted twice.
 
@@ -53,8 +53,8 @@ quotes from a test run matches the solver.
 ## Equations & sources
 
 Every part's Inspector has an **Equations & sources** dropdown. It shows the equations the
-solver uses for that part, written in psia, °R, lbm, ft and scfm with g<sub>c</sub> =
-32.174 lbm·ft/(lbf·s²), and a second line with the numbers from the moment selected on the
+solver uses for that part, written in psia, °R, lbm, ft and scfm with
+$g_c = 32.174\ \mathrm{lbm\,ft/(lbf\,s^2)}$, and a second line with the numbers from the moment selected on the
 timeline. Under it, every value the game fills in (surface roughness, discharge
 coefficients, heat transfer coefficient, droop, design factor and the hidden model
 constants) says where it comes from and why, marked as checked against a source, a
@@ -65,9 +65,18 @@ stacked lines so it fits the roughly 300 px panel on a phone without sideways sc
 (every static and live equation was typeset and measured at that width; the widest is
 about 270 px). If the vendored copy can't be fetched, the same KaTeX version is tried from
 jsDelivr, and until one loads each equation shows as plain readable text
-(ṁ/C_dA = p₀√(g_c/(Z R T₀)) ψ*(κ)) rather than TeX source. The Pages workflow must copy
+(`ṁ/(C_d A) = p₀ √(g_c/(Z R T₀)) ψ*(κ)`) rather than TeX source. The Pages workflow must copy
 `vendor/` into the site; `tests/deploy.test.js` checks that. The text lives in
 `src/reference.js`.
+
+Equations inside prose are TeX too. Any text the player reads (mission briefs, the physics,
+hints, suggested solutions, Inspector notes and field labels, code-check warnings) writes each
+equation or math symbol between `$...$`, for example `'so $Y=2/3$ and $x$ is held at
+$F_\\gamma x_T$'` in a JS string. `rich()` in `src/app.js` typesets each piece inline with
+KaTeX, and `R.tex.inline()` gives the same plain-text reading as the display equations
+until KaTeX loads. `tests/latex.test.js` (and the code-check tests) fail on any relation,
+Greek letter, subscript, power or `r*` left outside `$...$`, and on any piece that does not
+typeset.
 
 ## Working gases
 
@@ -87,9 +96,9 @@ Air, nitrogen, oxygen, helium and hydrogen.
 | K-bottle rack | A finite supply: n size 200 (K) cylinders on one header, treated as one volume of n × 1.55 ft³ with mass and energy balances, so the rack's pressure and temperature fall as it blows down. Its gas is counted in scf from the real-gas density at its pressure and temperature (see below) |
 | Tank | Control volume (volume in ft³) with mass and energy balances; optional natural-convection wall heat transfer; pressure rating checked every step |
 | Tee | Small control volume joining up to four lines |
-| Pipe | Isothermal compressible pipe equation `p₁² − p₂² = G² Z R T (fL/D + K + 1 + 2 ln(p₁/p₂))` with friction choking; Darcy *f* from 64/Re or Haaland; half the pipe volume is lumped at each end. Optionally rated: give it a line-pipe grade, wall thickness and location class and its ASME B31.8 design pressure is checked every step (see below). A Pipe part can also trade heat with its steel wall, held at ambient (h = 20 W/(m²·K) over the inner wall area); that is off by default, which leaves it adiabatic |
-| Orifice | Isentropic nozzle flow through `C_d A`, choked or unchoked. The isentropic exponent is fitted so the choked flux equals the one obtained by integrating the real-gas isentrope (in the spirit of ISO 9300's real-gas C*) |
-| Valve | Sized by Cv with the ISA-75.01.01 / IEC 60534-2-1 compressible equation `W = N6 Cv Y √(x p₁ ρ₁)`, `Y = 1 − x/(3 F_γ x_T)`, choked at `x = F_γ x_T`; x_T defaults to 0.72 (globe, IEC 60534-2-1 Table 2). Its opening ramps open or closed at a set time over a stroke time. The Inspector shows the orifice area with the same choked flow |
+| Pipe | Isothermal compressible pipe equation $p_1^2 - p_2^2 = \frac{G^2 Z R T}{g_c}\left(f\frac{L}{D} + K + 1 + 2\ln\frac{p_1}{p_2}\right)$ with friction choking; Darcy $f$ from $64/Re$ or Haaland; half the pipe volume is lumped at each end. Optionally rated: give it a line-pipe grade, wall thickness and location class and its ASME B31.8 design pressure is checked every step (see below). A Pipe part can also trade heat with its steel wall, held at ambient ($h = 20\ \mathrm{W/(m^2\,K)}$ over the inner wall area); that is off by default, which leaves it adiabatic |
+| Orifice | Isentropic nozzle flow through $C_d A$, choked or unchoked. The isentropic exponent is fitted so the choked flux equals the one obtained by integrating the real-gas isentrope (in the spirit of ISO 9300's real-gas $C^*$) |
+| Valve | Sized by Cv with the ISA-75.01.01 / IEC 60534-2-1 compressible equation $W = N_6 C_v Y \sqrt{x\,p_1 \rho_1}$, $Y = 1 - \frac{x}{3 F_\gamma x_T}$, choked at $x = F_\gamma x_T$; $x_T$ defaults to 0.72 (globe, IEC 60534-2-1 Table 2). Its opening ramps open or closed at a set time over a stroke time. The Inspector shows the orifice area with the same choked flow |
 | Regulator | Proportional (droop) regulator sensing its outlet pressure, with the same Cv flow model as a valve; scripted fail-open available to missions. It has a rated flow in scfm: passing more than that for 0.2 s while it regulates fails the mission (a scripted failure does not count) |
 | Relief valve | Opens at the set pressure, full lift at 10 % overpressure. Sized by its rated relieving capacity in scfm of air at 10 % overpressure (ASME Section VIII basis), which sets the flow area that passes exactly that much air from 1.1 × set at 60 °F; the same area serves every gas. An inlet held above 1.1 × set for 0.2 s means the flow is past its capacity and fails the mission |
 | Check valve | Forward flow only, once the pressure difference passes its cracking pressure in psi (default 5 psi, a standard poppet spring per the Swagelok check valve catalog) |
@@ -106,14 +115,14 @@ $$
 m = \rho(p, T)\,n\,V_w, \qquad V_s = \frac{m}{\rho_s}
 $$
 
-with ρ from the Peng–Robinson model, so compressibility is included: one bottle holds about
-235 scf of nitrogen but only 220 scf of helium (Z ≈ 1.07). Standard cubic feet use the same
+with $\rho$ from the Peng–Robinson model, so compressibility is included: one bottle holds about
+235 scf of nitrogen but only 220 scf of helium ($Z \approx 1.07$). Standard cubic feet use the same
 14.696 psia and 60 °F base as scfm, which is also how 49 CFR 171.8 defines an scf.
 
 Not all of it is usable. The first regulator, orifice or open valve on each line out of the
 rack sets the lowest rack pressure that still supplies the system: a regulator needs enough
-inlet pressure to pass its present flow wide open with its outlet still at set × (1 − droop);
-a choked orifice or valve needs p_out / r* to stay choked. The line loss from the rack to that
+inlet pressure to pass its present flow wide open with its outlet still at $p_{set}(1 - \delta)$;
+a choked orifice or valve needs $p_{out}/r^*$ to stay choked. The line loss from the rack to that
 part is added, and the gas below the highest of these pressures, at the rack's present
 (cold) temperature, stays in the bottles. The rack's Inspector shows the gas at start, left,
 used and still usable in scf and lbm, the pressure needed at the rack and which part sets it.
@@ -137,7 +146,7 @@ instruments, so each target line on the chart names the instrument it reads.
 
 | Instrument | Reads |
 |---|---|
-| PT | Node pressure; on a pipe, the mid-length pressure from the isothermal profile √((p₁² + p₂²)/2) |
+| PT | Node pressure; on a pipe, the mid-length pressure from the isothermal profile $\sqrt{(p_1^2 + p_2^2)/2}$ |
 | TC | Node temperature; on a pipe, the gas entering it |
 | FM | Mass flow through a pipe or device, out of a supply, into a vent, or net into a tank |
 
@@ -146,14 +155,14 @@ instruments, so each target line on the chart names the instrument it reads.
 Each time step (backward Euler):
 
 1. Node pressures are solved implicitly with Newton–Raphson:
-   `C_i (P_i − p_i)/Δt = Σ ṁ_in`, with `C_i = V_i (∂ρ/∂p)_T` from the EOS.
-   Flow laws are made C¹-smooth near zero pressure difference and at valve-lift limits
+   $C_i (P_i - p_i)/\Delta t = \sum \dot m_{in}$, with $C_i = V_i (\partial\rho/\partial p)_T$ from the EOS.
+   Flow laws are made $C^1$-smooth near zero pressure difference and at valve-lift limits
    so Newton converges through flow reversal.
 2. Mass is updated exactly from the converged flows.
-3. Energy `d(mu)/dt = Σ ṁ_in h_in − ṁ_out h + Q` is solved implicitly for each node's
+3. Energy $d(mu)/dt = \sum \dot m_{in} h_{in} - \dot m_{out} h + \dot Q$ is solved implicitly for each node's
    enthalpy, so throttling is isenthalpic and real-gas Joule–Thomson heating or cooling
    appears naturally (nitrogen cools across a regulator; hydrogen warms).
-4. Temperature and pressure are recovered from (ρ, u) through the EOS.
+4. Temperature and pressure are recovered from $(\rho, u)$ through the EOS.
 
 The step size adapts to keep tank pressure changes per step small and lands exactly on
 valve and failure events.
@@ -204,11 +213,11 @@ cost up top; each mission's **Stars** list gives the cost each star needs. Progr
 A pipe with a material is rated by the B31.8 steel pipe design formula
 
 $$
-P = \frac{2\,S\,t}{D}\,F\,E\,T
+P = \frac{2\,S\,t}{D_o}\,F\,E\,T
 $$
 
 with $S$ the specified minimum yield strength of the grade (API 5L Grade B to X70), $t$ the wall
-thickness, $D$ the outside diameter (inner diameter + $2t$) and $F$ the design factor of the
+thickness, $D_o$ the outside diameter (inner diameter $+\ 2t$) and $F$ the design factor of the
 location class (0.80, 0.72, 0.60, 0.50, 0.40). The game takes $E = 1$ (seamless). $T$ is 1 for
 gas at or below 250 °F. When gas from a hotter supply or heat exchanger outlet flows into the pipe,
 $T$ follows Table 841.1.8-1 (0.967 at 300 °F, 0.933 at 350 °F, 0.900 at 400 °F, 0.867 at 450 °F,
@@ -229,7 +238,7 @@ paragraph the study guide gives:
 
 | Code and paragraph | What is checked | When it is logged |
 |---|---|---|
-| B31.8 para. 841.1.1 | A rated pipe never goes above its design pressure $P = \frac{2St}{D}FET$ (gauge pressure at its higher end) | The time step it first goes over |
+| B31.8 para. 841.1.1 | A rated pipe never goes above its design pressure $P = \frac{2St}{D_o}FET$ (gauge pressure at its higher end) | The time step it first goes over |
 | B31.8 Table 841.1.8-1 | No gas from a source above 450 °F (909.67 °R), the end of the table, flows into a rated pipe. Between 250 and 450 °F the pipe is derated by $T$ instead (see Pipe rating). The source is a supply or a heat exchanger outlet; its gas is followed through pipes, tees, tanks and valves (a check valve only forward) up to the next heat exchanger | The time step gas from it first flows through the pipe |
 | B31.3 para. 345.5.4 | A pneumatic leak test stays at or below 1.33 × the design pressure | The time step it first goes over |
 | B31.3 para. 345.5.4 | During the hold, a pneumatic leak test stays at or above 1.1 × the design pressure | The time step it first falls below |
@@ -279,8 +288,8 @@ The rules and the warning text live in `src/codes.js`; the network logs the viol
 npm test          # Node ≥ 18, no install needed
 ```
 
-* Ideal-gas limits (cp, γ, R) and NIST densities for H₂ (350/700 bar), He, N₂ and O₂.
-* EOS round trips: p(T, ρ(p, T)) and T(ρ, u).
+* Ideal-gas limits ($c_p$, $\gamma$, $R$) and NIST densities for H₂ (350/700 bar), He, N₂ and O₂.
+* EOS round trips: $p(T, \rho(p, T))$ and $T(\rho, u)$.
 * Joule–Thomson sign and size for N₂ and H₂.
 * Isentropic tables (critical ratio 0.5283, flow function 0.6847) and the real-gas C*.
 * Moody-chart friction factors; incompressible Darcy–Weisbach and Hagen–Poiseuille limits;
@@ -296,19 +305,19 @@ npm test          # Node ≥ 18, no install needed
 * Regulator holding its set pressure while a bottle blows down.
 * K-bottle rack (`tests/rack.test.js`): one bottle holds 235 scf of N₂ and 220 scf of He from the
   real-gas density; the mass a rack loses equals the integrated outflow; the usable-gas cut-off of
-  a choked orifice is p_out / r* plus the line loss; Pressurant with two bottles logs the regulator
+  a choked orifice is $p_{out}/r^*$ plus the line loss; Pressurant with two bottles logs the regulator
   wide open near 198 s and fails, three do not; Purge Cart with three bottles goes wide open before
   the 15 minutes are up and fails, four pass; an orifice is logged unchoked once, and the
   stays-choked objective fails with the time; the rack's live equations show its inventory and
   dropout events; a rack saved in the old units is restored.
 * Every mission's reference design earns 3 stars and its starting diagram does not pass.
 * Cv, ratings and saved sizes (`tests/cv.test.js`): Cv flow matches ISA-75.01 worked by hand in
-  US units, unchoked and choked (Y = 2/3 past F_γ x_T); one Cv is a 0.0307 in² nozzle; a relief
+  US units, unchoked and choked ($Y = 2/3$ past $F_\gamma x_T$); one Cv is a 0.0307 in² nozzle; a relief
   rated Q scfm passes Q scfm of air at 110 % of set; a regulator past its rated flow and a relief
   inlet above 110 % of set are each logged once and fail the ratings objective; a design saved in
   mm and litres converts to inches, ft³, Cv and rated capacity, and never twice.
 * B31.8 design pressure reproduces the study guide's worked example (NPS 24, X60, 0.375 in., Class 2:
-  1,125 psig) within 0.5 %, and the allowed buildup follows para. 845.4.1 for F = 0.50, 0.72 and
+  1,125 psig) within 0.5 %, and the allowed buildup follows para. 845.4.1 for $F$ = 0.50, 0.72 and
   0.80. In Code Line, the station regulator left at 1145 psia fails the Class 3 rating, a set point
   below the limit with no protection fails once the regulator fails open at 240 s, the reference
   relief valve passes at 3 stars, and a monitor regulator or relaying the Class 3 section passes at 2.
@@ -326,7 +335,7 @@ npm test          # Node ≥ 18, no install needed
   margin becomes 50 psi above a 500 psig test, and a relief on the regulator inlet is not counted;
   in Code Line a set point below the limit with no relief breaks B31.8 para. 845.4.1 after the
   regulator fails, while the relief valve and a monitor regulator stay inside it; gas at 300 °F
-  derates a rated pipe by T = 0.967 without a violation, gas at 950 °R (above 450 °F) is a
+  derates a rated pipe by $T = 0.967$ without a violation, gas at 950 °R (above 450 °F) is a
   violation and 909.67 °R is not, a pipe that holds its pressure at 250 °F breaks its derated
   rating at 400 °F, a heat exchanger at 600 °R between a 950 °R supply and the pipe clears it while
   one at 940 °R does not, and behind a closed valve it is logged only when the valve opens; in
@@ -361,7 +370,7 @@ flowchart LR
 
 The repository started as **Mach Lab: a compressible-flow puzzle game**. Each level was
 solved by a quasi-one-dimensional Euler solver (finite volume, HLLC, MUSCL with the van
-Albada limiter, SSP-RK2) for a calorically perfect gas with γ = 1.4 in non-dimensional
+Albada limiter, SSP-RK2) for a calorically perfect gas with $\gamma = 1.4$ in non-dimensional
 units, checked against exact theory (isentropic relations, area–Mach, normal shocks and an
 exact Riemann solver). Players tuned back pressures, throat and exit areas and burst
 pressures across six levels (Gentle Breeze, Choke Point, Shock Placement, Perfect
@@ -374,7 +383,7 @@ still in main's history at commit `ba5a9e7` (`git show ba5a9e7:src/solver.js`).
 PR #3 rebuilt the game as **Manifold**: a piping-diagram editor, a real-gas transient
 network solver (Peng–Robinson, backward Euler with Newton–Raphson) and seven missions,
 First Flow through Hydrogen Fueling. It worked in bar, °C, mm and litres, and valves and
-regulators were orifices sized by port diameter and C_d. Everything since has grown from
+regulators were orifices sized by port diameter and $C_d$. Everything since has grown from
 that version.
 
 ### Pull requests
