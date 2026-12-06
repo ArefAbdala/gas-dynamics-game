@@ -84,10 +84,12 @@
 
   function stepFlux(c, label) {
     return { title: label || 'Choked flow per unit area',
-      text: 'With the downstream pressure below $r^*=' + fmt(c.rc, 3) + '$ of the upstream pressure, the flow is choked and set by the upstream state alone. $\\kappa=' + fmt(c.k, 4) + '$ and $Z=' + fmt(c.Z, 4) + '$ come from the gas model.',
-      tex: al('\\frac{\\dot m}{C_dA}&=p_0\\sqrt{\\frac{g_c}{Z R T_0}}\\;\\psi^*(\\kappa)',
-        '&=' + n(c.p) + '\\sqrt{\\frac{32.174}{' + n(c.Z, 4) + '\\times' + n(c.R, 4) + '\\times' + n(c.T) + '}}',
-        '&\\quad\\times' + n(c.ps, 4),
+      text: 'With the downstream pressure below $r^*=' + fmt(c.rc, 3) + '$ of the upstream pressure, the throat is at $M=1$ and the flow is set by the upstream total state alone. $\\kappa=' + fmt(c.k, 4) + '$ and $Z=' + fmt(c.Z, 4) + '$ come from the gas model.',
+      tex: al('\\frac{\\dot m}{C_dA}&=\\frac{p_t}{\\sqrt{T_t}}\\sqrt{\\frac{\\kappa\\,g_c}{Z R}}',
+        '&\\quad\\times M\\left(1+\\frac{\\kappa-1}{2}M^2\\right)^{-\\frac{\\kappa+1}{2(\\kappa-1)}}',
+        '&\\quad\\text{at } M=1',
+        '&=\\frac{' + n(c.p) + '}{\\sqrt{' + n(c.T) + '}}\\sqrt{\\frac{' + n(c.k, 4) + '\\times32.174}{' + n(c.Z, 4) + '\\times' + n(c.R, 4) + '}}',
+        '&\\quad\\times' + n(c.ps / Math.sqrt(c.k), 4),
         '&=' + n(c.flux, 4) + u('lbm/(s in^2)')) };
   }
 
