@@ -30,6 +30,16 @@
         <button id="runBtn" class="primary">▶ Run test</button>
         <button id="stopBtn" disabled>■ Stop</button>
         <button id="clearAllBtn" class="danger" title="Remove every part and pipe you placed" aria-label="Delete all parts and pipes you placed">🗑 Delete all</button>
+        <details class="file-menu" id="fileMenu">
+          <summary>File</summary>
+          <div class="file-items" role="menu">
+            <button id="shareBtn" role="menuitem">Copy share link</button>
+            <button id="exportBtn" role="menuitem">Download design (.json)</button>
+            <button id="importBtn" role="menuitem">Open design (.json)</button>
+            <button id="csvBtn" role="menuitem">Download results (.csv)</button>
+          </div>
+        </details>
+        <input type="file" id="importFile" accept=".json,application/json" hidden>
         <label class="inline">Speed
           <select id="speed">
             <option value="1">1×</option>
@@ -119,6 +129,7 @@
   <script src="src/codes.js"></script>
   <script src="src/missions.js"></script>
   <script src="src/solutions.js"></script>
+  <script src="src/share.js"></script>
   <script src="src/editor.js"></script>
   <script src="src/app.js"></script>
 </body>
