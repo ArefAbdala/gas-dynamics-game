@@ -26,6 +26,7 @@
   var Flow = isNode ? require('./flow.js') : root.GSFlow;
   var Comp = isNode ? require('./components.js') : root.GSComponents;
   var U = isNode ? require('./units.js') : root.GSUnits;
+  var B31 = isNode ? require('./b31-data.js') : root.GSB31;
 
   var BAR = 1e5, K0 = 273.15, PSI = U.PSI; // part parameters are in psia / psi and degR
   function rk(TR) { return TR / 1.8; }
@@ -33,7 +34,9 @@
   // B31.8 Table 841.1.8-1: the temperature derating factor T is 1.000 at 250 degF and
   // below and falls to 0.867 at 450 degF, where the table ends. A rated pipe fed by gas
   // above 250 degF is derated by T; above 450 degF it is outside the table.
-  var T_B318 = rk(250 + 459.67), T_B318_MAX = rk(450 + 459.67);
+  var T_DEGF = B31.b31_8.temperature_factor_T.degF;
+  var T_B318 = rk(T_DEGF[0] + 459.67), T_B318_MAX = rk(T_DEGF[T_DEGF.length - 1] + 459.67);
+  var RELIEF = B31.b31_3.relief_set;
   var H_NATURAL = 20;              // W/(m^2 K) wall heat transfer coefficient
 
   var IN = 0.0254;                 // m per inch: part diameters are in inches
@@ -633,7 +636,7 @@
       if (cd === 'b31.8' && t >= ct.to - 1e-9 && ct.maop === undefined && ct.holdMin < Infinity) ct.maop = Math.min(ct.holdMin / ct.lo, ct.design);
       if (cd === 'b31.3' && t >= ct.to - 1e-9 && !self.flagged['test:relief'] && ct.holdMax > -Infinity) {
         self.flagged['test:relief'] = true;
-        var tp = ct.holdMax, lim = tp + Math.min(50 * PSI, 0.1 * tp);
+        var tp = ct.holdMax, lim = tp + Math.min(RELIEF.margin_psi * PSI, RELIEF.margin_fraction_of_tp * tp);
         ct.tp = tp; ct.reliefMax = lim;
         ct.devices.forEach(function (d) {
           if (d.set > lim) self.events.push({ t: t, comp: d.id, kind: 'code', rule: 'b31.3-relief-set', value: d.set, limit: lim, tp: tp, device: d.type,

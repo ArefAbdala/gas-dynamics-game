@@ -25,6 +25,7 @@
   var U = isNode ? require('./units.js') : root.GSUnits;
   var Comp = isNode ? require('./components.js') : root.GSComponents;
   var R = isNode ? require('./reference.js') : root.GSRef;
+  var B31 = isNode ? require('./b31-data.js') : root.GSB31;
   var al = R.tex.al, n = R.tex.n, u = R.tex.u;
 
   var RULES = {
@@ -120,7 +121,7 @@
           'so no hotter gas may be fed into a rated pipe. Bring the source down to 450 °F or less, or put a heat exchanger between it and the pipe.';
         w.tex = al('T&=0.867\\ \\text{at}\\ T_g=909.67\\,{}^{\\circ}\\mathrm{R}', 'T_g&=' + n(Tp) + '\\,{}^{\\circ}\\mathrm{R}', '&=909.67+' + n(dT, 3) + '\\,{}^{\\circ}\\mathrm{R}');
       } else if (e.rule === 'b31.3-relief-set') {
-        var tpG = psi(e.tp), add = Math.min(50, 0.1 * tpG), limR = psi(e.limit), setG = psi(e.value), ovR = setG - limR, disc = e.device === 'burst';
+        var tpG = psi(e.tp), add = Math.min(B31.b31_3.relief_set.margin_psi, B31.b31_3.relief_set.margin_fraction_of_tp * tpG), limR = psi(e.limit), setG = psi(e.value), ovR = setG - limR, disc = e.device === 'burst';
         var tName = nameOf(design, net.codeTest.c), atmR = U.P_ATM_PSIA;
         w.limit = limR; w.peak = setG; w.over = ovR; w.unit = 'psig';
         w.what = w.name + (disc ? ' ruptures at ' + f(setG) + ' psid' : ' is set at ' + f(setG) + ' psig (' + f(setG + atmR) + ' psia)') + ', but ' + tName + ' was tested at ' +
