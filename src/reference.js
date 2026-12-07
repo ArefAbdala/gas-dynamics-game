@@ -426,8 +426,7 @@
 
   function pipeBlocks(P, lv, gasId) {
     var out = [], Rg = Rus(gasId);
-    var Dft = P.D / 12, Lft = P.L, epsD = P.eps / P.D;
-    var LftV = Lft / 0.3048;
+    var Dft = P.D / 12, LftV = P.L, epsD = P.eps / P.D; // the length is in ft
     var Aft = Math.PI / 4 * Dft * Dft;
     var m = lv ? lbms(Math.abs(lv.mdot)) : null, G = lv ? m / Aft : null;
     var mu = lv ? lv.mu / U.LBM * U.FT : null; // lbm/(ft s)

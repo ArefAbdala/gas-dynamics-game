@@ -72,7 +72,7 @@ for (const m of M.MISSIONS) {
       const it = list.find(x => x.kind === 'pipe' && x.id === p.id);
       assert.ok(it, `pipe ${p.id} listed`);
       const P = Object.assign(C.defaults('pipe'), p.params);
-      assert.ok(it.text.includes('Length ' + v(P.L) + ' m') && it.text.includes('Inner diameter ' + v(P.D) + ' in'), it.text);
+      assert.ok(it.text.includes('Length ' + v(P.L) + ' ft') && it.text.includes('Inner diameter ' + v(P.D) + ' in'), it.text);
     }
     for (const c of s.components) {
       const it = list.find(x => x.kind === 'part' && x.id === c.id);

@@ -214,7 +214,7 @@
           { title: 'Gas the purge needs', text: Q + ' scfm for ' + (m.duration / 60) + ' minutes.',
             tex: al('V_s&=' + Q + '\\times' + (m.duration / 60) + '=' + n(Q * m.duration / 60) + u('scf'), 'm&=' + n(need, 4) + u('lbm')) },
           stepBottle('n2', rk, b0),
-          { title: 'Keep the nozzle choked', text: 'The enclosure holds ' + pBack + ' psia, and the 33 ft (10 m) purge line adds its own loss, so the nozzle outlet sits a few psi higher. To stay choked the nozzle inlet must be above $p_{out}/r^*$. Setting the regulator at ' + rg.set + ' psia puts about ' + pNoz + ' psia on the nozzle, about twice what it needs.',
+          { title: 'Keep the nozzle choked', text: 'The enclosure holds ' + pBack + ' psia, and the 33 ft purge line adds its own loss, so the nozzle outlet sits a few psi higher. To stay choked the nozzle inlet must be above $p_{out}/r^*$. Setting the regulator at ' + rg.set + ' psia puts about ' + pNoz + ' psia on the nozzle, about twice what it needs.',
             tex: al('p_{in}&>\\frac{p_{out}}{r^*}=\\frac{' + n(pBack, 3) + '+\\Delta p_{line}}{' + n(rcN.rc, 3) + '}', '&>' + n(pBack / rcN.rc, 3) + u('psia') + '+\\frac{\\Delta p_{line}}{r^*}') },
           stepFlux(c, 'Nozzle flux at ' + pNoz + ' psia'), bb.step,
           { title: 'Gas the regulator cannot use', text: 'Per bottle: wide open, the Cv ' + rg.Cv + ' regulator needs about ' + fmt(pIn, 3) + ' psia at its inlet to pass ' + Q + ' scfm with its outlet at ' + fmt(pOut, 3) + ' psia. That gas stays in the bottles, and the rack is cold by then: a test ends near ' + Tc + ' °R.',
@@ -235,7 +235,7 @@
       var pr = rv.set * 1.1, cu = choke('n2', pr, 528), md = cu.flux * use.Cd * area(use.d), CdA = (mf - md) / cu.flux;
       var qAir = Comp.reliefCapacity(CdA * 0.0254 * 0.0254, rv.set), ca = choke('air', pr, 519.67);
       return {
-        summary: 'A relief valve rated ' + rv.qr + ' scfm of air, set at ' + rv.set + ' psia, on the vessel\'s top port, venting to atmosphere. Its lines matter: ' + p1.L + ' m of ' + p1.D + ' in bore from the vessel to the valve and ' + p2.L + ' m of ' + p2.D + ' in bore from the valve to the vent. On the default 0.3 in pipes the valve cannot pass its rated flow, and the vessel goes past 150 psia.',
+        summary: 'A relief valve rated ' + rv.qr + ' scfm of air, set at ' + rv.set + ' psia, on the vessel\'s top port, venting to atmosphere. Its lines matter: ' + p1.L + ' ft of ' + p1.D + ' in bore from the vessel to the valve and ' + p2.L + ' ft of ' + p2.D + ' in bore from the valve to the vent. On the default 0.3 in pipes the valve cannot pass its rated flow, and the vessel goes past 150 psia.',
         steps: [
           { title: 'Worst case: the regulator fails open', text: 'Wide open, the regulator (Cv ' + reg.Cv + ', $x_T=' + reg.xT + '$) is choked from the 600 psia supply, so $Y=2/3$ and $x$ is held at $F_\\gamma x_T$.',
             tex: al.apply(null, cf.tex.concat(['&=' + n(lbmToScfm('n2', mf), 3) + u('scfm')])) },
@@ -260,7 +260,7 @@
       }
       var Dsm = 0.5, a = at(Dref), s = at(Dsm);
       return {
-        summary: 'Open the existing 80 m line up from 0.25 in to ' + Dref + ' in bore. Nothing else is needed.',
+        summary: 'Open the existing 260 ft line up from 0.25 in to ' + Dref + ' in bore. Nothing else is needed.',
         steps: [
           { title: 'What the tool draws', text: 'At 100 psia the tool (' + tool.d + ' in, $C_d=' + tool.Cd + '$) is choked.',
             tex: al('\\dot m&=' + n(tool.Cd, 2) + '\\times' + n(area(tool.d), 4) + '\\times' + n(c.flux, 4), '&=' + n(mt, 4) + u('lbm/s') + '=' + n(lbmToScfm('air', mt), 3) + u('scfm')) },
@@ -294,7 +294,7 @@
           edit: function (d) {
             d.components = d.components.filter(function (x) { return x.id !== 'hx'; });
             d.pipes = d.pipes.filter(function (x) { return x.id !== 'p1' && x.id !== 'p2'; });
-            d.pipes.push({ id: 'p1', a: { c: 'disp', p: 'out' }, b: { c: 'o1', p: 'in' }, params: { L: 1, D: 0.25 } });
+            d.pipes.push({ id: 'p1', a: { c: 'disp', p: 'out' }, b: { c: 'o1', p: 'in' }, params: { L: 3, D: 0.25 } });
           } }],
         checks: [{ probe: { id: 'TC-1', qty: 'T' }, at: 'max', approx: 617, tol: 0.01 }, { probe: { id: 'PT-1', qty: 'p' }, at: 'max', approx: 6248, tol: 0.01 },
           { probe: { id: 'PT-1', qty: 'p' }, at: 'reach', value: 4800, approx: 128, tol: 0.03 }],
@@ -327,11 +327,11 @@
             d.components = d.components.filter(function (c) { return c.id !== 'rv' && c.id !== 'v1'; });
             d.pipes = d.pipes.filter(function (p) { return p.id !== 'p1' && p.id !== 'p2' && p.id !== 'p3'; });
             d.components.push({ id: 'mon', type: 'regulator', x: 265, y: 240, params: { set: 945, Cv: 20, xT: 0.72, droop: 5, qr: 10000 } });
-            d.pipes.push({ id: 'p1', a: { c: 'sreg', p: 'out' }, b: { c: 'mon', p: 'in' }, params: { L: 1, D: 2 } },
-              { id: 'p2', a: { c: 'mon', p: 'out' }, b: { c: 'hdr', p: 'w' }, params: { L: 1, D: 2 } });
+            d.pipes.push({ id: 'p1', a: { c: 'sreg', p: 'out' }, b: { c: 'mon', p: 'in' }, params: { L: 3, D: 2 } },
+              { id: 'p2', a: { c: 'mon', p: 'out' }, b: { c: 'hdr', p: 'w' }, params: { L: 3, D: 2 } });
           } },
         { title: 'Relay the Class 3 section, 0.157 in wall', stars: 2,
-          text: 'A 0.157 in wall raises its design pressure to ' + fmt(P4, 4) + ' psig, above the station\'s 1145 psig, so even a failed regulator cannot overpressure it and no relief is needed. It is the other fix B31.8 allows (para. 854.2(d)), but 200 m of new pipe costs far more than a relief valve, so it misses the third star.',
+          text: 'A 0.157 in wall raises its design pressure to ' + fmt(P4, 4) + ' psig, above the station\'s 1145 psig, so even a failed regulator cannot overpressure it and no relief is needed. It is the other fix B31.8 allows (para. 854.2(d)), but 650 ft of new pipe costs far more than a relief valve, so it misses the third star.',
           edit: null, alt: true }],
         checks: [{ probe: { id: 'PT-2', qty: 'p' }, at: 'max', approx: 1009, tol: 0.01 }],
         result: 'A test delivers about 2700 scfm and both sections peak at about 910 psig in normal running, under the Class 3 limit of ' + fmt(P3, 4) + ' psig. After the regulator fails at 240 s the relief lifts and the Class 3 section peaks near 994 psig, under its ' + fmt(Pb, 4) + ' psig allowed buildup.'
@@ -366,7 +366,7 @@
       var sec = part(m, 'sec'), reg = part(m, 'reg'), ts = m.test, tr = part(m, 'tr');
       var P = Comp.designPressure(Object.assign(Comp.defaults('line'), sec)), S = Comp.GRADES[sec.grade].smys, Do = sec.D + 2 * sec.t, F = parseFloat(sec.F);
       var lo = ts.lo * ts.mop, hi = ts.hi * P, A = U.P_ATM_PSIA, set = reg.set, tp = set - A, maop = Math.min(tp / ts.lo, P);
-      var V = area(sec.D) / 144 * sec.L / U.FT, r1 = rho('air', lo + A, tr.T), r0 = rho('air', A, tr.T), dm = (r1 - r0) * V;
+      var V = area(sec.D) / 144 * sec.L, r1 = rho('air', lo + A, tr.T), r0 = rho('air', A, tr.T), dm = (r1 - r0) * V;
       var c0 = cvFlow('air', tr.p, A, tr.T, reg.Cv, reg.xT), c1 = cvFlow('air', tr.p, lo + A, tr.T, reg.Cv, reg.xT), mAvg = 0.5 * (c0.m + c1.m), tf = dm / mAvg;
       var Q0 = lbmToScfm('air', c0.m);
       return {
@@ -378,7 +378,7 @@
             tex: al('p_{min}&=1.25\\times' + n(ts.mop) + '=' + n(lo, 5) + u('psig'), '&=' + n(lo + A, 5) + u('psia'), 'p_{max}&=1.25\\times' + n(P, 5) + '=' + n(hi, 5) + u('psig'), '&=' + n(hi + A, 5) + u('psia')) },
           { title: 'Set point and MAOP', text: 'Once the line is full the regulator locks up at its set pressure, so ' + set + ' psia must sit in the window. The test sets the MAOP: the lesser of the held test pressure ÷ 1.25 and the design pressure. A set near the top of the window keeps the full ' + ts.mop + ' psig MOP with room to spare; a set just above 1389.7 psia would leave an MAOP barely at it.',
             tex: al(n(lo + A, 5) + '&<p_{set}=' + n(set) + '<' + n(hi + A, 5), 'MAOP&=\\min\\left(\\tfrac{' + n(tp, 5) + '}{1.25},\\ ' + n(P, 5) + '\\right)', '&=' + n(maop, 4) + u('psig')) },
-          { title: 'Air to fill the section', text: 'The section holds ' + fmt(V, 3) + ' ft³ (' + fmt(sec.L / U.FT, 4) + ' ft of 6.313 in bore) and starts at atmospheric pressure. The far end must reach 1389.7 psia. The steel wall soaks up the heat of compression, so take the gas at the trailer\'s ' + tr.T + ' °R. The densities come from the Peng-Robinson model.',
+          { title: 'Air to fill the section', text: 'The section holds ' + fmt(V, 3) + ' ft³ (' + fmt(sec.L, 4) + ' ft of 6.313 in bore) and starts at atmospheric pressure. The far end must reach 1389.7 psia. The steel wall soaks up the heat of compression, so take the gas at the trailer\'s ' + tr.T + ' °R. The densities come from the Peng-Robinson model.',
             tex: al('m&=(\\rho_1-\\rho_0)\\,V', '&=(' + n(r1, 4) + '-' + n(r0, 4) + ')\\times' + n(V, 4), '&=' + n(dm, 4) + u('lbm') + '=' + n(lbmToScf('air', dm), 4) + u('scf')) },
           { title: 'Fill time', text: 'Wide open from the ' + tr.p + ' psia trailer, the Cv ' + reg.Cv + ' regulator is choked at first. By the time the far end reaches 1389.7 psia it passes ' + fmt(lbmToScfm('air', c1.m), 3) + ' scfm. The average of the two gives an estimate inside the 1800 s the mission allows. A smaller Cv fills more slowly in proportion: below about 0.95 the far end is still short of 1375 psig when the hold starts.',
             tex: al.apply(null, c0.tex.concat(['&=' + n(Q0, 4) + u('scfm'), 't&\\approx\\frac{' + n(dm, 4) + '}{' + n(mAvg, 4) + '}=' + n(tf, 3) + u('s')])) },
@@ -459,7 +459,7 @@
     });
     (s.pipes || []).forEach(function (p) {
       var P = Object.assign(Comp.defaults('pipe'), p.params);
-      var t = ['Length ' + val(P.L) + ' m', 'Inner diameter ' + val(P.D) + ' in'].concat(setText('pipe', p.params, false).filter(function (x) { return !/^(Length|Inner diameter) /.test(x); }));
+      var t = ['Length ' + val(P.L) + ' ft', 'Inner diameter ' + val(P.D) + ' in'].concat(setText('pipe', p.params, false).filter(function (x) { return !/^(Length|Inner diameter) /.test(x); }));
       out.push({ kind: 'pipe', id: p.id, text: 'Pipe from ' + portName(p.a) + ' to ' + portName(p.b) + ': ' + t.join(', ') });
     });
     return out;

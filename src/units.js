@@ -5,7 +5,8 @@
  *   temperature   degrees Rankine (degR = 1.8 K)
  *   gas flow      scfm, standard cubic feet per minute at 14.696 psia and 60 degF
  *   diameters     inches (pipe bores, ports, wall thickness and roughness)
- * Pipe lengths stay in m; volumes are in ft3. Valves and regulators are sized by Cv.
+ *   lengths       feet (pipe lengths); volumes in ft3.
+ * Valves and regulators are sized by Cv.
  *
  * Standard conditions for scfm: 14.696 psia (one standard atmosphere) and 60 degF
  * (519.67 degR), the usual US gas-industry base. Some compressed-gas suppliers use

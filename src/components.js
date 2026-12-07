@@ -2,7 +2,7 @@
  * Component catalog: parameters (in display units), ports, symbol sizes and costs.
  * Shared by the network builder, the editor and the missions.
  *
- * Parameter units are what the player sees: psia (psi for a difference), deg R, in, ft3, m, s, scfm.
+ * Parameter units are what the player sees: psia (psi for a difference), deg R, in, ft, ft3, s, scfm.
  * Diameters and wall thicknesses are in inches; valves and regulators are sized by Cv; a relief
  * valve by its rated capacity in scfm of air at 10 % overpressure.
  */
@@ -13,6 +13,7 @@
   var U = isNode ? require('./units.js') : root.GSUnits;
   var Flow = isNode ? require('./flow.js') : root.GSFlow;
   var Gas = isNode ? require('./gas.js') : root.GSGas;
+  var B31 = isNode ? require('./b31-data.js') : root.GSB31;   // the B31 numbers, shared with the study guide
   var MM = 25.4, FT3_L = 28.316846592; // mm per inch, L per ft3
   var XT_DEF = 0.72; // IEC 60534-2-1 Table 2: globe, single port, contoured plug, flow-to-open
   // Bore (mm) of a C_d 0.8 port with the same choked flow as Cv at x_T 0.72: what costs scale with.
@@ -193,21 +194,26 @@
   }
 
   // Line pipe grades for the B31 pressure rating: specified minimum yield strength,
-  // the API 5L / ISO 3183 US-customary values in psi. 'none' leaves the pipe unrated.
+  // the API 5L / ISO 3183 US-customary values in psi (B31.line_pipe_smys_psi). 'none'
+  // leaves the pipe unrated.
+  var SMYS = B31.line_pipe_smys_psi;
+  function grade(key, name) { return { label: 'API 5L ' + name + ' (SMYS ' + SMYS[key].toLocaleString('en-US') + ' psi)', smys: SMYS[key] }; }
   var GRADES = {
     none: { label: 'Unrated', smys: 0 },
-    b: { label: 'API 5L Grade B (SMYS 35,000 psi)', smys: 35000 },
-    x42: { label: 'API 5L X42 (SMYS 42,000 psi)', smys: 42000 },
-    x52: { label: 'API 5L X52 (SMYS 52,000 psi)', smys: 52000 },
-    x60: { label: 'API 5L X60 (SMYS 60,000 psi)', smys: 60000 },
-    x70: { label: 'API 5L X70 (SMYS 70,000 psi)', smys: 70000 }
+    b: grade('B', 'Grade B'),
+    x42: grade('X42', 'X42'),
+    x52: grade('X52', 'X52'),
+    x60: grade('X60', 'X60'),
+    x70: grade('X70', 'X70')
   };
-  // B31.8 design factor by location class.
-  var DESIGN_FACTORS = [['0.8', 'Class 1 Div. 1 (F 0.80)'], ['0.72', 'Class 1 Div. 2 (F 0.72)'],
-    ['0.6', 'Class 2 (F 0.60)'], ['0.5', 'Class 3 (F 0.50)'], ['0.4', 'Class 4 (F 0.40)']];
+  // B31.8 design factor by location class (Table 841.1.6-1).
+  var F = B31.b31_8.design_factor_F.values;
+  function fOpt(k, name) { return [String(F[k]), name + ' (F ' + F[k].toFixed(2) + ')']; }
+  var DESIGN_FACTORS = [fOpt('1-1', 'Class 1 Div. 1'), fOpt('1-2', 'Class 1 Div. 2'),
+    fOpt('2', 'Class 2'), fOpt('3', 'Class 3'), fOpt('4', 'Class 4')];
 
   var PIPE_PARAMS = [
-    { key: 'L', label: 'Length', unit: 'm', min: 0.05, max: 2000, step: 0.05, def: 1 },
+    { key: 'L', label: 'Length', unit: 'ft', min: 0.2, max: 6500, step: 0.1, def: 3 },
     { key: 'D', label: 'Inner diameter', unit: 'in', min: 0.02, max: 12, step: 0.01, def: 0.3 },
     { key: 'eps', label: 'Wall roughness', unit: 'in', min: 0, max: 0.02, step: 0.00001, def: 0.0018 },
     { key: 'K', label: 'Fittings loss $K$', unit: '', min: 0, max: 50, step: 0.1, def: 0.5 },
@@ -231,10 +237,11 @@
   // temperature: 1.000 at 250 degF and below, then 0.967 at 300, 0.933 at 350, 0.900 at
   // 400 and 0.867 at 450 degF, interpolated in between. The table stops at 450 degF, so a
   // hotter design temperature returns null (outside the table).
-  var T_TABLE = [[250, 1], [300, 0.967], [350, 0.933], [400, 0.9], [450, 0.867]];
+  var TT = B31.b31_8.temperature_factor_T;
+  var T_TABLE = TT.degF.map(function (d, i) { return [d, TT.T[i]]; });
   function tempFactor(degF) {
-    if (degF <= 250) return 1;
-    if (degF > 450 + 1e-9) return null;
+    if (degF <= T_TABLE[0][0]) return T_TABLE[0][1];
+    if (degF > T_TABLE[T_TABLE.length - 1][0] + 1e-9) return null;
     for (var i = 1; i < T_TABLE.length; i++) {
       if (degF <= T_TABLE[i][0] + 1e-9) {
         var a = T_TABLE[i - 1], b = T_TABLE[i];
@@ -264,8 +271,9 @@
     var Pd = designPressure(p, T);
     if (Pd === null) return null;
     var hoop = parseFloat(p.F) * T;
-    if (hoop > 0.72) return 1.04 * Pd;
-    return Math.min(1.1 * Pd, Pd * 0.75 / hoop);
+    var BU = B31.b31_8.overpressure_buildup;
+    if (hoop > 0.72) return BU.above_72pct_smys_x_maop * Pd;
+    return Math.min(BU.at_or_below_72pct_smys_x_maop * Pd, Pd * BU.at_or_below_72pct_hoop_pct_smys / 100 / hoop);
   }
 
   // Unrated pipe: a generic cost. Rated steel pipe adds its steel mass (kg/m), so a
@@ -274,9 +282,9 @@
     var D = p.D * MM, t = p.t * MM;
     var perM = 0.4 + 0.08 * D;
     if (isRated(p)) perM += 7850 * Math.PI * t * (D + t) * 1e-6;
-    return Math.round(2 + p.L * perM);
+    return Math.round(2 + p.L * U.FT * perM); // L in ft; costs were set per metre
   }
-  CATALOG.line.params = PIPE_PARAMS.map(function (q) { return Object.assign({}, q, q.key === 'L' ? { def: 5 } : {}); });
+  CATALOG.line.params = PIPE_PARAMS.map(function (q) { return Object.assign({}, q, q.key === 'L' ? { def: 16 } : {}); });
   // A line can also trade heat with its steel wall, held at ambient: a long line has a large
   // wall area and far more heat capacity in its steel than in its gas, so a slow fill or a
   // long hold settles back to the ground temperature. Off by default, as before.
@@ -334,6 +342,18 @@
     return true;
   }
 
+  // Designs saved before pipe lengths went to feet held them in metres. lengthsToFeet
+  // converts such a design in place, once: it marks it lengths: 'ft', and a marked design
+  // is never converted again. Lengths keep 4 significant figures, so a 1 m pipe becomes 3.281 ft.
+  function lengthsToFeet(d) {
+    if (!d || d.lengths === 'ft') return false;
+    function ft(P) { if (P && typeof P.L === 'number') P.L = sig(P.L / U.FT, 4); }
+    (d.components || []).forEach(function (c) { if (c.type === 'line') ft(c.params); });
+    (d.pipes || []).forEach(function (p) { ft(p.params); ft(p.orig); });
+    d.lengths = 'ft';
+    return true;
+  }
+
   // Port position in world coordinates for a placed component {x, y, rot (deg)}.
   function portPos(comp, port) {
     var loc = CATALOG[comp.type].ports[port];
@@ -349,7 +369,7 @@
 
   var api = { K_BOTTLE: K_BOTTLE, bottleArea: bottleArea, CATALOG: CATALOG, PIPE_PARAMS: PIPE_PARAMS, PALETTE: PALETTE, INSTRUMENTS: INSTRUMENTS, isSensor: isSensor, canAttach: canAttach, defaults: defaults,
     GRADES: GRADES, isRated: isRated, designPressure: designPressure, allowedBuildup: allowedBuildup, tempFactor: tempFactor, paramList: paramList, cost: cost, portPos: portPos, portDir: portDir,
-    MM: MM, XT_DEF: XT_DEF, toInches: toInches, cvEquivalent: cvEquivalent,
+    MM: MM, XT_DEF: XT_DEF, toInches: toInches, lengthsToFeet: lengthsToFeet, cvEquivalent: cvEquivalent,
     reliefCdA: reliefCdA, reliefCapacity: reliefCapacity, reliefEquivalent: reliefEquivalent };
   if (isNode) module.exports = api;
   else root.GSComponents = api;

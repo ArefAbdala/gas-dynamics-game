@@ -3,7 +3,7 @@
   'use strict';
 
   var G = window.GSGas, F = window.GSFlow, C = window.GSComponents, N = window.GSNetwork, M = window.GSMissions, E = window.GSEditor;
-  var U = window.GSUnits, R = window.GSRef, SOL = window.GSSolutions, CODES = window.GSCodes;
+  var U = window.GSUnits, R = window.GSRef, SOL = window.GSSolutions, CODES = window.GSCodes, SH = window.GSShare;
   var STORE = 'manifold.progress.v1', DESIGN_STORE = 'manifold.design.v2.', OLD_DESIGN_STORE = 'manifold.design.v1.';
   var K0 = 273.15;
   // Display conversions: the solver works in SI, the player sees psia, degR and scfm.
@@ -89,10 +89,12 @@
     return M.restoreDesign(m, load(DESIGN_STORE + m.id, null), load(OLD_DESIGN_STORE + m.id, null));
   }
 
-  function loadMission(m) {
+  // design: a shared design already made ready for m (GSShare.adopt), else the saved one
+  function loadMission(m, design) {
     stopRun(); stopPlacing();
     S.mission = m;
-    S.design = restoreDesign(m);
+    S.design = design || restoreDesign(m);
+    if (design) saveDesign();
     disarmClearAll();
     S.net = null; S.results = null; S.finished = false; S.idx = -1; S.hints = 0;
     S.solShown = false; S.solOpen = false; S.solConfirm = false; S.solZoom = false;
@@ -115,6 +117,8 @@
     drawChart();
     showSide('mission');
     try { localStorage.setItem('manifold.last', m.id); } catch (e) { /* ignore */ }
+    // the address names the open mission, so a bookmark or the study guide's link opens it again
+    try { history.replaceState(null, '', '#mission=' + encodeURIComponent(m.id)); } catch (e) { /* file:// or sandboxed */ }
   }
 
   function designChanged() {
@@ -285,6 +289,8 @@
 
   // "Delete all" takes two taps: the first arms it for a few seconds, the second clears.
   var clearArmed = null;
+  // a design the player did not build: the suggested solution, or one opened from a link or file
+  function assistedName() { return S.design.assisted === 'shared' ? 'shared design' : 'suggested design'; }
   function disarmClearAll() {
     clearTimeout(clearArmed); clearArmed = null;
     var b = $('clearAllBtn'); b.textContent = '🗑 Delete all'; b.classList.remove('armed');
@@ -295,7 +301,7 @@
     if (!n && !S.design.assisted) { disarmClearAll(); toast(S.mission.sandbox ? 'The diagram is already empty.' : 'Nothing to delete: only the mission\'s fixed parts are on the diagram.'); return; }
     if (!clearArmed) {
       var b = $('clearAllBtn'); b.classList.add('armed');
-      b.textContent = S.design.assisted ? 'Tap again to clear the suggested design' : 'Tap again to delete ' + n + (n === 1 ? ' item' : ' items');
+      b.textContent = S.design.assisted ? 'Tap again to clear the ' + assistedName() : 'Tap again to delete ' + n + (n === 1 ? ' item' : ' items');
       clearArmed = setTimeout(disarmClearAll, 4000);
       return;
     }
@@ -303,7 +309,8 @@
     var wasAssisted = !!S.design.assisted;
     S.design = M.clearedDesign(S.design, S.mission);
     editor.setDesign(S.design, S.mission); renderSelBar(); designChanged();
-    toast(S.mission.sandbox ? 'Diagram cleared.' : wasAssisted ? 'Suggested design cleared. Your runs count toward your stars again.' :
+    var was = assistedName();
+    toast(S.mission.sandbox ? 'Diagram cleared.' : wasAssisted ? was.charAt(0).toUpperCase() + was.slice(1) + ' cleared. Your runs count toward your stars again.' :
       'Deleted ' + n + (n === 1 ? ' item' : ' items') + '. The mission\'s fixed parts stay.');
   }
 
@@ -693,7 +700,7 @@
       if (over.length) msg += ' ' + over.map(function (e) {
         return tagOf(e.comp) + (e.type === 'regulator' ? ' passed more than its rated flow' : ' could not pass the flow within its rated capacity') + ' at ' + e.t.toFixed(1) + ' s';
       }).join('; ') + ': size it for the flow it has to pass.';
-      if (S.design.assisted) msg = 'The suggested design scores ' + st + (st === 1 ? ' star' : ' stars') + ', but it does not count toward your record. Reset to the starting diagram to earn stars with your own design.';
+      if (S.design.assisted) msg = 'The ' + assistedName() + ' scores ' + st + (st === 1 ? ' star' : ' stars') + ', but it does not count toward your record. Reset to the starting diagram to earn stars with your own design.';
       p.appendChild(h('div', { class: 'result ' + (allPass ? 'win' : 'lose') }, '<div class="stars">' + starsStr(st) + '</div><div>' + msg + '</div>'));
     }
     renderCodeCheck(p);
@@ -738,12 +745,12 @@
       case 'relief': return num(P.set) + ' psia, ' + num(P.qr) + ' scfm';
       case 'burst': return num(P.dp) + ' psid, Ø ' + num(P.d) + ' in';
       case 'cooler': return num(P.Tout) + ' °R out';
-      case 'line': return 'Ø ' + num(P.D) + ' in × ' + num(P.L) + ' m';
+      case 'line': return 'Ø ' + num(P.D) + ' in × ' + num(P.L) + ' ft';
       default: return '';
     }
   }
   function pipeSpec(P) {
-    return 'Ø ' + num(P.D) + ' in × ' + num(P.L) + ' m' + (P.grade && P.grade !== 'none' && P.t ? ', ' + num(P.t) + ' in wall' : '');
+    return 'Ø ' + num(P.D) + ' in × ' + num(P.L) + ' ft' + (P.grade && P.grade !== 'none' && P.t ? ', ' + num(P.t) + ' in wall' : '');
   }
   function solutionDiagram(m) {
     var fig = h('figure', { class: 'sol-diagram' });
@@ -788,7 +795,7 @@
     if (S.solOpen) d.open = true;
     d.appendChild(h('summary', null, 'Suggested solution'));
     d.addEventListener('toggle', function () { S.solOpen = d.open; });
-    if (S.design.assisted) d.appendChild(h('p', { class: 'small lag' }, 'The suggested design is on the diagram. Its runs do not count toward your stars until you reset.'));
+    if (S.design.assisted) d.appendChild(h('p', { class: 'small lag' }, 'The ' + assistedName() + ' is on the diagram. Its runs do not count toward your stars until you reset.'));
     if (!S.solShown) {
       d.appendChild(h('p', { class: 'small muted' }, 'This gives away the expected answer and the working behind it. Try the hints first if you would rather work it out.'));
       var show = h('button', null, 'Show the suggested solution');
@@ -1089,7 +1096,7 @@
   function renderGasModel(p, gasId) {
     var info = R.gasInfo(gasId), d = h('details', { class: 'eqbox' });
     d.appendChild(h('summary', null, 'Gas model, units & sources'));
-    d.appendChild(h('p', { class: 'small' }, 'Pressures are in psia (absolute), pressure differences in psi, temperatures in °R (°F + 459.67) and gas flow in scfm: standard cubic feet per minute at 14.696 psia and 60 °F (519.67 °R). Diameters and wall thicknesses are in inches, pipe lengths in m and volumes in ft³. Valves and regulators are sized by their flow coefficient Cv. The solver works in SI internally and converts at the edges.'));
+    d.appendChild(h('p', { class: 'small' }, 'Pressures are in psia (absolute), pressure differences in psi, temperatures in °R (°F + 459.67) and gas flow in scfm: standard cubic feet per minute at 14.696 psia and 60 °F (519.67 °R). Diameters and wall thicknesses are in inches, pipe lengths in ft and volumes in ft³. Valves and regulators are sized by their flow coefficient Cv. The solver works in SI internally and converts at the edges.'));
     d.appendChild(h('h4', null, esc(info.name) + ' properties'));
     var ul = h('ul', { class: 'defaults' });
     info.rows.forEach(function (x) {
@@ -1303,7 +1310,7 @@
     var item = sel && (sel.kind === 'pipe' ? editor.pipe(sel.id) : editor.comp(sel.id));
     if (!item) { bar.hidden = true; return; }
     bar.hidden = false;
-    $('selName').textContent = sel.kind === 'pipe' ? 'Pipe (' + (item.params.D || C.defaults('pipe').D) + ' in, ' + (item.params.L || 1) + ' m)' : editor.displayName(item);
+    $('selName').textContent = sel.kind === 'pipe' ? 'Pipe (' + (item.params.D || C.defaults('pipe').D) + ' in, ' + (item.params.L || C.defaults('pipe').L) + ' ft)' : editor.displayName(item);
     $('selRotate').hidden = sel.kind === 'pipe' || !!item.locked || C.isSensor(item.type);
     $('selDelete').hidden = !!item.locked;
     $('selDelete').disabled = $('selRotate').disabled = S.running;
@@ -1339,7 +1346,7 @@
     if (m.sandbox) msg = codeViolations().length + ' code violation' + (codeViolations().length === 1 ? '' : 's') + '. See Code check.';
     else if (ok === rs.length) msg = st === 3 ? 'All objectives met.' : st === 2 ? 'All met. Par is ' + m.par + '.' : 'All met, over the ' + m.budget + ' budget.';
     else msg = (rs.length - ok) + ' of ' + rs.length + ' objective' + (rs.length === 1 ? '' : 's') + ' missed.';
-    if (S.design.assisted && !m.sandbox) msg += ' Suggested design: not counted.';
+    if (S.design.assisted && !m.sandbox) msg += ' ' + (S.design.assisted === 'shared' ? 'Shared' : 'Suggested') + ' design: not counted.';
     $('rbStars').textContent = m.sandbox ? '' : starsStr(st);
     $('rbStars').setAttribute('aria-label', st + ' stars');
     $('rbMsg').textContent = msg;
@@ -1376,11 +1383,80 @@
     else if (ev.key === 'Escape') { stopPlacing(); editor.pending = null; editor.select(null); }
   });
 
+  /* ---------------- share links, design files, results ---------------- */
+  function missionById(id) { return ALL.filter(function (m) { return m.id === id; })[0] || null; }
+  function closeFileMenu() { $('fileMenu').open = false; }
+  function download(name, text, type) {
+    var url = URL.createObjectURL(new Blob([text], { type: type }));
+    var a = h('a', { href: url, download: name });
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+  // Ask before a design from outside replaces the one on that mission's diagram.
+  function openShared(m, design, from) {
+    var ok = window.confirm('Open the design from this ' + from + ' in "' + m.title + '"?\n\n' +
+      'It replaces the design saved for that mission. Its runs show a score but do not count toward your stars; ' +
+      'Delete all clears it and puts the stars back in play.');
+    if (!ok) return false;
+    loadMission(m, SH.adopt(m, design));
+    toast('Shared design opened. Run a test to see it work.');
+    return true;
+  }
+  function openFromHash(o) {
+    var m = o.mission && missionById(o.mission);
+    if (!m) { if (o.mission) toast('No mission is called "' + o.mission + '". Opened the last one instead.'); return null; }
+    if (o.design && openShared(m, o.design, 'link')) return m;
+    if (S.mission !== m) loadMission(m); else history.replaceState(null, '', '#mission=' + encodeURIComponent(m.id));
+    return m;
+  }
+  $('shareBtn').addEventListener('click', function () {
+    closeFileMenu();
+    var url = location.href.split('#')[0] + SH.hashFor(S.mission.id, S.design);
+    var ask = function () { window.prompt('Copy this link. It opens this mission with your design:', url); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(function () { toast('Link copied. It opens this mission with your design.'); }, ask);
+    } else ask();
+  });
+  $('exportBtn').addEventListener('click', function () {
+    closeFileMenu();
+    download('manifold-' + S.mission.id + '.json', SH.exportJson(S.mission.id, S.design), 'application/json');
+  });
+  $('importBtn').addEventListener('click', function () { closeFileMenu(); $('importFile').value = ''; $('importFile').click(); });
+  $('importFile').addEventListener('change', function () {
+    var f = this.files && this.files[0]; if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function () {
+      var o = SH.importJson(String(rd.result));
+      if (!o) { toast('That file is not a Manifold design.'); return; }
+      var m = missionById(o.mission) || S.mission;
+      openShared(m, o.design, 'file');
+    };
+    rd.readAsText(f);
+  });
+  $('csvBtn').addEventListener('click', function () {
+    closeFileMenu();
+    if (!S.net) { toast('Run a test first: the file holds its readings.'); return; }
+    var cols = [];
+    sensors().forEach(function (c) {
+      var q = qtyOf(c), v = M.probeSeries(S.net, { id: c.id, qty: q });
+      if (v) cols.push({ label: editor.displayName(c) + ' at ' + sensorWhere(c), unit: { p: 'psia', T: '°R', mdot: 'scfm' }[q], values: v });
+    });
+    if (!cols.length) { toast('Add an instrument and run a test: the file holds every instrument\'s readings.'); return; }
+    download('manifold-' + S.mission.id + '-results.csv', SH.resultsCsv(S.net.history.t, cols), 'text/csv');
+    if (!S.finished) toast('The test was still running: the file stops at ' + S.net.history.t[S.net.history.t.length - 1].toFixed(1) + ' s.');
+  });
+  document.addEventListener('click', function (ev) { if (!$('fileMenu').contains(ev.target)) closeFileMenu(); });
+  window.addEventListener('hashchange', function () { if (!S.running) openFromHash(SH.parseHash(location.hash)); });
+
   /* ---------------- start ---------------- */
   var lastId = null;
   try { lastId = localStorage.getItem('manifold.last'); } catch (e) { /* ignore */ }
-  var first = ALL.filter(function (m) { return m.id === lastId; })[0] || ALL[0];
+  // #mission=<id> opens that mission; with &design= it offers the shared design first
+  var startHash = SH.parseHash(location.hash);
+  var first = (startHash.mission && missionById(startHash.mission)) || missionById(lastId) || ALL[0];
   loadMission(first);
+  if (startHash.mission && !missionById(startHash.mission)) toast('No mission is called "' + startHash.mission + '". Opened the last one instead.');
+  else if (startHash.design) openShared(first, startHash.design, 'link');
   // the SVG may not have had its size at first layout
   requestAnimationFrame(function () { editor.fit(); drawChart(); });
 })();

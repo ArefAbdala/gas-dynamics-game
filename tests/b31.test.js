@@ -35,7 +35,8 @@ test('design pressure scales with the design factor and is null when unrated', (
 });
 
 test('unrated pipe cost is unchanged and a heavier wall costs more', () => {
-  assert.equal(C.cost('pipe', pipe({ L: 80, D: mm(14) })), Math.round(2 + 80 * (0.4 + 0.08 * 14)));
+  // lengths are in ft; costs were set per metre, so 80 m (262.47 ft) costs what it always did
+  assert.equal(C.cost('pipe', pipe({ L: 80 / 0.3048, D: mm(14) })), Math.round(2 + 80 * (0.4 + 0.08 * 14)));
   const thin = C.cost('pipe', pipe({ L: 200, D: 4.26, grade: 'b', t: 0.12 }));
   const thick = C.cost('pipe', pipe({ L: 200, D: 4.26, grade: 'b', t: 0.157 }));
   assert.ok(thick > thin);

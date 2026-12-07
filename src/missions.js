@@ -39,12 +39,12 @@
       components: [
         { id: 'shop', type: 'supply', name: 'Shop air', x: 140, y: 240, locked: true, params: { p: 115, T: 528 } },
         { id: 'o1', type: 'orifice', name: 'Calibration orifice', x: 340, y: 240, locked: true, paid: true, editable: ['d'], params: { d: 0.1, Cd: 0.62 } },
-        { id: 'dis', type: 'line', name: 'Discharge line', x: 540, y: 240, locked: true, params: { L: 2, D: 1, eps: 0.0018, K: 0.5 } },
+        { id: 'dis', type: 'line', name: 'Discharge line', x: 540, y: 240, locked: true, params: { L: 6.5, D: 1, eps: 0.0018, K: 0.5 } },
         { id: 'exit', type: 'vent', name: 'Atmosphere', x: 720, y: 240, locked: true, params: { p: 14.696 } },
         { id: 'FM-1', type: 'fm', name: 'FM-1', x: 540, y: 130, locked: true, at: { c: 'dis' }, params: {} }
       ],
       pipes: [
-        { id: 'tail', a: { c: 'dis', p: 'out' }, b: { c: 'exit', p: 'in' }, locked: true, params: { L: 0.3, D: 1 } }
+        { id: 'tail', a: { c: 'dis', p: 'out' }, b: { c: 'exit', p: 'in' }, locked: true, params: { L: 1, D: 1 } }
       ],
       objectives: [
         { type: 'band', label: 'FM-1 (discharge line to atmosphere) 45 to 55 scfm from 2 s to 10 s', probe: { id: 'FM-1', qty: 'mdot' }, min: 45, max: 55, from: 2, to: 10 },
@@ -52,8 +52,8 @@
       ],
       solution: {
         components: [],
-        pipes: [{ id: 'p1', a: { c: 'shop', p: 'out' }, b: { c: 'o1', p: 'in' }, params: { L: 1, D: 0.4 } },
-          { id: 'p2', a: { c: 'o1', p: 'out' }, b: { c: 'dis', p: 'in' }, params: { L: 1, D: 0.4 } }],
+        pipes: [{ id: 'p1', a: { c: 'shop', p: 'out' }, b: { c: 'o1', p: 'in' }, params: { L: 3, D: 0.4 } },
+          { id: 'p2', a: { c: 'o1', p: 'out' }, b: { c: 'dis', p: 'in' }, params: { L: 3, D: 0.4 } }],
         edits: { o1: { d: 0.226 } }
       }
     },
@@ -82,8 +82,8 @@
       ],
       solution: {
         components: [],
-        pipes: [{ id: 'p1', a: { c: 'header', p: 'out' }, b: { c: 'o1', p: 'in' }, params: { L: 1, D: 0.4 } },
-          { id: 'p2', a: { c: 'o1', p: 'out' }, b: { c: 'rcv', p: 'w' }, params: { L: 1, D: 0.4 } }],
+        pipes: [{ id: 'p1', a: { c: 'header', p: 'out' }, b: { c: 'o1', p: 'in' }, params: { L: 3, D: 0.4 } },
+          { id: 'p2', a: { c: 'o1', p: 'out' }, b: { c: 'rcv', p: 'w' }, params: { L: 3, D: 0.4 } }],
         edits: { o1: { d: 0.15 } }
       }
     },
@@ -111,8 +111,8 @@
       ],
       solution: {
         components: [{ id: 'o1', type: 'orifice', x: 380, y: 240, params: { d: 0.0295, Cd: 0.62 } }],
-        pipes: [{ id: 'p1', a: { c: 'bank', p: 'out' }, b: { c: 'o1', p: 'in' }, params: { L: 1, D: 0.25 } },
-          { id: 'p2', a: { c: 'o1', p: 'out' }, b: { c: 'acc', p: 'w' }, params: { L: 1, D: 0.25 } }]
+        pipes: [{ id: 'p1', a: { c: 'bank', p: 'out' }, b: { c: 'o1', p: 'in' }, params: { L: 3, D: 0.25 } },
+          { id: 'p2', a: { c: 'o1', p: 'out' }, b: { c: 'acc', p: 'w' }, params: { L: 3, D: 0.25 } }]
       }
     },
     {
@@ -133,15 +133,15 @@
         { id: 'PT-1', type: 'pt', name: 'PT-1', x: 560, y: 130, locked: true, at: { c: 'thr', p: 'in' }, params: {} }
       ],
       pipes: [
-        { id: 'tail', a: { c: 'thr', p: 'out' }, b: { c: 'amb', p: 'in' }, locked: true, params: { L: 0.3, D: 0.5 } }
+        { id: 'tail', a: { c: 'thr', p: 'out' }, b: { c: 'amb', p: 'in' }, locked: true, params: { L: 1, D: 0.5 } }
       ],
       objectives: [
         { type: 'band', label: 'PT-1 (injector inlet) 285 to 315 psia from 3 s to 270 s', probe: { id: 'PT-1', qty: 'p' }, min: 285, max: 315, from: 3, to: 270 }
       ],
       solution: {
         components: [{ id: 'r1', type: 'regulator', x: 380, y: 240, params: { set: 307, Cv: 0.5, xT: 0.72, droop: 5, qr: 120 } }],
-        pipes: [{ id: 'p1', a: { c: 'btl', p: 'out' }, b: { c: 'r1', p: 'in' }, params: { L: 1, D: 0.25 } },
-          { id: 'p2', a: { c: 'r1', p: 'out' }, b: { c: 'thr', p: 'in' }, params: { L: 1, D: 0.315 } }],
+        pipes: [{ id: 'p1', a: { c: 'btl', p: 'out' }, b: { c: 'r1', p: 'in' }, params: { L: 3, D: 0.25 } },
+          { id: 'p2', a: { c: 'r1', p: 'out' }, b: { c: 'thr', p: 'in' }, params: { L: 3, D: 0.315 } }],
         edits: { btl: { n: 3 } }
       }
     },
@@ -165,10 +165,10 @@
         { id: 'PT-1', type: 'pt', name: 'PT-1', x: 400, y: 380, locked: true, at: { c: 'ves' }, params: {} }
       ],
       pipes: [
-        { id: 'l1', a: { c: 'sup', p: 'out' }, b: { c: 'reg', p: 'in' }, locked: true, params: { L: 1, D: 0.4 } },
-        { id: 'l2', a: { c: 'reg', p: 'out' }, b: { c: 'ves', p: 'w' }, locked: true, params: { L: 1, D: 0.4 } },
-        { id: 'l3', a: { c: 'ves', p: 'e' }, b: { c: 'use', p: 'in' }, locked: true, params: { L: 1, D: 0.4 } },
-        { id: 'l4', a: { c: 'use', p: 'out' }, b: { c: 'stk', p: 'in' }, locked: true, params: { L: 1, D: 0.4 } }
+        { id: 'l1', a: { c: 'sup', p: 'out' }, b: { c: 'reg', p: 'in' }, locked: true, params: { L: 3, D: 0.4 } },
+        { id: 'l2', a: { c: 'reg', p: 'out' }, b: { c: 'ves', p: 'w' }, locked: true, params: { L: 3, D: 0.4 } },
+        { id: 'l3', a: { c: 'ves', p: 'e' }, b: { c: 'use', p: 'in' }, locked: true, params: { L: 3, D: 0.4 } },
+        { id: 'l4', a: { c: 'use', p: 'out' }, b: { c: 'stk', p: 'in' }, locked: true, params: { L: 3, D: 0.4 } }
       ],
       objectives: [
         { type: 'limit', label: 'PT-1 (vessel) never above its 150 psia rating', probe: { id: 'PT-1', qty: 'p' }, max: 150 },
@@ -177,13 +177,13 @@
       solution: {
         components: [{ id: 'rv', type: 'relief', x: 460, y: 80, rot: 0, params: { set: 130, qr: 130 } },
           { id: 'v2', type: 'vent', x: 620, y: 80, params: { p: 14.696 } }],
-        pipes: [{ id: 'p1', a: { c: 'ves', p: 'n' }, b: { c: 'rv', p: 'in' }, params: { L: 0.5, D: 0.5 } },
-          { id: 'p2', a: { c: 'rv', p: 'out' }, b: { c: 'v2', p: 'in' }, params: { L: 0.5, D: 0.625 } }]
+        pipes: [{ id: 'p1', a: { c: 'ves', p: 'n' }, b: { c: 'rv', p: 'in' }, params: { L: 1.5, D: 0.5 } },
+          { id: 'p2', a: { c: 'rv', p: 'out' }, b: { c: 'v2', p: 'in' }, params: { L: 1.5, D: 0.625 } }]
       }
     },
     {
       id: 'long-haul', title: 'Long Haul', gas: 'air', duration: 30,
-      brief: 'A pneumatic tool 80 m from the compressor needs at least 100 psia at its inlet while it runs. Choose the line size: copper costs money.',
+      brief: 'A pneumatic tool 260 ft from the compressor needs at least 100 psia at its inlet while it runs. Choose the line size: copper costs money.',
       concept: 'Wall friction costs pressure in proportion to the friction factor, the length over diameter and the dynamic pressure $\\rho V^2/2$. For a fixed mass flow, velocity scales as $1/D^2$, so the pressure drop falls roughly as $1/D^5$. Compressible flow makes it worse: as pressure falls the gas expands and speeds up.',
       hints: [
         'Select the long line during or after a run and read its velocity, Reynolds number and friction factor.',
@@ -199,8 +199,8 @@
         { id: 'PT-1', type: 'pt', name: 'PT-1', x: 600, y: 130, locked: true, at: { c: 'tool', p: 'in' }, params: {} }
       ],
       pipes: [
-        { id: 'line', a: { c: 'cmp', p: 'out' }, b: { c: 'tool', p: 'in' }, locked: true, editable: ['D', 'eps'], params: { L: 80, D: 0.25, eps: 0.00006, K: 2 } },
-        { id: 'tail', a: { c: 'tool', p: 'out' }, b: { c: 'atm', p: 'in' }, locked: true, params: { L: 0.3, D: 0.5 } }
+        { id: 'line', a: { c: 'cmp', p: 'out' }, b: { c: 'tool', p: 'in' }, locked: true, editable: ['D', 'eps'], params: { L: 260, D: 0.25, eps: 0.00006, K: 2 } },
+        { id: 'tail', a: { c: 'tool', p: 'out' }, b: { c: 'atm', p: 'in' }, locked: true, params: { L: 1, D: 0.5 } }
       ],
       objectives: [
         { type: 'band', label: 'PT-1 (tool inlet) at least 100 psia from 5 s to 30 s', probe: { id: 'PT-1', qty: 'p' }, min: 100, max: 130, from: 5, to: 30 }
@@ -233,15 +233,15 @@
       solution: {
         components: [{ id: 'hx', type: 'cooler', x: 300, y: 240, params: { Tout: 420, d: 0.4 } },
           { id: 'o1', type: 'orifice', x: 500, y: 240, params: { d: 0.043, Cd: 0.62 } }],
-        pipes: [{ id: 'p1', a: { c: 'disp', p: 'out' }, b: { c: 'hx', p: 'in' }, params: { L: 1, D: 0.25 } },
-          { id: 'p2', a: { c: 'hx', p: 'out' }, b: { c: 'o1', p: 'in' }, params: { L: 1, D: 0.25 } },
-          { id: 'p3', a: { c: 'o1', p: 'out' }, b: { c: 'car', p: 'w' }, params: { L: 1, D: 0.25 } }]
+        pipes: [{ id: 'p1', a: { c: 'disp', p: 'out' }, b: { c: 'hx', p: 'in' }, params: { L: 3, D: 0.25 } },
+          { id: 'p2', a: { c: 'hx', p: 'out' }, b: { c: 'o1', p: 'in' }, params: { L: 3, D: 0.25 } },
+          { id: 'p3', a: { c: 'o1', p: 'out' }, b: { c: 'car', p: 'w' }, params: { L: 3, D: 0.25 } }]
       }
     },
     {
       id: 'code-line', title: 'Code Line', gas: 'n2', duration: 320,
       codeTag: { code: 'ASME B31.8', paras: 'para. 841.1.1 and 845.4.1' },
-      brief: 'A 600 m steel line runs from the compressor station to a customer. A housing estate has gone up beside its last 200 m, so that section is now Location Class 3 under ASME B31.8 and its design pressure has fallen below the station\'s 1160 psia. Connect the station regulator to the line and set it so the customer still gets at least 2500 scfm and both sections stay within their design pressure, also after the customer shuts its valve at 200 s. The regulator is old and will fail wide open at 240 s. B31.8 para. 845 then needs relief or pressure-limiting devices that keep each section within its allowed buildup: for the Class 3 section, its design pressure plus 10 %. (Manifold has no natural gas yet, so nitrogen stands in.)',
+      brief: 'A 1950 ft steel line runs from the compressor station to a customer. A housing estate has gone up beside its last 650 ft, so that section is now Location Class 3 under ASME B31.8 and its design pressure has fallen below the station\'s 1160 psia. Connect the station regulator to the line and set it so the customer still gets at least 2500 scfm and both sections stay within their design pressure, also after the customer shuts its valve at 200 s. The regulator is old and will fail wide open at 240 s. B31.8 para. 845 then needs relief or pressure-limiting devices that keep each section within its allowed buildup: for the Class 3 section, its design pressure plus 10 %. (Manifold has no natural gas yet, so nitrogen stands in.)',
       concept: 'B31.8 gives the design pressure of steel gas pipe as $P=\\frac{2St}{D}\\,F\\,E\\,T$, where $S$ is the specified minimum yield strength, $t$ the wall thickness and $D$ the outside diameter. Here $E$ and $T$ are both 1 (seamless pipe, at or below 250 °F). With $S$ in psi the result is in psig. The design factor $F$ falls as more people live near the line: 0.72 in open country (Class 1 Division 2), 0.50 in suburban Class 3. When the class along a line changes, the operator lowers the operating pressure or replaces that section with heavier pipe. A regulator locks up at its set pressure, so it holds the limit with no flow at all. But a regulator can fail wide open, and a section whose MAOP is now below what the station can deliver must then be protected (para. 854.3): every line that a failed pressure control could overpressure needs a relief valve, or a second (monitor) regulator in series that takes over if one stays wide open (paras. 845.1, 845.2.1 and 845.4.2). During that upset the pressure may build up a little: for pipe at or below 72 % of SMYS, to the lesser of the MAOP plus 10 % and the pressure for a hoop stress of 75 % of SMYS; above 72 %, to the MAOP plus 4 % (para. 845.4.1).',
       ref: { label: 'B31.8 study notes: location classes and the design formula', url: 'https://arefabdala.github.io/ASME-B31/study/b31-8/' },
       hints: [
@@ -263,12 +263,12 @@
         { id: 'FM-1', type: 'fm', name: 'FM-1', x: 700, y: 130, locked: true, at: { c: 'cust' }, params: {} }
       ],
       pipes: [
-        { id: 'feed', a: { c: 'cs', p: 'out' }, b: { c: 'sreg', p: 'in' }, locked: true, params: { L: 2, D: 2 } },
+        { id: 'feed', a: { c: 'cs', p: 'out' }, b: { c: 'sreg', p: 'in' }, locked: true, params: { L: 6.5, D: 2 } },
         { id: 'seg1', a: { c: 'hdr', p: 'e' }, b: { c: 'mp', p: 'w' }, locked: true, existing: true, editable: ['grade', 't'],
-          params: { L: 400, D: 4.26, eps: 0.0018, K: 0.5, grade: 'b', t: 0.12, F: '0.72' } },
+          params: { L: 1300, D: 4.26, eps: 0.0018, K: 0.5, grade: 'b', t: 0.12, F: '0.72' } },
         { id: 'seg2', a: { c: 'mp', p: 'e' }, b: { c: 'cust', p: 'in' }, locked: true, existing: true, editable: ['grade', 't'],
-          params: { L: 200, D: 4.26, eps: 0.0018, K: 0.5, grade: 'b', t: 0.12, F: '0.5' } },
-        { id: 'tail', a: { c: 'cust', p: 'out' }, b: { c: 'atm', p: 'in' }, locked: true, params: { L: 1, D: 2 } }
+          params: { L: 650, D: 4.26, eps: 0.0018, K: 0.5, grade: 'b', t: 0.12, F: '0.5' } },
+        { id: 'tail', a: { c: 'cust', p: 'out' }, b: { c: 'atm', p: 'in' }, locked: true, params: { L: 3, D: 2 } }
       ],
       objectives: [
         { type: 'band', label: 'FM-1 (customer valve) at least 2500 scfm from 150 s to 199 s', probe: { id: 'FM-1', qty: 'mdot' }, min: 2500, max: 9000, from: 150, to: 199 },
@@ -278,16 +278,16 @@
       solution: {
         components: [{ id: 'rv', type: 'relief', x: 420, y: 90, params: { set: 940, qr: 7000 } },
           { id: 'v1', type: 'vent', x: 560, y: 90, params: { p: 14.696 } }],
-        pipes: [{ id: 'p1', a: { c: 'sreg', p: 'out' }, b: { c: 'hdr', p: 'w' }, params: { L: 2, D: 2 } },
-          { id: 'p2', a: { c: 'hdr', p: 'n' }, b: { c: 'rv', p: 'in' }, params: { L: 1, D: 3 } },
-          { id: 'p3', a: { c: 'rv', p: 'out' }, b: { c: 'v1', p: 'in' }, params: { L: 1, D: 4 } }],
+        pipes: [{ id: 'p1', a: { c: 'sreg', p: 'out' }, b: { c: 'hdr', p: 'w' }, params: { L: 6.5, D: 2 } },
+          { id: 'p2', a: { c: 'hdr', p: 'n' }, b: { c: 'rv', p: 'in' }, params: { L: 3, D: 3 } },
+          { id: 'p3', a: { c: 'rv', p: 'out' }, b: { c: 'v1', p: 'in' }, params: { L: 3, D: 4 } }],
         edits: { sreg: { set: 925 } }
       },
       // The other fix B31.8 allows: relay the Class 3 section with a heavier wall, good for the
       // full station pressure, so a failed regulator cannot overpressure it. It works but costs far more.
       altSolution: {
         components: [],
-        pipes: [{ id: 'p1', a: { c: 'sreg', p: 'out' }, b: { c: 'hdr', p: 'w' }, params: { L: 2, D: 2 } }],
+        pipes: [{ id: 'p1', a: { c: 'sreg', p: 'out' }, b: { c: 'hdr', p: 'w' }, params: { L: 6.5, D: 2 } }],
         edits: { seg2: { t: 0.157 } }
       }
     },
@@ -316,8 +316,8 @@
         { id: 'PT-1', type: 'pt', name: 'PT-1', x: 660, y: 150, locked: true, at: { c: 'spool' }, params: {} }
       ],
       pipes: [
-        { id: 't1', a: { c: 'cart', p: 'out' }, b: { c: 'reg', p: 'in' }, locked: true, params: { L: 2, D: 0.25 } },
-        { id: 't2', a: { c: 'reg', p: 'out' }, b: { c: 'spool', p: 'w' }, locked: true, params: { L: 3, D: 0.4 } }
+        { id: 't1', a: { c: 'cart', p: 'out' }, b: { c: 'reg', p: 'in' }, locked: true, params: { L: 6.5, D: 0.25 } },
+        { id: 't2', a: { c: 'reg', p: 'out' }, b: { c: 'spool', p: 'w' }, locked: true, params: { L: 10, D: 0.4 } }
       ],
       objectives: [
         { type: 'reach', label: 'PT-1 (spool) reaches 179.7 psia (165 psig, 1.1 × design) within 120 s', probe: { id: 'PT-1', qty: 'p' }, min: 179.7, by: 120 },
@@ -327,8 +327,8 @@
       solution: {
         components: [{ id: 'bd', type: 'burst', x: 520, y: 80, params: { dp: 188, d: 0.8 } },
           { id: 'v1', type: 'vent', x: 680, y: 80, params: { p: 14.696 } }],
-        pipes: [{ id: 'p1', a: { c: 'spool', p: 'n' }, b: { c: 'bd', p: 'in' }, params: { L: 0.5, D: 1 } },
-          { id: 'p2', a: { c: 'bd', p: 'out' }, b: { c: 'v1', p: 'in' }, params: { L: 0.5, D: 1 } }],
+        pipes: [{ id: 'p1', a: { c: 'spool', p: 'n' }, b: { c: 'bd', p: 'in' }, params: { L: 1.5, D: 1 } },
+          { id: 'p2', a: { c: 'bd', p: 'out' }, b: { c: 'v1', p: 'in' }, params: { L: 1.5, D: 1 } }],
         edits: { reg: { set: 189 } }
       }
     },
@@ -351,7 +351,7 @@
         { id: 'PT-1', type: 'pt', name: 'PT-1', x: 400, y: 110, locked: true, at: { c: 'noz', p: 'in' }, params: {} }
       ],
       pipes: [
-        { id: 'purge', a: { c: 'noz', p: 'out' }, b: { c: 'enc', p: 'in' }, locked: true, params: { L: 10, D: 0.5 } }
+        { id: 'purge', a: { c: 'noz', p: 'out' }, b: { c: 'enc', p: 'in' }, locked: true, params: { L: 33, D: 0.5 } }
       ],
       objectives: [
         { type: 'band', label: 'FM-1 (purge flow) 43 to 47 scfm from 10 s to 900 s', probe: { id: 'FM-1', qty: 'mdot' }, min: 43, max: 47, from: 10, to: 900 },
@@ -359,15 +359,15 @@
       ],
       solution: {
         components: [{ id: 'r1', type: 'regulator', x: 310, y: 240, params: { set: 120, Cv: 1.1, xT: 0.72, droop: 5, qr: 50 } }],
-        pipes: [{ id: 'p1', a: { c: 'rack', p: 'out' }, b: { c: 'r1', p: 'in' }, params: { L: 2, D: 0.25 } },
-          { id: 'p2', a: { c: 'r1', p: 'out' }, b: { c: 'noz', p: 'in' }, params: { L: 1, D: 0.4 } }],
+        pipes: [{ id: 'p1', a: { c: 'rack', p: 'out' }, b: { c: 'r1', p: 'in' }, params: { L: 6.5, D: 0.25 } },
+          { id: 'p2', a: { c: 'r1', p: 'out' }, b: { c: 'noz', p: 'in' }, params: { L: 3, D: 0.4 } }],
         edits: { rack: { n: 4 }, noz: { d: 0.2 } }
       }
     },
     {
       id: 'strength-test', title: 'Strength Test', gas: 'air', duration: 9300,
       codeTag: { code: 'ASME B31.8', paras: 'Table 841.3.2-1 and para. 841.3.2(d)' },
-      brief: 'A new section of gas pipeline, 2000 ft (610 m) of 6.625 in API 5L X42 line pipe with a 0.156 in wall in a Class 2 location, has to pass its ASME B31.8 strength test before it can run at 1100 psig. Test it with air from the 2400 psia trailer. The far end must reach at least $1.25\\times1100=1375\\ \\mathrm{psig}$ (1389.7 psia) within 30 minutes, then hold 1375 to 1483.5 psig (1389.7 to 1498.2 psia) for 2 hours, from 1800 s to 9000 s. Never go above 1.25 × the pipe\'s 1187 psig design pressure. A run covers 2 h 35 min of test time, so the speed starts at Max.',
+      brief: 'A new section of gas pipeline, 2000 ft of 6.625 in API 5L X42 line pipe with a 0.156 in wall in a Class 2 location, has to pass its ASME B31.8 strength test before it can run at 1100 psig. Test it with air from the 2400 psia trailer. The far end must reach at least $1.25\\times1100=1375\\ \\mathrm{psig}$ (1389.7 psia) within 30 minutes, then hold 1375 to 1483.5 psig (1389.7 to 1498.2 psia) for 2 hours, from 1800 s to 9000 s. Never go above 1.25 × the pipe\'s 1187 psig design pressure. A run covers 2 h 35 min of test time, so the speed starts at Max.',
       concept: 'B31.8 proves a new steel pipeline with a strength test before it goes into service: at least 2 hours at the test pressure, after temperatures have settled (para. 841.3.2(d)). Table 841.3.2-1 sets the test by location class. Water is the recommended medium and the only one allowed in Class 3 and 4; in Class 1 Division 2 and Class 2, air may be used. The minimum is 1.25 times the maximum operating pressure. With air the maximum is 1.25 times the design pressure, which in Class 2 ($F=0.6$) is a hoop stress of 75 % of SMYS, the Table 841.3.3-1 limit for an air test there. The test sets the line\'s MAOP: the lesser of the test pressure ÷ 1.25 and the design pressure. Hold the test lower and the line may never run at the pressure it was built for. Air stores far more energy than water at the same pressure, which is why the code caps it. The section here trades heat with its steel wall: gas warmed by the fill cools back toward 528 °R, its pressure sags, and the regulator tops it up. That is why the code starts the clock once temperatures have settled.',
       ref: { label: 'B31.8 study notes: design, testing and MAOP', url: 'https://arefabdala.github.io/ASME-B31/study/b31-8/' },
       // B31.8 strength test of the new section (Table 841.3.2-1, Class 2 with air): at least
@@ -383,7 +383,7 @@
       budget: 300, par: 215,
       components: [
         { id: 'tr', type: 'supply', name: 'Air trailer', x: 100, y: 240, locked: true, params: { p: 2400, T: 528 } },
-        { id: 'sec', type: 'line', name: 'New section (Class 2)', x: 560, y: 240, locked: true, params: { L: 610, D: 6.313, eps: 0.0018, K: 0.5, grade: 'x42', t: 0.156, F: '0.6', heat: 'wall' } },
+        { id: 'sec', type: 'line', name: 'New section (Class 2)', x: 560, y: 240, locked: true, params: { L: 2000, D: 6.313, eps: 0.0018, K: 0.5, grade: 'x42', t: 0.156, F: '0.6', heat: 'wall' } },
         { id: 'PT-1', type: 'pt', name: 'PT-1', x: 700, y: 150, locked: true, at: { c: 'sec', p: 'out' }, params: {} }
       ],
       pipes: [],
@@ -393,8 +393,8 @@
       ],
       solution: {
         components: [{ id: 'reg', type: 'regulator', x: 300, y: 240, params: { set: 1450, Cv: 1.1, xT: 0.72, droop: 5, qr: 1700 } }],
-        pipes: [{ id: 'p1', a: { c: 'tr', p: 'out' }, b: { c: 'reg', p: 'in' }, params: { L: 3, D: 1 } },
-          { id: 'p2', a: { c: 'reg', p: 'out' }, b: { c: 'sec', p: 'in' }, params: { L: 3, D: 1 } }]
+        pipes: [{ id: 'p1', a: { c: 'tr', p: 'out' }, b: { c: 'reg', p: 'in' }, params: { L: 10, D: 1 } },
+          { id: 'p2', a: { c: 'reg', p: 'out' }, b: { c: 'sec', p: 'in' }, params: { L: 10, D: 1 } }]
       }
     }
   ];
@@ -419,9 +419,9 @@
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
   function startingDesign(m) {
-    // units: 'us' marks the parameters as psia / degR, and sizes: 'in-ft3' marks diameters as inches and volumes as ft3
-    // (valves and regulators by Cv), so a saved copy is never converted again
-    var d = { gas: m.gas, duration: m.duration, units: 'us', sizes: 'in-ft3', components: clone(m.components), pipes: clone(m.pipes) };
+    // units: 'us' marks the parameters as psia / degR, sizes: 'in-ft3' marks diameters as inches and volumes as ft3
+    // (valves and regulators by Cv) and lengths: 'ft' marks pipe lengths in feet, so a saved copy is never converted again
+    var d = { gas: m.gas, duration: m.duration, units: 'us', sizes: 'in-ft3', lengths: 'ft', components: clone(m.components), pipes: clone(m.pipes) };
     if (m.test) d.test = clone(m.test);
     // pipes already in the ground are paid for only if the player changes them
     d.pipes.forEach(function (x) { if (x.existing) x.orig = clone(x.params); });
@@ -683,6 +683,7 @@
       if (!d.units) d.units = 'us';          // saved before designs were marked: already in psia / degR
       var fixed = U.repairDesign(d);         // converted a second time by mistake: undo it
       if (Comp.toInches(d)) fixed = true;    // saved with sizes in mm: to inches and Cv, once
+      if (Comp.lengthsToFeet(d)) fixed = true; // saved with pipe lengths in m: to ft, once
       // a repaired design or a changed mission takes the mission's own fixed parts and keeps the player's
       d = saved.sig === signature(m) && !fixed ? d : mergeDesign(m, d);
       if (m.test) d.test = clone(m.test); else delete d.test; // the test spec is the mission's, never a saved copy
@@ -691,6 +692,7 @@
     if (old && old.design && old.design.components) {
       var od = U.migrateDesign(old.design);
       Comp.toInches(od);
+      Comp.lengthsToFeet(od);
       return mergeDesign(m, od);
     }
     var s = startingDesign(m);

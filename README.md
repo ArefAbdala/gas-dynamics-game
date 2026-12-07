@@ -15,7 +15,7 @@ Everything you see and type is in US gas units: pressures in **psia** (psi for a
 difference, psig for gauge, as in the B31 Codes), temperatures in **°R** (°F + 459.67) and
 gas flow in **scfm**, standard cubic feet per minute at **14.696 psia and 60 °F
 (519.67 °R)**. Diameters and wall thicknesses are in **inches**, pipe roughness in inches,
-pipe lengths in m, and volumes (tanks and the K-bottle rack's water volume) in **ft³**.
+pipe lengths in **ft**, and volumes (tanks and the K-bottle rack's water volume) in **ft³**.
 Valves and regulators are sized by their flow coefficient **Cv**, regulators carry a rated
 flow in scfm, and relief valves are sized by their rated relieving capacity in **scfm of air
 at 10 % overpressure**, the way they are bought. The solver works in SI internally;
@@ -25,7 +25,34 @@ Older saved designs convert once when they load: bar / °C to psia / °R, then m
 µm roughness to inches, litres to ft³, a valve's or regulator's port diameter and $C_d$ to the
 Cv with the same choked flow (at $x_T = 0.72$), and a relief valve's bore to the capacity in scfm
 of air that bore passes at 10 % over its set pressure. A converted design is marked
-(`sizes: 'in-ft3'`) and is never converted twice.
+(`sizes: 'in-ft3'`) and is never converted twice. Pipe lengths saved in m convert to ft the
+same way (1 m = 3.2808 ft, kept to 4 significant figures) and the design is marked
+`lengths: 'ft'`; `tests/feet.test.js` covers it.
+
+## Share links, design files and results
+
+The **File** menu in the toolbar has four entries:
+
+* **Copy share link** copies a link that opens the current mission with your design in it. The
+  design rides in the link itself (base64 JSON after `#mission=<id>&design=`), so nothing is
+  uploaded anywhere.
+* **Download design (.json)** saves the same design as a file, and **Open design (.json)** opens
+  one. The file names its mission and opens there.
+* **Download results (.csv)** saves the last test's readings: one row per sample, a time column
+  in s, then every instrument on the diagram, in psia, °R or scfm as the instrument reads. Run a
+  test first; a file taken mid-run stops at that moment.
+
+A design from a link or a file asks before it replaces the one saved for that mission. It is
+checked first: only known parts, only pipes between parts that exist, and only the settings the
+Inspector offers for each part, numbers held to the Inspector's own limits. The mission's fixed
+parts (🔒) stay the mission's own; only their editable settings (an orifice size, a set point)
+come from the shared design. Like the suggested solution, a shared design's runs show their
+score but do not count toward your stars until **Delete all** clears it. The code is in
+`src/share.js`; `tests/share.test.js` covers it.
+
+**Links to a mission.** The address always names the open mission, as `#mission=<id>`, so a
+bookmark reopens it and the [ASME B31 study guide](https://arefabdala.github.io/ASME-B31/) can link
+straight to a mission (for example `#mission=pneumatic-test`).
 
 ## Delete all
 
@@ -226,6 +253,14 @@ interpolated between), and the design pressure and buildup limit fall with it. T
 step, and an overpressure is logged like a vessel's. Missions can require a pipe to stay within it.
 In a mission, a pipe marked as already in the ground costs nothing until the player changes it.
 
+**Where the numbers come from.** The design factors, the temperature factor table, the
+overpressure buildup limits, the test pressure factors, the relief set margin and the API 5L
+SMYS values are not typed into the game's code. They live in one file in the study guide repo,
+`docs/data/b31-rules.json`, with the edition and paragraph of each value. `src/b31-data.js`
+holds an exact copy, and `scripts/check-b31-guide.js` compares the two on every pull request,
+so a change goes into the guide first and the game follows. `tests/b31data.test.js` checks that
+the parts, the code checks and the missions read their numbers from it.
+
 No Code text is reproduced here. For study notes and links to free editions of the Code, see the
 [ASME B31 study guide](https://arefabdala.github.io/ASME-B31/study/b31-8/).
 
@@ -285,8 +320,12 @@ The rules and the warning text live in `src/codes.js`; the network logs the viol
 ## Verification
 
 ```bash
-npm test          # Node ≥ 18, no install needed
+npm test                          # Node ≥ 18, no install needed
+node scripts/check-b31-guide.js   # B31 numbers match the study guide's file
 ```
+
+GitHub Actions runs both on every pull request, on Node 22. The Pages site deploys only from
+main, and only after they pass (`.github/workflows/pages.yml`).
 
 * Ideal-gas limits ($c_p$, $\gamma$, $R$) and NIST densities for H₂ (350/700 bar), He, N₂ and O₂.
 * EOS round trips: $p(T, \rho(p, T))$ and $T(\rho, u)$.
@@ -363,7 +402,9 @@ flowchart LR
   B31 --> US["#8 to #10 US units,<br/>equations, solutions"]
   US --> CC["#11 to #14 star costs, racks,<br/>Cv, B31 code checks"]
   CC --> PP["#15 #16 history<br/>#17 overpressure protection,<br/>10 min hold, relief set"]
-  PP --> NOW["#18 strength test,<br/>T derating, code tags"]
+  PP --> ST["#18 strength test,<br/>T derating, code tags"]
+  ST --> FX["#19 review fixes<br/>#20 #21 TeX, choked Mach form"]
+  FX --> NOW["#22 CI on PRs, B31 data file,<br/>ft lengths, share links"]
 ```
 
 ### Mach Lab (first version)
@@ -408,3 +449,7 @@ that version.
 | #16 | Pointed the README's Mach Lab note at its commit on main |
 | #17 | Reworked Code Line around overpressure protection (B31.8 para. 845), held Pneumatic Test for 10 minutes and checked its relief set pressure (B31.3 paras. 345.2.2(a) and 345.5.2) |
 | #18 | Added Mission 11, Strength Test (B31.8 Table 841.3.2-1 with its 2 hour hold and MAOP), derated rated pipe for hot gas by the Table 841.1.8-1 temperature factor, wall heat transfer for Pipe parts, and a code tag on each code mission |
+| #19 | Fixed mission shortcuts, the phone Inspector and results, and made every suggested solution buildable |
+| #20 | Wrote every equation in the game's text as TeX and typeset it inline with KaTeX |
+| #21 | Showed choked flow in the Mach-number form and explained $g_c$ |
+| #22 | Ran the tests on every pull request and deployed only after they pass, read the B31 numbers from the study guide's data file, moved pipe lengths to ft, and added share links, design files, a results CSV and links to a mission |
