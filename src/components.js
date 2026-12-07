@@ -2,7 +2,7 @@
  * Component catalog: parameters (in display units), ports, symbol sizes and costs.
  * Shared by the network builder, the editor and the missions.
  *
- * Parameter units are what the player sees: psia (psi for a difference), deg R, in, ft3, m, s, scfm.
+ * Parameter units are what the player sees: psia (psi for a difference), deg R, in, ft, ft3, s, scfm.
  * Diameters and wall thicknesses are in inches; valves and regulators are sized by Cv; a relief
  * valve by its rated capacity in scfm of air at 10 % overpressure.
  */
@@ -213,7 +213,7 @@
     fOpt('2', 'Class 2'), fOpt('3', 'Class 3'), fOpt('4', 'Class 4')];
 
   var PIPE_PARAMS = [
-    { key: 'L', label: 'Length', unit: 'm', min: 0.05, max: 2000, step: 0.05, def: 1 },
+    { key: 'L', label: 'Length', unit: 'ft', min: 0.2, max: 6500, step: 0.1, def: 3 },
     { key: 'D', label: 'Inner diameter', unit: 'in', min: 0.02, max: 12, step: 0.01, def: 0.3 },
     { key: 'eps', label: 'Wall roughness', unit: 'in', min: 0, max: 0.02, step: 0.00001, def: 0.0018 },
     { key: 'K', label: 'Fittings loss $K$', unit: '', min: 0, max: 50, step: 0.1, def: 0.5 },
@@ -282,9 +282,9 @@
     var D = p.D * MM, t = p.t * MM;
     var perM = 0.4 + 0.08 * D;
     if (isRated(p)) perM += 7850 * Math.PI * t * (D + t) * 1e-6;
-    return Math.round(2 + p.L * perM);
+    return Math.round(2 + p.L * U.FT * perM); // L in ft; costs were set per metre
   }
-  CATALOG.line.params = PIPE_PARAMS.map(function (q) { return Object.assign({}, q, q.key === 'L' ? { def: 5 } : {}); });
+  CATALOG.line.params = PIPE_PARAMS.map(function (q) { return Object.assign({}, q, q.key === 'L' ? { def: 16 } : {}); });
   // A line can also trade heat with its steel wall, held at ambient: a long line has a large
   // wall area and far more heat capacity in its steel than in its gas, so a slow fill or a
   // long hold settles back to the ground temperature. Off by default, as before.
@@ -342,6 +342,18 @@
     return true;
   }
 
+  // Designs saved before pipe lengths went to feet held them in metres. lengthsToFeet
+  // converts such a design in place, once: it marks it lengths: 'ft', and a marked design
+  // is never converted again. Lengths keep 4 significant figures, so a 1 m pipe becomes 3.281 ft.
+  function lengthsToFeet(d) {
+    if (!d || d.lengths === 'ft') return false;
+    function ft(P) { if (P && typeof P.L === 'number') P.L = sig(P.L / U.FT, 4); }
+    (d.components || []).forEach(function (c) { if (c.type === 'line') ft(c.params); });
+    (d.pipes || []).forEach(function (p) { ft(p.params); ft(p.orig); });
+    d.lengths = 'ft';
+    return true;
+  }
+
   // Port position in world coordinates for a placed component {x, y, rot (deg)}.
   function portPos(comp, port) {
     var loc = CATALOG[comp.type].ports[port];
@@ -357,7 +369,7 @@
 
   var api = { K_BOTTLE: K_BOTTLE, bottleArea: bottleArea, CATALOG: CATALOG, PIPE_PARAMS: PIPE_PARAMS, PALETTE: PALETTE, INSTRUMENTS: INSTRUMENTS, isSensor: isSensor, canAttach: canAttach, defaults: defaults,
     GRADES: GRADES, isRated: isRated, designPressure: designPressure, allowedBuildup: allowedBuildup, tempFactor: tempFactor, paramList: paramList, cost: cost, portPos: portPos, portDir: portDir,
-    MM: MM, XT_DEF: XT_DEF, toInches: toInches, cvEquivalent: cvEquivalent,
+    MM: MM, XT_DEF: XT_DEF, toInches: toInches, lengthsToFeet: lengthsToFeet, cvEquivalent: cvEquivalent,
     reliefCdA: reliefCdA, reliefCapacity: reliefCapacity, reliefEquivalent: reliefEquivalent };
   if (isNode) module.exports = api;
   else root.GSComponents = api;

@@ -738,12 +738,12 @@
       case 'relief': return num(P.set) + ' psia, ' + num(P.qr) + ' scfm';
       case 'burst': return num(P.dp) + ' psid, Ø ' + num(P.d) + ' in';
       case 'cooler': return num(P.Tout) + ' °R out';
-      case 'line': return 'Ø ' + num(P.D) + ' in × ' + num(P.L) + ' m';
+      case 'line': return 'Ø ' + num(P.D) + ' in × ' + num(P.L) + ' ft';
       default: return '';
     }
   }
   function pipeSpec(P) {
-    return 'Ø ' + num(P.D) + ' in × ' + num(P.L) + ' m' + (P.grade && P.grade !== 'none' && P.t ? ', ' + num(P.t) + ' in wall' : '');
+    return 'Ø ' + num(P.D) + ' in × ' + num(P.L) + ' ft' + (P.grade && P.grade !== 'none' && P.t ? ', ' + num(P.t) + ' in wall' : '');
   }
   function solutionDiagram(m) {
     var fig = h('figure', { class: 'sol-diagram' });
@@ -1089,7 +1089,7 @@
   function renderGasModel(p, gasId) {
     var info = R.gasInfo(gasId), d = h('details', { class: 'eqbox' });
     d.appendChild(h('summary', null, 'Gas model, units & sources'));
-    d.appendChild(h('p', { class: 'small' }, 'Pressures are in psia (absolute), pressure differences in psi, temperatures in °R (°F + 459.67) and gas flow in scfm: standard cubic feet per minute at 14.696 psia and 60 °F (519.67 °R). Diameters and wall thicknesses are in inches, pipe lengths in m and volumes in ft³. Valves and regulators are sized by their flow coefficient Cv. The solver works in SI internally and converts at the edges.'));
+    d.appendChild(h('p', { class: 'small' }, 'Pressures are in psia (absolute), pressure differences in psi, temperatures in °R (°F + 459.67) and gas flow in scfm: standard cubic feet per minute at 14.696 psia and 60 °F (519.67 °R). Diameters and wall thicknesses are in inches, pipe lengths in ft and volumes in ft³. Valves and regulators are sized by their flow coefficient Cv. The solver works in SI internally and converts at the edges.'));
     d.appendChild(h('h4', null, esc(info.name) + ' properties'));
     var ul = h('ul', { class: 'defaults' });
     info.rows.forEach(function (x) {
@@ -1303,7 +1303,7 @@
     var item = sel && (sel.kind === 'pipe' ? editor.pipe(sel.id) : editor.comp(sel.id));
     if (!item) { bar.hidden = true; return; }
     bar.hidden = false;
-    $('selName').textContent = sel.kind === 'pipe' ? 'Pipe (' + (item.params.D || C.defaults('pipe').D) + ' in, ' + (item.params.L || 1) + ' m)' : editor.displayName(item);
+    $('selName').textContent = sel.kind === 'pipe' ? 'Pipe (' + (item.params.D || C.defaults('pipe').D) + ' in, ' + (item.params.L || C.defaults('pipe').L) + ' ft)' : editor.displayName(item);
     $('selRotate').hidden = sel.kind === 'pipe' || !!item.locked || C.isSensor(item.type);
     $('selDelete').hidden = !!item.locked;
     $('selDelete').disabled = $('selRotate').disabled = S.running;

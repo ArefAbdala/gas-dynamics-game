@@ -40,6 +40,7 @@
   var H_NATURAL = 20;              // W/(m^2 K) wall heat transfer coefficient
 
   var IN = 0.0254;                 // m per inch: part diameters are in inches
+  var FT = U.FT;                   // m per foot: pipe lengths are in feet
   function area(din) { return Math.PI * 0.25 * din * din * IN * IN; }
   function clamp01(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
   // Clamp to [0, 1] with rounded corners (C1-continuous) so Newton sees no kinks.
@@ -110,8 +111,8 @@
     (sys.pipes || []).forEach(function (pp) {
       var P = Object.assign(Comp.defaults('pipe'), pp.params || {});
       var a = portNode(pp.a), b = portNode(pp.b);
-      var pipe = { L: P.L, D: P.D * IN, eps: P.eps * IN, K: P.K };
-      var A = area(P.D), vol = A * P.L;
+      var pipe = { L: P.L * FT, D: P.D * IN, eps: P.eps * IN, K: P.K }; // L in ft
+      var A = area(P.D), vol = A * pipe.L;
       [a, b].forEach(function (n) { if (!nodes[n].fixed) nodes[n].V += 0.5 * vol; });
       var L = { kind: 'pipe', id: pp.id, a: a, b: b, area: A, pipe: pipe,
         flow: function (pa, pb, NA, NB) { return A * Flow.pipeFlux(pa, pb, NA, NB, pipe); } };
@@ -273,9 +274,9 @@
         break;
       }
       case 'line': {
-        var pipe = { L: P.L, D: P.D * IN, eps: P.eps * IN, K: P.K }, A = area(P.D);
-        L.area = A; L.pipe = pipe; L.volume = A * P.L;
-        if (P.heat === 'wall') L.wallHA = H_NATURAL * Math.PI * P.D * IN * P.L; // inner wall area, split between the two ends
+        var pipe = { L: P.L * FT, D: P.D * IN, eps: P.eps * IN, K: P.K }, A = area(P.D); // L in ft
+        L.area = A; L.pipe = pipe; L.volume = A * pipe.L;
+        if (P.heat === 'wall') L.wallHA = H_NATURAL * Math.PI * P.D * IN * pipe.L; // inner wall area, split between the two ends
         var Pl = Comp.designPressure(P);
         if (Pl !== null) { L.rated = P; L.pDesign = Pl * PSI; L.pBuildup = Comp.allowedBuildup(P) * PSI; L.Tfac = 1; } // B31.8 design pressure and para. 845.4.1 buildup, Pa gauge
         L.flow = function (pa, pb, NA, NB) { return A * Flow.pipeFlux(pa, pb, NA, NB, pipe); };
