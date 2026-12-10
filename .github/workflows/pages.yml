@@ -27,6 +27,8 @@ jobs:
         run: npm test
       - name: Check the B31 numbers match the study guide
         run: node scripts/check-b31-guide.js
+      - name: Check src/missions-data.js matches missions/*.json
+        run: node scripts/build-missions.js --check
 
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

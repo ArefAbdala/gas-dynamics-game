@@ -1,0 +1,44 @@
+{
+  "id": "fail-safe",
+  "title": "Fail Safe",
+  "gas": "n2",
+  "duration": 60,
+  "brief": "A 600 psia supply feeds a process vessel rated 150 psia through a regulator set at 120 psia. In this test the regulator fails wide open at 20 s. Protect the vessel without dumping gas during normal running.",
+  "concept": "Every vessel that can be fed from a source above its rating needs overpressure protection sized for the worst credible case. A relief valve must pass the full failed-open flow while the vessel pressure is still within its allowed accumulation. That flow is choked through the failed regulator, so you can estimate it from the regulator size and the supply pressure.",
+  "hints": [
+    "Run without protection first. Put a flow meter on the regulator to read its failed-open flow.",
+    "A relief valve is fully open only at 10 % above its set pressure. Set it so that full lift happens below the vessel rating, but high enough that it stays shut during normal running.",
+    "The relief must pass at least the failed-open flow at that pressure. Its line losses count too."
+  ],
+  "parts": ["line", "relief", "orifice", "valve", "check", "junction", "vent"],
+  "budget": 120,
+  "par": 75,
+  "components": [
+    { "id": "sup", "type": "supply", "name": "600 psia supply", "x": 100, "y": 240, "locked": true, "params": { "p": 600, "T": 528 } },
+    { "id": "reg", "type": "regulator", "name": "Regulator", "x": 260, "y": 240, "locked": true, "params": { "set": 120, "Cv": 0.29, "xT": 0.72, "droop": 5, "qr": 25, "failOpenAt": 20 } },
+    { "id": "ves", "type": "tank", "name": "Process vessel", "x": 460, "y": 240, "locked": true, "params": { "V": 3.531, "p0": 119, "T0": 528, "mawp": 150, "heat": "natural" } },
+    { "id": "use", "type": "orifice", "name": "Process demand", "x": 640, "y": 240, "locked": true, "params": { "d": 0.06, "Cd": 0.62 } },
+    { "id": "stk", "type": "vent", "name": "Stack", "x": 780, "y": 240, "locked": true, "params": { "p": 14.696 } },
+    { "id": "PT-1", "type": "pt", "name": "PT-1", "x": 400, "y": 380, "locked": true, "at": { "c": "ves" }, "params": {} }
+  ],
+  "pipes": [
+    { "id": "l1", "a": { "c": "sup", "p": "out" }, "b": { "c": "reg", "p": "in" }, "locked": true, "params": { "L": 3, "D": 0.4 } },
+    { "id": "l2", "a": { "c": "reg", "p": "out" }, "b": { "c": "ves", "p": "w" }, "locked": true, "params": { "L": 3, "D": 0.4 } },
+    { "id": "l3", "a": { "c": "ves", "p": "e" }, "b": { "c": "use", "p": "in" }, "locked": true, "params": { "L": 3, "D": 0.4 } },
+    { "id": "l4", "a": { "c": "use", "p": "out" }, "b": { "c": "stk", "p": "in" }, "locked": true, "params": { "L": 3, "D": 0.4 } }
+  ],
+  "objectives": [
+    { "type": "limit", "label": "PT-1 (vessel) never above its 150 psia rating", "probe": { "id": "PT-1", "qty": "p" }, "max": 150 },
+    { "type": "band", "label": "PT-1 (vessel) stays above 110 psia before the failure", "probe": { "id": "PT-1", "qty": "p" }, "min": 110, "max": 150, "from": 0, "to": 19.9 }
+  ],
+  "solution": {
+    "components": [
+      { "id": "rv", "type": "relief", "x": 460, "y": 80, "rot": 0, "params": { "set": 130, "qr": 130 } },
+      { "id": "v2", "type": "vent", "x": 620, "y": 80, "params": { "p": 14.696 } }
+    ],
+    "pipes": [
+      { "id": "p1", "a": { "c": "ves", "p": "n" }, "b": { "c": "rv", "p": "in" }, "params": { "L": 1.5, "D": 0.5 } },
+      { "id": "p2", "a": { "c": "rv", "p": "out" }, "b": { "c": "v2", "p": "in" }, "params": { "L": 1.5, "D": 0.625 } }
+    ]
+  }
+}

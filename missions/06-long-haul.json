@@ -1,0 +1,30 @@
+{
+  "id": "long-haul",
+  "title": "Long Haul",
+  "gas": "air",
+  "duration": 30,
+  "brief": "A pneumatic tool 260 ft from the compressor needs at least 100 psia at its inlet while it runs. Choose the line size: copper costs money.",
+  "concept": "Wall friction costs pressure in proportion to the friction factor, the length over diameter and the dynamic pressure $\\rho V^2/2$. For a fixed mass flow, velocity scales as $1/D^2$, so the pressure drop falls roughly as $1/D^5$. Compressible flow makes it worse: as pressure falls the gas expands and speeds up.",
+  "hints": [
+    "Select the long line during or after a run and read its velocity, Reynolds number and friction factor.",
+    "Halving the diameter costs about 32 times the pressure drop. Small changes in size go a long way.",
+    "The tool draws more flow at higher inlet pressure, so the line and the tool interact. Iterate."
+  ],
+  "parts": [],
+  "budget": 150,
+  "par": 125,
+  "components": [
+    { "id": "cmp", "type": "supply", "name": "Compressor", "x": 120, "y": 240, "locked": true, "params": { "p": 130, "T": 537 } },
+    { "id": "tool", "type": "orifice", "name": "Tool", "x": 660, "y": 240, "locked": true, "params": { "d": 0.2, "Cd": 0.8 } },
+    { "id": "atm", "type": "vent", "name": "Exhaust", "x": 800, "y": 240, "locked": true, "params": { "p": 14.696 } },
+    { "id": "PT-1", "type": "pt", "name": "PT-1", "x": 600, "y": 130, "locked": true, "at": { "c": "tool", "p": "in" }, "params": {} }
+  ],
+  "pipes": [
+    { "id": "line", "a": { "c": "cmp", "p": "out" }, "b": { "c": "tool", "p": "in" }, "locked": true, "editable": ["D", "eps"], "params": { "L": 260, "D": 0.25, "eps": 0.00006, "K": 2 } },
+    { "id": "tail", "a": { "c": "tool", "p": "out" }, "b": { "c": "atm", "p": "in" }, "locked": true, "params": { "L": 1, "D": 0.5 } }
+  ],
+  "objectives": [
+    { "type": "band", "label": "PT-1 (tool inlet) at least 100 psia from 5 s to 30 s", "probe": { "id": "PT-1", "qty": "p" }, "min": 100, "max": 130, "from": 5, "to": 30 }
+  ],
+  "solution": { "components": [], "pipes": [], "edits": { "line": { "D": 0.55 } } }
+}

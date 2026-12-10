@@ -1,0 +1,38 @@
+{
+  "id": "first-flow",
+  "title": "First Flow",
+  "gas": "air",
+  "duration": 10,
+  "brief": "A wind-tunnel calibration rig needs a steady 50 scfm of air discharged to atmosphere from the 115 psia (100 psig) shop supply. The discharge line to atmosphere is already in, with flow meter FM-1 on it, and so is the calibration orifice that has to set the flow. Pipe the supply through the orifice to the discharge line and size its bore so that FM-1 reads 50 scfm with the orifice choked.",
+  "concept": "When the downstream pressure is below about half the upstream pressure, the gas reaches the speed of sound in the narrowest section and the flow chokes. The mass flow through a throat of area $A$ at Mach number $M$ is $\\dot m=\\frac{C_dA\\,p_t}{\\sqrt{T_t}}\\sqrt{\\frac{\\gamma}{R}}\\;M\\left(1+\\frac{\\gamma-1}{2}M^2\\right)^{-\\frac{\\gamma+1}{2(\\gamma-1)}}$, with $p_t$ and $T_t$ the upstream total (stagnation) pressure and temperature and $C_d$ the discharge coefficient. Choked, the throat sits at $M=1$, so the flow is set only by $A$, $C_d$, $p_t$ and $T_t$. That form needs consistent units (SI, or slugs). The game shows $p_t$ in psia and $\\dot m$ in lbm/s, and a pound-force is not a pound-mass, so it multiplies $\\gamma/R$ by $g_c=32.174\\ \\mathrm{lbm\\,ft/(lbf\\,s^2)}$, the unit conversion between them, not gravity. It also divides $R$ by the real-gas compressibility $Z$. Open \"Equations & sources\" on any part to see this with your numbers in it.",
+  "hints": [
+    "The orifice sets the flow only while it is choked. Select it after a run and read its pressure ratio.",
+    "Check the pressure ratio across your restriction in the inspector. Below the critical ratio (about 0.53 for air) it is choked, and the flow scales with its area.",
+    "The pipes have pressure losses of their own. If you are a little low, a slightly larger bore or a shorter, fatter pipe helps. A pipe so thin that it chokes on its own takes the job away from the orifice."
+  ],
+  "parts": ["line", "valve", "junction"],
+  "budget": 40,
+  "par": 20,
+  "components": [
+    { "id": "shop", "type": "supply", "name": "Shop air", "x": 140, "y": 240, "locked": true, "params": { "p": 115, "T": 528 } },
+    { "id": "o1", "type": "orifice", "name": "Calibration orifice", "x": 340, "y": 240, "locked": true, "paid": true, "editable": ["d"], "params": { "d": 0.1, "Cd": 0.62 } },
+    { "id": "dis", "type": "line", "name": "Discharge line", "x": 540, "y": 240, "locked": true, "params": { "L": 6.5, "D": 1, "eps": 0.0018, "K": 0.5 } },
+    { "id": "exit", "type": "vent", "name": "Atmosphere", "x": 720, "y": 240, "locked": true, "params": { "p": 14.696 } },
+    { "id": "FM-1", "type": "fm", "name": "FM-1", "x": 540, "y": 130, "locked": true, "at": { "c": "dis" }, "params": {} }
+  ],
+  "pipes": [
+    { "id": "tail", "a": { "c": "dis", "p": "out" }, "b": { "c": "exit", "p": "in" }, "locked": true, "params": { "L": 1, "D": 1 } }
+  ],
+  "objectives": [
+    { "type": "band", "label": "FM-1 (discharge line to atmosphere) 45 to 55 scfm from 2 s to 10 s", "probe": { "id": "FM-1", "qty": "mdot" }, "min": 45, "max": 55, "from": 2, "to": 10 },
+    { "type": "choked", "label": "Calibration orifice stays choked from 2 s to 10 s, so it sets the flow", "probe": { "id": "o1" }, "from": 2, "to": 10 }
+  ],
+  "solution": {
+    "components": [],
+    "pipes": [
+      { "id": "p1", "a": { "c": "shop", "p": "out" }, "b": { "c": "o1", "p": "in" }, "params": { "L": 3, "D": 0.4 } },
+      { "id": "p2", "a": { "c": "o1", "p": "out" }, "b": { "c": "dis", "p": "in" }, "params": { "L": 3, "D": 0.4 } }
+    ],
+    "edits": { "o1": { "d": 0.226 } }
+  }
+}

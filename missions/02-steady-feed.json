@@ -1,0 +1,36 @@
+{
+  "id": "steady-feed",
+  "title": "Steady Feed",
+  "gas": "n2",
+  "duration": 45,
+  "brief": "Feed nitrogen from the 175 psia header into a 7.06 ft³ receiver, which starts at atmospheric pressure (14.7 psia), at a constant 35 scfm even as the receiver pressure climbs. The feed orifice is in place: pipe it in and size its bore so it stays choked for the whole fill.",
+  "concept": "An unchoked restriction passes a flow that depends on the pressure difference, so the flow falls as the receiver fills. A choked restriction does not \"see\" the downstream pressure at all: as long as the receiver stays below the critical pressure ratio, the flow stays constant.",
+  "hints": [
+    "Compare FM-1 with PT-1 on the chart. If the flow sags as the receiver pressure climbs, the restriction is not choked.",
+    "Choking needs the downstream pressure to stay below roughly 0.53 times the upstream pressure. Work out how high the receiver gets in 45 s.",
+    "The flow scales with the effective area CₑA. Use the first run to calibrate, then scale the area by the ratio of the flow you want to the flow you got."
+  ],
+  "parts": ["line", "valve", "junction", "check"],
+  "budget": 50,
+  "par": 25,
+  "components": [
+    { "id": "header", "type": "supply", "name": "N₂ header", "x": 140, "y": 240, "locked": true, "params": { "p": 175, "T": 528 } },
+    { "id": "o1", "type": "orifice", "name": "Feed orifice", "x": 380, "y": 240, "locked": true, "paid": true, "editable": ["d"], "params": { "d": 0.25, "Cd": 0.62 } },
+    { "id": "rcv", "type": "tank", "name": "Receiver", "x": 640, "y": 240, "locked": true, "params": { "V": 7.063, "p0": 14.696, "T0": 528, "mawp": 220, "heat": "natural" } },
+    { "id": "FM-1", "type": "fm", "name": "FM-1", "x": 560, "y": 110, "locked": true, "at": { "c": "rcv" }, "params": {} },
+    { "id": "PT-1", "type": "pt", "name": "PT-1", "x": 720, "y": 110, "locked": true, "at": { "c": "rcv" }, "params": {} }
+  ],
+  "pipes": [],
+  "objectives": [
+    { "type": "band", "label": "FM-1 (flow into the receiver) 32 to 38 scfm from 2 s to 45 s", "probe": { "id": "FM-1", "qty": "mdot" }, "min": 32, "max": 38, "from": 2, "to": 45 },
+    { "type": "choked", "label": "Feed orifice stays choked from 2 s to 45 s", "probe": { "id": "o1" }, "from": 2, "to": 45 }
+  ],
+  "solution": {
+    "components": [],
+    "pipes": [
+      { "id": "p1", "a": { "c": "header", "p": "out" }, "b": { "c": "o1", "p": "in" }, "params": { "L": 3, "D": 0.4 } },
+      { "id": "p2", "a": { "c": "o1", "p": "out" }, "b": { "c": "rcv", "p": "w" }, "params": { "L": 3, "D": 0.4 } }
+    ],
+    "edits": { "o1": { "d": 0.15 } }
+  }
+}

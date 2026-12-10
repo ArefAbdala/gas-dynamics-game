@@ -211,7 +211,8 @@ valve and failure events.
 ```mermaid
 flowchart LR
   UI[app.js<br/>runner · chart · panels] --> ED[editor.js<br/>SVG piping diagram]
-  UI --> MI[missions.js<br/>missions · objectives · scoring]
+  UI --> MI[missions.js<br/>objectives · scoring]
+  MD[missions/*.json<br/>via missions-data.js] --> MI
   MI --> CO[codes.js<br/>ASME B31 code checks]
   UI --> CO
   UI --> NW[network.js<br/>transient network solver]
@@ -248,6 +249,50 @@ mission's budget, three for keeping it at or under par. Every mission that has o
 regulator or relief valve also checks that each one stays within its rated flow, and the result
 panel names any part run past its rating. The game shows only the running
 cost up top; each mission's **Stars** list gives the cost each star needs. Progress and each mission's diagram are saved in the browser.
+
+### Missions are data files
+
+Each mission is one JSON file in `missions/`, named by its place in the list and its id:
+`01-first-flow.json` to `11-strength-test.json`. `scripts/build-missions.js` joins them into
+`src/missions-data.js`, which the page loads with a plain script tag, so the game still opens from
+disk with no server and no build step for players. `src/missions.js` reads the list from there and
+keeps the code that scores a run. The JSON files are the ones to edit: `npm test` and CI fail when
+`src/missions-data.js` no longer matches them.
+
+```mermaid
+flowchart LR
+  J["missions/*.json<br/>one file per mission"] -->|node scripts/build-missions.js| D[src/missions-data.js]
+  D --> M[src/missions.js<br/>objectives · scoring]
+  M --> A[app.js]
+```
+
+**Adding a mission**
+
+1. Copy a mission file that is close to yours and give it the next number and a new id, such as
+   `12-cascade-fill.json` with `"id": "cascade-fill"`. The id is lower case with dashes and must match
+   the file name.
+2. Edit its fields (table below). Numbers are in the game's own units, as the Inspector shows them:
+   psia, °R, scfm, in., ft, ft³, Cv and seconds.
+3. Run `node scripts/build-missions.js`, then `npm test`. The tests run your suggested design and need
+   it to earn 3 stars, and need the starting diagram to fail.
+4. Two steps still live in code. Progress codes freeze the mission order per format, so add the new
+   id at the end of a new list (MF2) in `PROGRESS_ORDER` in `src/share.js`, keeping the MF1 list as it
+   is so older codes still open. And the tests expect a "Suggested solution" walkthrough for every
+   mission, written in `src/solutions.js`.
+
+| Field | What it holds |
+|---|---|
+| `id`, `title`, `gas` | Id (as in the file name), the name players see, and the working gas: `air`, `n2`, `o2`, `he` or `h2` |
+| `duration` | Length of a test run, s |
+| `brief`, `concept`, `hints` | The task, the physics behind it, and the hints in order. TeX goes between `$` signs, with each backslash doubled in JSON (`\\dot m`) |
+| `parts` | The parts the player may add, by catalog type as in `src/components.js` (such as `line`, `orifice`, `valve`, `regulator`, `relief`, `burst`, `check`, `cooler`, `junction`, `vent`); `[]` for none |
+| `budget`, `par` | The highest cost for 2 stars and for 3 stars, in the cost the game shows up top |
+| `components`, `pipes` | The fixed starting diagram. `locked` parts cannot be moved or deleted; `editable` lists the settings the player may still change; a `paid` part counts toward the cost; an `existing` pipe counts only once the player changes it |
+| `objectives` | What a run must do. The types (`band`, `reach`, `limit`, `final`, `choked`, `rated`) are listed at the top of `src/missions.js`. The ratings and B31 code objectives are added by the game where they apply |
+| `solution` | The reference design: `components` and `pipes` to add, and `edits` to settings of fixed parts |
+| `altSolution` | Optional second design (Code Line's heavier wall) |
+| `codeTag`, `ref`, `test` | Optional: the code and paragraphs a code mission checks, a link to the study guide, and a B31 pressure test window |
+| `notes` | Optional notes for people reading the file; the game ignores them |
 
 ## Pipe rating (ASME B31.8)
 
@@ -334,11 +379,12 @@ The rules and the warning text live in `src/codes.js`; the network logs the viol
 ## Verification
 
 ```bash
-npm test                          # Node ≥ 18, no install needed
-node scripts/check-b31-guide.js   # B31 numbers match the study guide's file
+npm test                           # Node ≥ 18, no install needed
+node scripts/check-b31-guide.js    # B31 numbers match the study guide's file
+node scripts/build-missions.js --check  # src/missions-data.js matches missions/*.json
 ```
 
-GitHub Actions runs both on every pull request, on Node 22. The Pages site deploys only from
+GitHub Actions runs all three on every pull request, on Node 22. The Pages site deploys only from
 main, and only after they pass (`.github/workflows/pages.yml`).
 
 * Ideal-gas limits ($c_p$, $\gamma$, $R$) and NIST densities for H₂ (350/700 bar), He, N₂ and O₂.
@@ -364,6 +410,10 @@ main, and only after they pass (`.github/workflows/pages.yml`).
   stays-choked objective fails with the time; the rack's live equations show its inventory and
   dropout events; a rack saved in the old units is restored.
 * Every mission's reference design earns 3 stars and its starting diagram does not pass.
+* Mission files (`tests/missions-json.test.js`): `src/missions-data.js` matches `missions/*.json`;
+  every file is valid JSON with the required fields and an id that matches its name; the game
+  plays them in file order; and the 11 missions load exactly as `src/missions.js` defined them in
+  code before the move to JSON (a fingerprint of each).
 * Cv, ratings and saved sizes (`tests/cv.test.js`): Cv flow matches ISA-75.01 worked by hand in
   US units, unchoked and choked ($Y = 2/3$ past $F_\gamma x_T$); one Cv is a 0.0307 in² nozzle; a relief
   rated Q scfm passes Q scfm of air at 110 % of set; a regulator past its rated flow and a relief
@@ -419,7 +469,8 @@ flowchart LR
   PP --> ST["#18 strength test,<br/>T derating, code tags"]
   ST --> FX["#19 review fixes<br/>#20 #21 TeX, choked Mach form"]
   FX --> SH["#22 CI on PRs, B31 data file,<br/>ft lengths, share links"]
-  SH --> NOW["#23 MIT license, KaTeX 0.16.47,<br/>progress codes"]
+  SH --> PC["#23 MIT license, KaTeX 0.16.47,<br/>progress codes"]
+  PC --> NOW["#24 missions as<br/>JSON files"]
 ```
 
 ### Mach Lab (first version)
@@ -469,6 +520,7 @@ that version.
 | #21 | Showed choked flow in the Mach-number form and explained $g_c$ |
 | #22 | Ran the tests on every pull request and deployed only after they pass, read the B31 numbers from the study guide's data file, moved pipe lengths to ft, and added share links, design files, a results CSV and links to a mission |
 | #23 | Added the MIT license, updated KaTeX from 0.16.9 to 0.16.47 and added progress codes that carry stars between devices |
+| #24 | Moved each mission into its own JSON file in `missions/`, built into `src/missions-data.js`, with no change to any mission |
 
 ## License
 
