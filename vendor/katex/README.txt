@@ -1,1 +1,1 @@
-KaTeX 0.16.9 (MIT licence, see LICENSE), from the npm package "katex@0.16.9": dist/katex.min.js, dist/katex.min.css and the woff2 fonts. Loaded on demand by src/app.js for the "Equations & sources" panels.
+KaTeX 0.16.47 (MIT licence, see LICENSE), from the npm package "katex@0.16.47": dist/katex.min.js, dist/katex.min.css and the woff2 fonts. Loaded on demand by src/app.js for the "Equations & sources" panels.

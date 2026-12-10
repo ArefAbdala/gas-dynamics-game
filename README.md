@@ -31,7 +31,7 @@ same way (1 m = 3.2808 ft, kept to 4 significant figures) and the design is mark
 
 ## Share links, design files and results
 
-The **File** menu in the toolbar has four entries:
+The **File** menu in the toolbar has six entries:
 
 * **Copy share link** copies a link that opens the current mission with your design in it. The
   design rides in the link itself (base64 JSON after `#mission=<id>&design=`), so nothing is
@@ -41,6 +41,8 @@ The **File** menu in the toolbar has four entries:
 * **Download results (.csv)** saves the last test's readings: one row per sample, a time column
   in s, then every instrument on the diagram, in psia, °R or scfm as the instrument reads. Run a
   test first; a file taken mid-run stops at that moment.
+* **Copy progress code** and **Enter progress code** carry your stars to another device (see
+  below).
 
 A design from a link or a file asks before it replaces the one saved for that mission. It is
 checked first: only known parts, only pipes between parts that exist, and only the settings the
@@ -53,6 +55,18 @@ score but do not count toward your stars until **Delete all** clears it. The cod
 **Links to a mission.** The address always names the open mission, as `#mission=<id>`, so a
 bookmark reopens it and the [ASME B31 study guide](https://arefabdala.github.io/ASME-B31/) can link
 straight to a mission (for example `#mission=pneumatic-test`).
+
+**Progress codes.** Stars and the last mission open are kept only in the browser. **Copy progress
+code** gives a short code such as `MF1-33210000000-4-2R`; **Enter progress code** on another device
+takes it in. The parts are the format (`MF1` fixes the mission order), the stars for Missions 1
+to 11 (0 to 3 each), the last mission open (0 for none, then 1 to 11, then `C` for the free
+build) and a two character check. A mistyped or swapped character fails the check, and a code
+that is not whole changes nothing. Taking in a code keeps the better score on every mission, so it
+never takes a star away, then opens the code's last mission. Case, spaces and dashes do not
+matter. A code carries stars, not designs: send a design with a share link or a design file.
+A new mission gets a new format (`MF2`) with the mission added at the end, and older codes still
+open. A code is not a proof of work, since anyone can type one. The code is in `src/share.js`;
+`tests/progress.test.js` covers it.
 
 ## Delete all
 
@@ -86,7 +100,7 @@ timeline. Under it, every value the game fills in (surface roughness, discharge
 coefficients, heat transfer coefficient, droop, design factor and the hidden model
 constants) says where it comes from and why, marked as checked against a source, a
 cited standard value, a game assumption or just a starting value. The Mission panel has
-the same for the gas model. Equations are typeset with KaTeX 0.16.9, vendored in
+the same for the gas model. Equations are typeset with KaTeX 0.16.47, vendored in
 `vendor/katex` (MIT) and loaded only when a dropdown is opened. Each equation is written as short
 stacked lines so it fits the roughly 300 px panel on a phone without sideways scrolling
 (every static and live equation was typeset and measured at that width; the widest is
@@ -404,7 +418,8 @@ flowchart LR
   CC --> PP["#15 #16 history<br/>#17 overpressure protection,<br/>10 min hold, relief set"]
   PP --> ST["#18 strength test,<br/>T derating, code tags"]
   ST --> FX["#19 review fixes<br/>#20 #21 TeX, choked Mach form"]
-  FX --> NOW["#22 CI on PRs, B31 data file,<br/>ft lengths, share links"]
+  FX --> SH["#22 CI on PRs, B31 data file,<br/>ft lengths, share links"]
+  SH --> NOW["#23 MIT license, KaTeX 0.16.47,<br/>progress codes"]
 ```
 
 ### Mach Lab (first version)
@@ -453,3 +468,11 @@ that version.
 | #20 | Wrote every equation in the game's text as TeX and typeset it inline with KaTeX |
 | #21 | Showed choked flow in the Mach-number form and explained $g_c$ |
 | #22 | Ran the tests on every pull request and deployed only after they pass, read the B31 numbers from the study guide's data file, moved pipe lengths to ft, and added share links, design files, a results CSV and links to a mission |
+| #23 | Added the MIT license, updated KaTeX from 0.16.9 to 0.16.47 and added progress codes that carry stars between devices |
+
+## License
+
+Manifold is released under the [MIT License](LICENSE), copyright 2026 Aref Abdala. KaTeX in
+`vendor/katex` keeps its own MIT license (`vendor/katex/LICENSE`). The ASME B31 numbers in
+`src/b31-data.js` are cited facts from the Code, each with its paragraph and edition; ASME holds
+the copyright in the Code itself, and the license does not cover it.
