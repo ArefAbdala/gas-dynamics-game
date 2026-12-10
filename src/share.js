@@ -4,6 +4,7 @@
  *   #mission=<id>&design=<b64> opens a mission with a shared design
  *   a .json design file        the same design, to keep or send
  *   a .csv of a test's results every instrument's reading at every sample, in psia, °R and scfm
+ *   a progress code            the stars and the last mission, to carry to another device
  * A design that comes in from a link or a file is checked before it is used: only known part
  * types, only pipes between parts that exist, and only the parameters the inspector offers for
  * each part, numbers held to the inspector's own limits and choices to its own list.
@@ -163,8 +164,68 @@
     return rows.join('\n') + '\n';
   }
 
+  /* ---------------- progress codes ----------------
+   * A short code a student copies on one device and types on another, like MF1-33210000000-4-2R:
+   *   MF1          the format (one character); 1 fixes the mission order below
+   *   33210000000  stars (0 to 3) per mission, in that order
+   *   4            the last mission open: 0 for none, 1, 2, ... for each mission in that order, then the free build (base 36)
+   *   2R           a two character check (base 36), so a mistyped or swapped character is refused
+   * The order is frozen per format. A new mission goes at the end of a new list (MF2), and the old
+   * lists stay here so older codes still open. Missions a code does not know keep their stars.
+   */
+  var PROGRESS_ORDER = {
+    1: ['first-flow', 'steady-feed', 'topping-off', 'pressurant', 'fail-safe', 'long-haul', 'h2-fuel',
+      'code-line', 'pneumatic-test', 'purge-cart', 'strength-test']
+  };
+  var PROGRESS_LATEST = 1, B36 = '0123456789abcdefghijklmnopqrstuvwxyz';
+  function lastList(v) { return PROGRESS_ORDER[v].concat(['sandbox']); }
+  function progressCheck(body) {
+    var h = 0;
+    for (var i = 0; i < body.length; i++) h = (h * 31 + body.charCodeAt(i)) % 1296;
+    return B36[Math.floor(h / 36)] + B36[h % 36];
+  }
+  function clampStars(v) { return typeof v === 'number' && isFinite(v) ? Math.max(0, Math.min(3, Math.floor(v))) : 0; }
+
+  // progress: { missionId: stars }; last: the id of the mission last open (or null)
+  function progressCode(progress, last) {
+    var v = PROGRESS_LATEST, order = PROGRESS_ORDER[v];
+    var stars = order.map(function (id) { return String(clampStars(progress && progress[id])); }).join('');
+    var li = lastList(v).indexOf(last);
+    var body = 'mf' + v + '-' + stars + '-' + B36[li + 1];
+    return (body + '-' + progressCheck(body)).toUpperCase();
+  }
+  // { stars: { id: n }, last: id or null }, or null when the code is not a whole, correct one.
+  // Case, spaces and missing dashes do not matter.
+  function parseProgressCode(text) {
+    var s = String(text == null ? '' : text).toLowerCase().replace(/[\s-]+/g, '');
+    var m = /^mf([1-9a-z])([0-3]+)([0-9a-z])([0-9a-z]{2})$/.exec(s);
+    if (!m || !PROGRESS_ORDER[m[1]]) return null;
+    var order = PROGRESS_ORDER[m[1]], last = lastList(m[1]);
+    if (m[2].length !== order.length) return null;
+    var body = 'mf' + m[1] + '-' + m[2] + '-' + m[3];
+    if (progressCheck(body) !== m[4]) return null;
+    var li = B36.indexOf(m[3]);
+    if (li > last.length) return null;
+    var stars = {};
+    order.forEach(function (id, i) { stars[id] = +m[2][i]; });
+    return { stars: stars, last: li ? last[li - 1] : null };
+  }
+  // The stars to keep after taking in a code: the better of the two for every mission, so a code
+  // never takes a star away. Returns { progress, gained } where gained counts the new stars.
+  function mergeProgress(current, incoming) {
+    var out = {}, gained = 0, k;
+    for (k in current) if (Object.prototype.hasOwnProperty.call(current, k)) out[k] = current[k];
+    for (k in incoming) {
+      if (!Object.prototype.hasOwnProperty.call(incoming, k)) continue;
+      var have = clampStars(out[k]), got = clampStars(incoming[k]);
+      if (got > have) { out[k] = got; gained += got - have; }
+    }
+    return { progress: out, gained: gained };
+  }
+
   var api = { sanitize: sanitize, adopt: adopt, exportJson: exportJson, importJson: importJson, hashFor: hashFor, parseHash: parseHash,
-    resultsCsv: resultsCsv, toB64: toB64, fromB64: fromB64 };
+    resultsCsv: resultsCsv, toB64: toB64, fromB64: fromB64,
+    progressCode: progressCode, parseProgressCode: parseProgressCode, mergeProgress: mergeProgress, PROGRESS_ORDER: PROGRESS_ORDER };
   if (isNode) module.exports = api;
   else root.GSShare = api;
 })(this);

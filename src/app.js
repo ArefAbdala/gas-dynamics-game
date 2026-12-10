@@ -986,7 +986,7 @@
   // KaTeX is vendored and loaded the first time an equation is shown; if the vendored
   // copy cannot be fetched, the same version is tried from a CDN. Until one loads (or if
   // neither can), each equation shows as plain readable text, never as TeX source.
-  var KATEX_FROM = ['vendor/katex/', 'https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/'];
+  var KATEX_FROM = ['vendor/katex/', 'https://cdn.jsdelivr.net/npm/katex@0.16.47/dist/'];
   var katexState = window.katex ? 'ready' : 'idle';
   function loadKatex(k) {
     k = k || 0;
@@ -1444,6 +1444,30 @@
     if (!cols.length) { toast('Add an instrument and run a test: the file holds every instrument\'s readings.'); return; }
     download('manifold-' + S.mission.id + '-results.csv', SH.resultsCsv(S.net.history.t, cols), 'text/csv');
     if (!S.finished) toast('The test was still running: the file stops at ' + S.net.history.t[S.net.history.t.length - 1].toFixed(1) + ' s.');
+  });
+  // Progress codes: the stars and the last mission, to carry to another device. Taking one in keeps
+  // the better of the two scores for every mission, so a code never takes a star away.
+  function lastOpenId() { try { return localStorage.getItem('manifold.last'); } catch (e) { return S.mission && S.mission.id; } }
+  $('progressCopyBtn').addEventListener('click', function () {
+    closeFileMenu();
+    var code = SH.progressCode(progress, lastOpenId());
+    var ask = function () { window.prompt('Your progress code. Copy it, then use File > Enter progress code on your other device:', code); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(code).then(function () { toast('Progress code copied: ' + code); }, ask);
+    } else ask();
+  });
+  $('progressEnterBtn').addEventListener('click', function () {
+    closeFileMenu();
+    if (S.running) { toast('Stop the test first.'); return; }
+    var text = window.prompt('Enter a progress code from another device. You keep your best stars on every mission:', '');
+    if (text === null || !text.trim()) return;
+    var got = SH.parseProgressCode(text);
+    if (!got) { toast('That is not a whole progress code. Check it and try again: nothing was changed.'); return; }
+    var r = SH.mergeProgress(progress, got.stars);
+    progress = r.progress; save(STORE, progress);
+    var m = got.last && missionById(got.last);
+    if (m && m !== S.mission) loadMission(m); else renderNav();
+    toast(r.gained ? 'Progress added: ' + r.gained + ' new ★.' : 'Nothing new in that code: you already had those stars.');
   });
   document.addEventListener('click', function (ev) { if (!$('fileMenu').contains(ev.target)) closeFileMenu(); });
   window.addEventListener('hashchange', function () { if (!S.running) openFromHash(SH.parseHash(location.hash)); });
