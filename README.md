@@ -259,6 +259,22 @@ disk with no server and no build step for players. `src/missions.js` reads the l
 keeps the code that scores a run. The JSON files are the ones to edit: `npm test` and CI fail when
 `src/missions-data.js` no longer matches them.
 
+The build also checks that every name in a mission file leads to a part of that mission, and stops
+with the file and the bad name if one does not:
+
+- **Pipe ends:** each end names a part of the mission and a port that part has (a tee has `w`,
+  `e`, `n`, `s`; a device has `in` and `out`).
+- **Instruments:** each one is on a part, a device port or a pipe of the mission, in a way the game
+  can attach it (a flow meter reads a whole part, never a port or a tee).
+- **Objectives:** each probe names a part, pipe or attached instrument of the mission. A `choked`
+  probe must be a restriction such as an orifice, and a `rated` probe a pipe or a Pipe part.
+- **Everything else:** no two parts or pipes share a name, every part type is in the catalog, the
+  pressure test names a part of the mission, and the suggested designs connect and edit only
+  parts that the mission or the design itself has.
+
+For example: `08-code-line.json: pipe "seg1" end b names part "mpx", which is not in this mission`.
+`tests/mission-refs.test.js` covers it.
+
 ```mermaid
 flowchart LR
   J["missions/*.json<br/>one file per mission"] -->|node scripts/build-missions.js| D[src/missions-data.js]
@@ -273,7 +289,8 @@ flowchart LR
    the file name.
 2. Edit its fields (table below). Numbers are in the game's own units, as the Inspector shows them:
    psia, °R, scfm, in., ft, ft³, Cv and seconds.
-3. Run `node scripts/build-missions.js`, then `npm test`. The tests run your suggested design and need
+3. Run `node scripts/build-missions.js`, then `npm test`. The build stops on a name that is not a
+   part of the mission, such as a typo in a pipe end or a probe. The tests run your suggested design and need
    it to earn 3 stars, and need the starting diagram to fail.
 4. Two steps still live in code. Progress codes freeze the mission order per format, so add the new
    id at the end of a new list (MF2) in `PROGRESS_ORDER` in `src/share.js`, keeping the MF1 list as it
@@ -470,7 +487,8 @@ flowchart LR
   ST --> FX["#19 review fixes<br/>#20 #21 TeX, choked Mach form"]
   FX --> SH["#22 CI on PRs, B31 data file,<br/>ft lengths, share links"]
   SH --> PC["#23 MIT license, KaTeX 0.16.47,<br/>progress codes"]
-  PC --> NOW["#24 missions as<br/>JSON files"]
+  PC --> MJ["#24 missions as<br/>JSON files"]
+  MJ --> NOW["#25 mission files<br/>checked for broken names"]
 ```
 
 ### Mach Lab (first version)
@@ -521,6 +539,7 @@ that version.
 | #22 | Ran the tests on every pull request and deployed only after they pass, read the B31 numbers from the study guide's data file, moved pipe lengths to ft, and added share links, design files, a results CSV and links to a mission |
 | #23 | Added the MIT license, updated KaTeX from 0.16.9 to 0.16.47 and added progress codes that carry stars between devices |
 | #24 | Moved each mission into its own JSON file in `missions/`, built into `src/missions-data.js`, with no change to any mission |
+| #25 | Made the mission build fail on a pipe end, instrument, objective probe, test or suggested design that names a part the mission does not have |
 
 ## License
 
