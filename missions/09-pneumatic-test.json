@@ -1,0 +1,65 @@
+{
+  "id": "pneumatic-test",
+  "title": "Pneumatic Test",
+  "gas": "n2",
+  "duration": 900,
+  "codeTag": { "code": "ASME B31.3", "paras": "para. 345.2.2(a), 345.5.2 and 345.5.4" },
+  "brief": "A new process spool, designed for 150 psig under ASME B31.3, has to be leak tested with nitrogen. Bring it into the pneumatic test window, 165 to 199.5 psig (179.7 to 214.2 psia), and hold it there for the 10 minutes B31.3 asks for before the leak examination, from 120 s to 720 s. The test regulator has a worn seat and will fail wide open at 780 s: make sure the spool never goes above 199.5 psig (214.2 psia), and that the relief device on it is set no higher than B31.3 allows for the pressure you test at.",
+  "concept": "B31.3 lets a system be leak tested with gas instead of water, at no less than 1.1 times its design pressure and no more than 1.33 times, with extra precautions: the test pressure is held for at least 10 minutes before the joints are examined (para. 345.2.2(a)), and a pressure relief device protects the system, set no higher than the test pressure plus the lesser of 50 psi and 10 % of it (para. 345.5.2). Those precautions matter because a gas test stores far more energy than a water test: gas is compressible, so the spool holds a charge that a rupture would release at once. Watch your units too. Design and test pressures are gauge (psig), the regulator is set in psia, and a burst disc ruptures on the pressure difference across it, which here is the gauge pressure in the spool.",
+  "ref": { "label": "B31.3 study notes: fluid service and leak tests", "url": "https://arefabdala.github.io/ASME-B31/study/b31-3-b31-12/" },
+  "test": { "c": "spool", "code": "B31.3", "design": 150, "lo": 1.1, "hi": 1.33, "from": 120, "to": 720 },
+  "hints": [
+    "Convert first: add 14.7 psi, so 165 to 199.5 psig is 179.7 to 214.2 psia. Where should the regulator lock up?",
+    "When the regulator fails open, the spool climbs fast. A burst disc to atmosphere has to rupture above the hold pressure but below the 1.33 limit, and B31.3 also caps it at the test pressure plus the lesser of 50 psi and 10 %: about 17 psi above a 175 psig test.",
+    "Once it ruptures, the disc must pass more than the failed regulator delivers. Read that flow from a run without protection. The pipes to and from the disc count too: a thin vent line chokes it."
+  ],
+  "parts": ["line", "burst", "relief", "valve", "orifice", "check", "junction", "vent"],
+  "budget": 120,
+  "par": 45,
+  "components": [
+    { "id": "cart", "type": "supply", "name": "N₂ test cart", "x": 100, "y": 240, "locked": true, "params": { "p": 3000, "T": 528 } },
+    {
+      "id": "reg",
+      "type": "regulator",
+      "name": "Test regulator",
+      "x": 280,
+      "y": 240,
+      "locked": true,
+      "editable": ["set"],
+      "params": { "set": 115, "Cv": 0.2, "xT": 0.72, "droop": 5, "qr": 200, "failOpenAt": 780 }
+    },
+    { "id": "spool", "type": "tank", "name": "Spool under test", "x": 520, "y": 240, "locked": true, "params": { "V": 14.13, "p0": 14.696, "T0": 528, "mawp": 214.2, "heat": "natural" } },
+    { "id": "PT-1", "type": "pt", "name": "PT-1", "x": 660, "y": 150, "locked": true, "at": { "c": "spool" }, "params": {} }
+  ],
+  "pipes": [
+    { "id": "t1", "a": { "c": "cart", "p": "out" }, "b": { "c": "reg", "p": "in" }, "locked": true, "params": { "L": 6.5, "D": 0.25 } },
+    { "id": "t2", "a": { "c": "reg", "p": "out" }, "b": { "c": "spool", "p": "w" }, "locked": true, "params": { "L": 10, "D": 0.4 } }
+  ],
+  "objectives": [
+    { "type": "reach", "label": "PT-1 (spool) reaches 179.7 psia (165 psig, 1.1 × design) within 120 s", "probe": { "id": "PT-1", "qty": "p" }, "min": 179.7, "by": 120 },
+    {
+      "type": "band",
+      "label": "PT-1 (spool) held at 179.7 to 214.2 psia (165 to 199.5 psig) from 120 s to 720 s (10 min)",
+      "probe": { "id": "PT-1", "qty": "p" },
+      "min": 179.7,
+      "max": 214.2,
+      "from": 120,
+      "to": 720
+    },
+    { "type": "limit", "label": "PT-1 (spool) never above 214.2 psia (199.5 psig, 1.33 × design)", "probe": { "id": "PT-1", "qty": "p" }, "max": 214.2 }
+  ],
+  "solution": {
+    "components": [
+      { "id": "bd", "type": "burst", "x": 520, "y": 80, "params": { "dp": 188, "d": 0.8 } },
+      { "id": "v1", "type": "vent", "x": 680, "y": 80, "params": { "p": 14.696 } }
+    ],
+    "pipes": [
+      { "id": "p1", "a": { "c": "spool", "p": "n" }, "b": { "c": "bd", "p": "in" }, "params": { "L": 1.5, "D": 1 } },
+      { "id": "p2", "a": { "c": "bd", "p": "out" }, "b": { "c": "v1", "p": "in" }, "params": { "L": 1.5, "D": 1 } }
+    ],
+    "edits": { "reg": { "set": 189 } }
+  },
+  "notes": {
+    "test": "B31.3 para. 345.5.4 pneumatic leak test of the spool: 1.1 to 1.33 x its 150 psig design pressure, checked every step by the network (never above; not below during the hold). The hold is 600 s, the 10 minutes of para. 345.2.2(a). When it ends, every relief device on the spool is checked against para. 345.5.2 for the pressure actually held."
+  }
+}

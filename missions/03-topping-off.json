@@ -1,0 +1,36 @@
+{
+  "id": "topping-off",
+  "title": "Topping Off",
+  "gas": "n2",
+  "duration": 600,
+  "brief": "Charge a 1.77 ft³ nitrogen accumulator from the 3000 psia gas bank. It must hold at least 2400 psia after 10 minutes, and the gas in it must never pass 610 °R (150 °F), the limit its liner is rated for.",
+  "concept": "Filling a vessel compresses the gas already inside and turns the flow energy of the incoming gas into internal energy: an adiabatic fill ends hotter than the supply (up to $\\gamma$ times the supply temperature from vacuum). Heat leaks out through the walls over time, so the slower the fill, the cooler it stays. A hot vessel also loses pressure as it cools.",
+  "hints": [
+    "Run a fast fill first and watch the temperature trace. Where does the peak happen?",
+    "The walls can only shed heat at a limited rate. Trade fill speed against temperature.",
+    "The fill runs right up to the end of the test, so the gas is at its warmest when the final pressure is read. Fill as fast as the temperature limit allows."
+  ],
+  "parts": ["line", "orifice", "valve", "regulator", "check", "junction"],
+  "budget": 80,
+  "par": 30,
+  "components": [
+    { "id": "bank", "type": "supply", "name": "Gas bank", "x": 140, "y": 240, "locked": true, "params": { "p": 3000, "T": 528 } },
+    { "id": "acc", "type": "tank", "name": "Accumulator", "x": 640, "y": 240, "locked": true, "params": { "V": 1.766, "p0": 75, "T0": 528, "mawp": 3300, "heat": "natural" } },
+    { "id": "PT-1", "type": "pt", "name": "PT-1", "x": 560, "y": 110, "locked": true, "at": { "c": "acc" }, "params": {} },
+    { "id": "TC-1", "type": "tc", "name": "TC-1", "x": 720, "y": 110, "locked": true, "at": { "c": "acc" }, "params": {} }
+  ],
+  "pipes": [],
+  "objectives": [
+    { "type": "final", "label": "PT-1 (accumulator) at least 2400 psia at 600 s", "probe": { "id": "PT-1", "qty": "p" }, "min": 2400 },
+    { "type": "limit", "label": "TC-1 (accumulator) never above 610 °R (150 °F)", "probe": { "id": "TC-1", "qty": "T" }, "max": 610 }
+  ],
+  "solution": {
+    "components": [
+      { "id": "o1", "type": "orifice", "x": 380, "y": 240, "params": { "d": 0.0295, "Cd": 0.62 } }
+    ],
+    "pipes": [
+      { "id": "p1", "a": { "c": "bank", "p": "out" }, "b": { "c": "o1", "p": "in" }, "params": { "L": 3, "D": 0.25 } },
+      { "id": "p2", "a": { "c": "o1", "p": "out" }, "b": { "c": "acc", "p": "w" }, "params": { "L": 3, "D": 0.25 } }
+    ]
+  }
+}

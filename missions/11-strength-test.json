@@ -1,0 +1,57 @@
+{
+  "id": "strength-test",
+  "title": "Strength Test",
+  "gas": "air",
+  "duration": 9300,
+  "codeTag": { "code": "ASME B31.8", "paras": "Table 841.3.2-1 and para. 841.3.2(d)" },
+  "brief": "A new section of gas pipeline, 2000 ft of 6.625 in API 5L X42 line pipe with a 0.156 in wall in a Class 2 location, has to pass its ASME B31.8 strength test before it can run at 1100 psig. Test it with air from the 2400 psia trailer. The far end must reach at least $1.25\\times1100=1375\\ \\mathrm{psig}$ (1389.7 psia) within 30 minutes, then hold 1375 to 1483.5 psig (1389.7 to 1498.2 psia) for 2 hours, from 1800 s to 9000 s. Never go above 1.25 × the pipe's 1187 psig design pressure. A run covers 2 h 35 min of test time, so the speed starts at Max.",
+  "concept": "B31.8 proves a new steel pipeline with a strength test before it goes into service: at least 2 hours at the test pressure, after temperatures have settled (para. 841.3.2(d)). Table 841.3.2-1 sets the test by location class. Water is the recommended medium and the only one allowed in Class 3 and 4; in Class 1 Division 2 and Class 2, air may be used. The minimum is 1.25 times the maximum operating pressure. With air the maximum is 1.25 times the design pressure, which in Class 2 ($F=0.6$) is a hoop stress of 75 % of SMYS, the Table 841.3.3-1 limit for an air test there. The test sets the line's MAOP: the lesser of the test pressure ÷ 1.25 and the design pressure. Hold the test lower and the line may never run at the pressure it was built for. Air stores far more energy than water at the same pressure, which is why the code caps it. The section here trades heat with its steel wall: gas warmed by the fill cools back toward 528 °R, its pressure sags, and the regulator tops it up. That is why the code starts the clock once temperatures have settled.",
+  "ref": { "label": "B31.8 study notes: design, testing and MAOP", "url": "https://arefabdala.github.io/ASME-B31/study/b31-8/" },
+  "test": { "c": "sec", "code": "B31.8", "mop": 1100, "lo": 1.25, "hi": 1.25, "from": 1800, "to": 9000 },
+  "hints": [
+    "The window is in gauge pressure: at least $1.25\\times1100=1375\\ \\mathrm{psig}$, at most $1.25\\times1186.8=1483.5\\ \\mathrm{psig}$. The regulator is set in psia, so add 14.7.",
+    "A regulator locks up at its set pressure once the line is full, so set it inside the window. While the line is still filling, its outlet droops below set.",
+    "The section holds about 435 ft³. The regulator's Cv sets how fast it fills: too small and the far end is still below 1375 psig when the hold starts at 1800 s."
+  ],
+  "parts": ["regulator", "valve", "orifice", "check", "junction", "relief", "burst", "vent"],
+  "budget": 300,
+  "par": 215,
+  "components": [
+    { "id": "tr", "type": "supply", "name": "Air trailer", "x": 100, "y": 240, "locked": true, "params": { "p": 2400, "T": 528 } },
+    {
+      "id": "sec",
+      "type": "line",
+      "name": "New section (Class 2)",
+      "x": 560,
+      "y": 240,
+      "locked": true,
+      "params": { "L": 2000, "D": 6.313, "eps": 0.0018, "K": 0.5, "grade": "x42", "t": 0.156, "F": "0.6", "heat": "wall" }
+    },
+    { "id": "PT-1", "type": "pt", "name": "PT-1", "x": 700, "y": 150, "locked": true, "at": { "c": "sec", "p": "out" }, "params": {} }
+  ],
+  "pipes": [],
+  "objectives": [
+    { "type": "reach", "label": "PT-1 (far end) reaches 1389.7 psia (1375 psig, 1.25 × MOP) within 1800 s", "probe": { "id": "PT-1", "qty": "p" }, "min": 1389.7, "by": 1800 },
+    {
+      "type": "band",
+      "label": "PT-1 (far end) held at 1389.7 to 1498.2 psia (1375 to 1483.5 psig) from 1800 s to 9000 s (2 h)",
+      "probe": { "id": "PT-1", "qty": "p" },
+      "min": 1389.7,
+      "max": 1498.2,
+      "from": 1800,
+      "to": 9000
+    }
+  ],
+  "solution": {
+    "components": [
+      { "id": "reg", "type": "regulator", "x": 300, "y": 240, "params": { "set": 1450, "Cv": 1.1, "xT": 0.72, "droop": 5, "qr": 1700 } }
+    ],
+    "pipes": [
+      { "id": "p1", "a": { "c": "tr", "p": "out" }, "b": { "c": "reg", "p": "in" }, "params": { "L": 10, "D": 1 } },
+      { "id": "p2", "a": { "c": "reg", "p": "out" }, "b": { "c": "sec", "p": "in" }, "params": { "L": 10, "D": 1 } }
+    ]
+  },
+  "notes": {
+    "test": "B31.8 strength test of the new section (Table 841.3.2-1, Class 2 with air): at least 1.25 x MOP (1100 psig) through the 2 h hold of para. 841.3.2(d), and never above 1.25 x its design pressure, which the network takes from the section's rating."
+  }
+}

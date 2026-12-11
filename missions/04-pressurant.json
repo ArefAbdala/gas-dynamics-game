@@ -1,0 +1,48 @@
+{
+  "id": "pressurant",
+  "title": "Pressurant",
+  "gas": "he",
+  "duration": 270,
+  "brief": "A thruster test needs helium at 300 ± 15 psia at its injector inlet for a 270 s burn. The helium comes from a rack of K bottles filled to 2265 psig (2279.7 psia) at 70 °F. Size the rack and its regulator. Every bottle costs money, and a rack that runs short makes the regulator drop out before the burn ends.",
+  "concept": "A pressure regulator throttles a high, falling supply down to a steady outlet pressure, and droops a little below its set point as the flow rises. A rack of bottles is a finite supply: its gas mass is $m=\\rho(p,T)\\,V$, with the density from the real-gas equation of state, and its pressure falls as that mass leaves. Not all of it is usable. Once the rack can no longer push the demand through the regulator wide open, the regulator goes full open and its outlet follows the falling rack down. Everything below that pressure stays in the bottles. Blowing down also cools the gas, and cold gas is denser, so even more is left behind than the room-temperature numbers suggest.",
+  "hints": [
+    "Run it with the 2 bottles you start with, then select the rack: it shows the scf left, the scf still usable, and when the regulator went wide open.",
+    "Usable gas is what lies above the rack pressure the regulator needs: roughly its outlet pressure plus the drop it needs to pass the flow wide open, plus the feed line loss. Count the burn's gas in scf and compare it with the usable scf per bottle.",
+    "The rack gets very cold as it blows down, so leave a margin. A larger regulator needs less pressure drop at full open, which strands a little less gas."
+  ],
+  "parts": ["line", "orifice", "valve", "regulator", "check", "junction", "relief"],
+  "budget": 260,
+  "par": 225,
+  "components": [
+    {
+      "id": "btl",
+      "type": "rack",
+      "name": "He K-bottle rack",
+      "x": 140,
+      "y": 240,
+      "locked": true,
+      "paid": true,
+      "editable": ["n"],
+      "params": { "n": 2, "Vw": 1.55, "p0": 2279.7, "T0": 529.67, "heat": "natural" }
+    },
+    { "id": "thr", "type": "orifice", "name": "Thruster injector", "x": 620, "y": 240, "locked": true, "params": { "d": 0.0984, "Cd": 0.8 } },
+    { "id": "amb", "type": "vent", "name": "Exhaust", "x": 780, "y": 240, "locked": true, "params": { "p": 14.696 } },
+    { "id": "PT-1", "type": "pt", "name": "PT-1", "x": 560, "y": 130, "locked": true, "at": { "c": "thr", "p": "in" }, "params": {} }
+  ],
+  "pipes": [
+    { "id": "tail", "a": { "c": "thr", "p": "out" }, "b": { "c": "amb", "p": "in" }, "locked": true, "params": { "L": 1, "D": 0.5 } }
+  ],
+  "objectives": [
+    { "type": "band", "label": "PT-1 (injector inlet) 285 to 315 psia from 3 s to 270 s", "probe": { "id": "PT-1", "qty": "p" }, "min": 285, "max": 315, "from": 3, "to": 270 }
+  ],
+  "solution": {
+    "components": [
+      { "id": "r1", "type": "regulator", "x": 380, "y": 240, "params": { "set": 307, "Cv": 0.5, "xT": 0.72, "droop": 5, "qr": 120 } }
+    ],
+    "pipes": [
+      { "id": "p1", "a": { "c": "btl", "p": "out" }, "b": { "c": "r1", "p": "in" }, "params": { "L": 3, "D": 0.25 } },
+      { "id": "p2", "a": { "c": "r1", "p": "out" }, "b": { "c": "thr", "p": "in" }, "params": { "L": 3, "D": 0.315 } }
+    ],
+    "edits": { "btl": { "n": 3 } }
+  }
+}

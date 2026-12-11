@@ -1,0 +1,39 @@
+{
+  "id": "h2-fuel",
+  "title": "Hydrogen Fueling",
+  "gas": "h2",
+  "duration": 180,
+  "brief": "Fill a 4.24 ft³ car tank from 300 psia to at least 4800 psia in three minutes. The composite tank must stay below 645 °R (85 °C) and below 6340 psia.",
+  "concept": "Hydrogen is unusual: at room temperature it warms when it is throttled (a negative Joule-Thomson coefficient), and fast filling heats the tank by compression as well. Real fueling stations precool the gas, often to −40 °F (420 °R, which is also −40 °C), so the tank can be filled in minutes without overheating.",
+  "hints": [
+    "Try a fill with just an orifice. How hot does the tank get when it is fast enough?",
+    "Slowing the fill does not get you there in three minutes. What else could keep the tank cool?",
+    "The dispenser is at 6500 psia, above the tank rating, so the fill has to be stopped or limited somehow."
+  ],
+  "parts": ["line", "orifice", "valve", "regulator", "check", "cooler", "junction"],
+  "budget": 260,
+  "par": 215,
+  "components": [
+    { "id": "disp", "type": "supply", "name": "Dispenser", "x": 120, "y": 240, "locked": true, "params": { "p": 6500, "T": 528 } },
+    { "id": "car", "type": "tank", "name": "Vehicle tank", "x": 700, "y": 240, "locked": true, "params": { "V": 4.238, "p0": 300, "T0": 528, "mawp": 6340, "heat": "natural" } },
+    { "id": "PT-1", "type": "pt", "name": "PT-1", "x": 620, "y": 110, "locked": true, "at": { "c": "car" }, "params": {} },
+    { "id": "TC-1", "type": "tc", "name": "TC-1", "x": 780, "y": 110, "locked": true, "at": { "c": "car" }, "params": {} }
+  ],
+  "pipes": [],
+  "objectives": [
+    { "type": "reach", "label": "PT-1 (tank) reaches 4800 psia within 180 s", "probe": { "id": "PT-1", "qty": "p" }, "min": 4800, "by": 180 },
+    { "type": "limit", "label": "TC-1 (tank) never above 645 °R (85 °C)", "probe": { "id": "TC-1", "qty": "T" }, "max": 645 },
+    { "type": "limit", "label": "PT-1 (tank) never above 6340 psia", "probe": { "id": "PT-1", "qty": "p" }, "max": 6340 }
+  ],
+  "solution": {
+    "components": [
+      { "id": "hx", "type": "cooler", "x": 300, "y": 240, "params": { "Tout": 420, "d": 0.4 } },
+      { "id": "o1", "type": "orifice", "x": 500, "y": 240, "params": { "d": 0.043, "Cd": 0.62 } }
+    ],
+    "pipes": [
+      { "id": "p1", "a": { "c": "disp", "p": "out" }, "b": { "c": "hx", "p": "in" }, "params": { "L": 3, "D": 0.25 } },
+      { "id": "p2", "a": { "c": "hx", "p": "out" }, "b": { "c": "o1", "p": "in" }, "params": { "L": 3, "D": 0.25 } },
+      { "id": "p3", "a": { "c": "o1", "p": "out" }, "b": { "c": "car", "p": "w" }, "params": { "L": 3, "D": 0.25 } }
+    ]
+  }
+}
