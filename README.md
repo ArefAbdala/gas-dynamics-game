@@ -404,6 +404,14 @@ node scripts/build-missions.js --check  # src/missions-data.js matches missions/
 GitHub Actions runs all three on every pull request, on Node 22. The Pages site deploys only from
 main, and only after they pass (`.github/workflows/pages.yml`).
 
+When it deploys, the workflow stamps every script and stylesheet link in the site's copy of
+`index.html` with the commit's short hash (`src="src/app.js?v=1754b8c"`), using
+`scripts/stamp-version.js`. A browser that loads the new page then fetches every file fresh
+instead of mixing cached old scripts with new ones. `index.html` in the repository has no stamps,
+so opening it locally works as before; `tests/deploy.test.js` checks that the workflow runs the
+stamp and that it covers every local link. KaTeX in `vendor/katex` is not stamped: its files change
+only when KaTeX is updated.
+
 * Ideal-gas limits ($c_p$, $\gamma$, $R$) and NIST densities for H₂ (350/700 bar), He, N₂ and O₂.
 * EOS round trips: $p(T, \rho(p, T))$ and $T(\rho, u)$.
 * Joule–Thomson sign and size for N₂ and H₂.
@@ -488,7 +496,7 @@ flowchart LR
   FX --> SH["#22 CI on PRs, B31 data file,<br/>ft lengths, share links"]
   SH --> PC["#23 MIT license, KaTeX 0.16.47,<br/>progress codes"]
   PC --> MJ["#24 missions as<br/>JSON files"]
-  MJ --> NOW["#25 mission files<br/>checked for broken names"]
+  MJ --> NOW["#25 mission files checked<br/>for broken names<br/>#26 versioned script<br/>and style links"]
 ```
 
 ### Mach Lab (first version)
@@ -540,6 +548,7 @@ that version.
 | #23 | Added the MIT license, updated KaTeX from 0.16.9 to 0.16.47 and added progress codes that carry stars between devices |
 | #24 | Moved each mission into its own JSON file in `missions/`, built into `src/missions-data.js`, with no change to any mission |
 | #25 | Made the mission build fail on a pipe end, instrument, objective probe, test or suggested design that names a part the mission does not have |
+| #26 | Stamped every script and stylesheet link with the commit at deploy, so phones don't mix old and new files after an update |
 
 ## License
 
