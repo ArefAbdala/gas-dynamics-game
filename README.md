@@ -477,6 +477,15 @@ only when KaTeX is updated.
   window back. Every mission's reference design and every suggested alternative is scored with the
   code objective included and still earns the stars it did.
 
+## iPhone app (planning)
+
+[`iphone-app/`](iphone-app/README.md) holds the plan for bringing Manifold to the iPhone: an
+installable web app, a Capacitor wrapper for the App Store, or a native Swift rewrite, with the
+pros and cons of each, the work each takes, and the steps only the owner can do (Apple Developer
+Program, a Mac with Xcode, App Store listing and review). It recommends the installable web app
+first and a Capacitor wrapper later. Nothing in that folder changes the game yet, and the Pages
+deploy does not copy it.
+
 ## Project history
 
 The game has had two lives: first Mach Lab, a nozzle and shock puzzle game, then Manifold,
@@ -496,7 +505,8 @@ flowchart LR
   FX --> SH["#22 CI on PRs, B31 data file,<br/>ft lengths, share links"]
   SH --> PC["#23 MIT license, KaTeX 0.16.47,<br/>progress codes"]
   PC --> MJ["#24 missions as<br/>JSON files"]
-  MJ --> NOW["#25 mission files checked<br/>for broken names<br/>#26 versioned script<br/>and style links"]
+  MJ --> VL["#25 mission files checked<br/>for broken names<br/>#26 versioned script<br/>and style links"]
+  VL --> NOW["#27 iPhone app plan"]
 ```
 
 ### Mach Lab (first version)
@@ -549,6 +559,7 @@ that version.
 | #24 | Moved each mission into its own JSON file in `missions/`, built into `src/missions-data.js`, with no change to any mission |
 | #25 | Made the mission build fail on a pipe end, instrument, objective probe, test or suggested design that names a part the mission does not have |
 | #26 | Stamped every script and stylesheet link with the commit at deploy, so phones don't mix old and new files after an update |
+| #27 | Added `iphone-app/`, a report on bringing Manifold to the iPhone: options, pros and cons, effort and the owner's steps |
 
 ## License
 
