@@ -40,3 +40,33 @@ test('KaTeX fonts referenced by its stylesheet ship with it', () => {
   assert.ok(fonts.length > 10, 'stylesheet lists its fonts');
   for (const f of fonts) assert.ok(fs.existsSync(path.join(ROOT, 'vendor/katex', f)), f);
 });
+
+// After a deploy, a phone could run new scripts against old cached ones. The workflow
+// stamps every local script and stylesheet link in the staged index.html with the commit.
+const { stamp } = require('../scripts/stamp-version.js');
+
+test('the deploy stamps every local script and stylesheet link with the commit', () => {
+  const wf = read('.github/workflows/pages.yml');
+  const cp = wf.indexOf('cp -r index.html');
+  const st = wf.indexOf('node scripts/stamp-version.js _site/index.html "${GITHUB_SHA::7}"');
+  assert.ok(st > cp && cp > 0, 'workflow stamps _site/index.html after staging it');
+  assert.ok(st < wf.indexOf('upload-pages-artifact'), 'and before uploading the site');
+
+  const src = read('index.html');
+  const local = [...src.matchAll(/(?:src|href)="([^"#:?]+\.(?:js|css))"/g)].map(m => m[1]);
+  assert.ok(local.length >= 15, 'index.html links style.css and its scripts');
+  const { html, count } = stamp(src, 'abc1234');
+  assert.equal(count, local.length, 'every local script and stylesheet is stamped');
+  for (const f of local) assert.ok(html.includes('="' + f + '?v=abc1234"'), f + ' is stamped');
+  assert.equal(html.replace(/\?v=abc1234/g, ''), src, 'nothing else in the page changes');
+});
+
+test('stamping leaves outside links alone and refuses a bad version', () => {
+  const page = '<link rel="stylesheet" href="style.css"><script src="https://cdn.example/x.js"></script>' +
+    '<a href="#top">top</a><a href="README.md">r</a><script src="src/a.js?v=1"></script>';
+  const { html, count } = stamp(page, 'f00d');
+  assert.equal(count, 1);
+  assert.equal(html, page.replace('style.css', 'style.css?v=f00d'));
+  assert.throws(() => stamp(page, ''), /Bad version/);
+  assert.throws(() => stamp(page, 'a"b'), /Bad version/);
+});
