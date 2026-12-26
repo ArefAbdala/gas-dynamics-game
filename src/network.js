@@ -224,7 +224,7 @@
     var CdA, orf = Flow.orificeFlux;
     switch (c.type) {
       case 'orifice':
-        CdA = P.Cd * area(P.d);
+        CdA = Comp.orificeCd(P) * area(P.d);
         L.flow = function (pa, pb, A, B) { return CdA * orf(pa, pb, A, B); };
         L.liftAt = function () { return 1; };
         break;
@@ -247,11 +247,10 @@
         break;
       }
       case 'regulator': {
-        var Cvr = P.Cv, xTr = P.xT;
-        var set = P.set * PSI, droop = P.droop / 100 * set, failAt = P.failOpenAt;
+        var Cvr = P.Cv, xTr = Comp.REG_XT; // x_T and droop are fixed assumptions, not inputs (see components.js)
+        var set = P.set * PSI, droop = Comp.REG_DROOP * set, failAt = P.failOpenAt;
         L.events = failAt !== undefined ? [failAt] : [];
-        L.Cv = Cvr; L.xT = xTr; L.setP = set; L.droopF = P.droop / 100;
-        L.qr = P.qr; L.mdotRated = U.scfmToKgs(P.qr, this.system.gas || 'air');
+        L.Cv = Cvr; L.xT = xTr; L.setP = set; L.droopF = Comp.REG_DROOP;
         L.flow = function (pa, pb, A, B, t) {
           if (pa <= pb) return 0;
           var x = (failAt !== undefined && t >= failAt) ? 1 : soft01((set - pb) / droop);
@@ -688,9 +687,8 @@
     });
   };
 
-  // Data-sheet ratings. A regulator is past its rating when it passes more than its rated
-  // flow while it is regulating (a scripted failure does not count). A relief valve is past
-  // its rated capacity when its inlet climbs above 110 % of set (ASME VIII UG-125: the
+  // Data-sheet rating. A regulator has none to check: its capacity follows from its Cv, its
+  // inlet pressure and its droop. A relief valve is past its rated capacity when its inlet climbs above 110 % of set (ASME VIII UG-125: the
   // capacity is stamped at 10 % overpressure). A value counts only once it has held for
   // 0.2 s (the lowest value over a sliding 0.2 s window), so a start-up surge of a few
   // milliseconds is not a rating; each part is reported once.
@@ -698,9 +696,8 @@
   Network.prototype.trackRatings = function () {
     var nodes = this.nodes, self = this, t = this.t;
     this.links.forEach(function (L) {
-      if (L.kind !== 'device' || (L.type !== 'regulator' && L.type !== 'relief')) return;
-      if (L.type === 'regulator' && L.events.length && t >= L.events[0]) return;
-      var val = L.type === 'regulator' ? L.F : nodes[L.a].p;
+      if (L.kind !== 'device' || L.type !== 'relief') return;
+      var val = nodes[L.a].p;
       // sliding-window minimum (monotonic deque of [t, value])
       var q = L.win || (L.win = []);
       while (q.length && q[q.length - 1][1] >= val) q.pop();
@@ -710,11 +707,11 @@
       if (t - L.winStart < HOLD) return;
       var held = q[0][1];
       if (held > L.held) L.held = held;
-      var limit = L.type === 'regulator' ? L.mdotRated : 1.1 * L.setP;
+      var limit = 1.1 * L.setP;
       if (!L.overRated && held > limit * 1.002) {
         L.overRated = true;
         self.events.push({ t: t, comp: L.id, kind: 'overrated', type: L.type, val: held,
-          msg: L.type === 'regulator' ? 'Regulator flow exceeded its rated flow' : 'Relief inlet passed 110 % of set: more than its rated capacity' });
+          msg: 'Relief inlet passed 110 % of set: more than its rated capacity' });
       }
     });
   };

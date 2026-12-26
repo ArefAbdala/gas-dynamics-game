@@ -25,7 +25,7 @@
       "editable": ["n"],
       "params": { "n": 2, "Vw": 1.55, "p0": 2279.7, "T0": 529.67, "heat": "natural" }
     },
-    { "id": "thr", "type": "orifice", "name": "Thruster injector", "x": 620, "y": 240, "locked": true, "params": { "d": 0.0984, "Cd": 0.8 } },
+    { "id": "thr", "type": "orifice", "name": "Thruster injector", "x": 620, "y": 240, "locked": true, "params": { "d": 0.0984, "mfg": "drilled" } },
     { "id": "amb", "type": "vent", "name": "Exhaust", "x": 780, "y": 240, "locked": true, "params": { "p": 14.696 } },
     { "id": "PT-1", "type": "pt", "name": "PT-1", "x": 560, "y": 130, "locked": true, "at": { "c": "thr", "p": "in" }, "params": {} }
   ],
@@ -37,7 +37,7 @@
   ],
   "solution": {
     "components": [
-      { "id": "r1", "type": "regulator", "x": 380, "y": 240, "params": { "set": 307, "Cv": 0.5, "xT": 0.72, "droop": 5, "qr": 120 } }
+      { "id": "r1", "type": "regulator", "x": 380, "y": 240, "params": { "set": 307, "Cv": 0.5 } }
     ],
     "pipes": [
       { "id": "p1", "a": { "c": "btl", "p": "out" }, "b": { "c": "r1", "p": "in" }, "params": { "L": 3, "D": 0.25 } },
