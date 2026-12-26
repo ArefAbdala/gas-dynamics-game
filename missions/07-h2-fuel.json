@@ -28,7 +28,7 @@
   "solution": {
     "components": [
       { "id": "hx", "type": "cooler", "x": 300, "y": 240, "params": { "Tout": 420, "d": 0.4 } },
-      { "id": "o1", "type": "orifice", "x": 500, "y": 240, "params": { "d": 0.043, "Cd": 0.62 } }
+      { "id": "o1", "type": "orifice", "x": 500, "y": 240, "params": { "d": 0.043, "mfg": "sharp" } }
     ],
     "pipes": [
       { "id": "p1", "a": { "c": "disp", "p": "out" }, "b": { "c": "hx", "p": "in" }, "params": { "L": 3, "D": 0.25 } },

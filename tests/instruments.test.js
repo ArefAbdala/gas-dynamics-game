@@ -15,7 +15,7 @@ function rig(extra) {
     gas: 'n2', duration: 10,
     components: [
       { id: 'sup', type: 'supply', x: 0, y: 0, params: { p: bar(12), T: degC(20) } },
-      { id: 'o1', type: 'orifice', x: 200, y: 0, params: { d: 3 / 25.4, Cd: 0.62 } },
+      { id: 'o1', type: 'orifice', x: 200, y: 0, params: { d: 3 / 25.4, mfg: 'sharp' } },
       { id: 'tk', type: 'tank', x: 400, y: 0, params: { V: 50 / 28.316846592, p0: bar(1.013), T0: degC(20), mawp: bar(20), heat: 'natural' } }
     ].concat(extra || []),
     pipes: [

@@ -15,7 +15,7 @@
   "par": 125,
   "components": [
     { "id": "cmp", "type": "supply", "name": "Compressor", "x": 120, "y": 240, "locked": true, "params": { "p": 130, "T": 537 } },
-    { "id": "tool", "type": "orifice", "name": "Tool", "x": 660, "y": 240, "locked": true, "params": { "d": 0.2, "Cd": 0.8 } },
+    { "id": "tool", "type": "orifice", "name": "Tool", "x": 660, "y": 240, "locked": true, "params": { "d": 0.2, "mfg": "drilled" } },
     { "id": "atm", "type": "vent", "name": "Exhaust", "x": 800, "y": 240, "locked": true, "params": { "p": 14.696 } },
     { "id": "PT-1", "type": "pt", "name": "PT-1", "x": 600, "y": 130, "locked": true, "at": { "c": "tool", "p": "in" }, "params": {} }
   ],

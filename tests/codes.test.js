@@ -111,7 +111,7 @@ test('B31.8 845.4.1: a relief valve or a monitor regulator keeps the buildup ins
   assert.deepEqual(relief.vs, []);
   const d = lowSetNoRelief();
   d.pipes = d.pipes.filter(p => p.id !== 'p1');
-  d.components.push({ id: 'mon', type: 'regulator', x: 265, y: 240, params: { set: 945, Cv: 20, xT: 0.72, droop: 5, qr: 10000 } });
+  d.components.push({ id: 'mon', type: 'regulator', x: 265, y: 240, params: { set: 945, Cv: 20 } });
   d.pipes.push({ id: 'p1', a: { c: 'sreg', p: 'out' }, b: { c: 'mon', p: 'in' }, params: { L: 1, D: 2 } },
     { id: 'p2', a: { c: 'mon', p: 'out' }, b: { c: 'hdr', p: 'w' }, params: { L: 1, D: 2 } });
   const mon = run(line, d);
@@ -143,7 +143,7 @@ test('B31.8 841.1.1: rating a pipe in a mission that is not a B31 mission brings
 function hotLine(T, extra) {
   const d = { gas: 'n2', components: [
     { id: 's', type: 'supply', name: 'Hot supply', params: { p: 300, T } },
-    { id: 'o', type: 'orifice', params: { d: 0.12, Cd: 0.62 } },
+    { id: 'o', type: 'orifice', params: { d: 0.12, mfg: 'sharp' } },
     { id: 'v', type: 'vent', params: { p: 14.696 } }
   ], pipes: [
     { id: 'a', a: { c: 's', p: 'out' }, b: { c: 'o', p: 'in' }, params: { L: 5, D: 0.8, grade: 'b', t: 0.12, F: '0.72' } },

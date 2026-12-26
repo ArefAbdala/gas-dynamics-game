@@ -57,9 +57,11 @@
   // A design as the game uses it, or null when there is nothing usable in it.
   function sanitize(d) {
     if (!d || typeof d !== 'object' || !Array.isArray(d.components) || !Array.isArray(d.pipes)) return null;
+    Comp.orificesToMfg(d);   // an older file or link typed a C_d: to the nearest construction, once
+    Comp.regulatorsToCv(d);  // an older one gave regulators x_T, droop and a rated flow: dropped, once
     var ids = {}, src = {}, out = { components: [], pipes: [] };
     // a file or link is only ever written by this version: psia / degR, inches and ft3, ft
-    var MARK = { units: 'us', sizes: 'in-ft3', lengths: 'ft' };
+    var MARK = { units: 'us', sizes: 'in-ft3', lengths: 'ft', orifices: 'mfg', regulators: 'cv' };
     for (var mk in MARK) { if (d[mk] !== undefined && d[mk] !== MARK[mk]) return null; out[mk] = MARK[mk]; }
     if (Gs.GAS_IDS.indexOf(d.gas) >= 0) out.gas = d.gas;
     if (typeof d.duration === 'number' && d.duration >= 1 && d.duration <= 36000) out.duration = d.duration;

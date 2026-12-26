@@ -26,7 +26,7 @@
   ],
   "solution": {
     "components": [
-      { "id": "o1", "type": "orifice", "x": 380, "y": 240, "params": { "d": 0.0295, "Cd": 0.62 } }
+      { "id": "o1", "type": "orifice", "x": 380, "y": 240, "params": { "d": 0.0295, "mfg": "sharp" } }
     ],
     "pipes": [
       { "id": "p1", "a": { "c": "bank", "p": "out" }, "b": { "c": "o1", "p": "in" }, "params": { "L": 3, "D": 0.25 } },

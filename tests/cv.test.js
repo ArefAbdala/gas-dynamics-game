@@ -57,7 +57,7 @@ function rig(type, params, supplyP) {
   return { gas: 'n2', units: 'us', sizes: 'in-ft3', components: [
     { id: 's', type: 'supply', params: { p: supplyP, T: 528 } },
     { id: 'x', type, params },
-    { id: 'o', type: 'orifice', params: { d: 0.25, Cd: 0.62 } },
+    { id: 'o', type: 'orifice', params: { d: 0.25, mfg: 'sharp' } },
     { id: 'v', type: 'vent', params: { p: 14.696 } }],
     pipes: [{ id: 'p1', a: { c: 's', p: 'out' }, b: { c: 'x', p: 'in' }, params: { L: 0.3, D: 0.5 } },
       { id: 'p2', a: { c: 'x', p: 'out' }, b: { c: 'o', p: 'in' }, params: { L: 0.3, D: 0.5 } },
@@ -65,16 +65,22 @@ function rig(type, params, supplyP) {
 }
 const RATINGS = { type: 'ratings', label: 'ratings', probe: {} };
 
-test('a regulator passing more than its rated flow is reported once and fails the ratings objective', () => {
-  const run = qr => { const net = new Network(rig('regulator', { set: 100, Cv: 1, xT: 0.72, droop: 5, qr }, 500)); net.advance(5, 0.05); return net; };
-  const net = run(30), over = net.events.filter(e => e.kind === 'overrated');
-  const q = U.kgsToScfm(net.links[net.compLink.x].F, 'n2');
-  assert.ok(q > 40, `flow ${q} scfm`);
-  assert.equal(over.length, 1);
-  assert.ok(!M.evaluate(RATINGS, net, true).pass);
-  const ok = run(Math.ceil(q * 1.2));
-  assert.equal(ok.events.filter(e => e.kind === 'overrated').length, 0);
-  assert.ok(M.evaluate(RATINGS, ok, true).pass, M.evaluate(RATINGS, ok, true).detail);
+test('a regulator has no rated flow: it never fails the ratings objective, and its inputs are Cv and set only', () => {
+  assert.deepEqual(C.CATALOG.regulator.params.map(p => p.key), ['set', 'Cv']);
+  const net = new Network(rig('regulator', { set: 100, Cv: 1 }, 500)); net.advance(5, 0.05);
+  assert.equal(net.events.filter(e => e.kind === 'overrated').length, 0);
+  assert.ok(U.kgsToScfm(net.links[net.compLink.x].F, 'n2') > 40);
+  assert.equal(net.links[net.compLink.x].xT, C.REG_XT);
+  assert.equal(net.links[net.compLink.x].droopF, C.REG_DROOP);
+  assert.ok(M.evaluate(RATINGS, net, true).pass);
+});
+
+test('a design saved with regulator x_T, droop and rated flow drops them once', () => {
+  const d = { components: [{ id: 'r', type: 'regulator', params: { set: 100, Cv: 1, xT: 0.5, droop: 12, qr: 30 } }], pipes: [] };
+  assert.equal(C.regulatorsToCv(d), true);
+  assert.deepEqual(d.components[0].params, { set: 100, Cv: 1 });
+  assert.equal(d.regulators, 'cv');
+  assert.equal(C.regulatorsToCv(d), false);
 });
 
 test('a relief valve is past its capacity once its inlet stays above 110 % of set', () => {
@@ -87,7 +93,7 @@ test('a relief valve is past its capacity once its inlet stays above 110 % of se
 
 test('a design saved in mm and litres converts once to inches, ft³, Cv and rated capacity', () => {
   const d = { gas: 'n2', units: 'us', components: [
-    { id: 'o', type: 'orifice', params: { d: 2.54, Cd: 0.62 } },
+    { id: 'o', type: 'orifice', params: { d: 2.54, mfg: 'sharp' } },
     { id: 'va', type: 'valve', params: { d: 6, Cd: 0.8, init: 'open' } },
     { id: 'rg', type: 'regulator', params: { set: 120, d: 4, droop: 5 } },
     { id: 'rv', type: 'relief', params: { set: 130, d: 7.112 } },

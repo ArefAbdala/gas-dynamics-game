@@ -26,7 +26,7 @@
       "y": 240,
       "locked": true,
       "editable": ["set"],
-      "params": { "set": 115, "Cv": 0.2, "xT": 0.72, "droop": 5, "qr": 200, "failOpenAt": 780 }
+      "params": { "set": 115, "Cv": 0.2, "failOpenAt": 780 }
     },
     { "id": "spool", "type": "tank", "name": "Spool under test", "x": 520, "y": 240, "locked": true, "params": { "V": 14.13, "p0": 14.696, "T0": 528, "mawp": 214.2, "heat": "natural" } },
     { "id": "PT-1", "type": "pt", "name": "PT-1", "x": 660, "y": 150, "locked": true, "at": { "c": "spool" }, "params": {} }
