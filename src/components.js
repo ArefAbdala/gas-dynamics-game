@@ -30,6 +30,16 @@
   // A regulator's x_T and droop are not inputs: its capacity follows from Cv and the inlet pressure.
   // Assumptions: x_T as for a globe-type seat, and 5 % of set pressure droop at full open.
   var REG_XT = 0.72, REG_DROOP = 0.05;
+  // A regulator's flow capacity is not an input: it follows from Cv. Reported as the flow it
+  // passes wide open with the inlet at 2 x set (psia, 519.67 degR) and the outlet at set less the
+  // droop. The 2 x set inlet is an assumption: a data sheet gives the inlet its flow is read at.
+  var REG_RATING_INLET = 2;
+  function regulatorCapacity(Cv, set, gasId) {
+    gasId = gasId || 'air';
+    var g = Gas.gas(gasId), K = 519.67 / 1.8, p1 = REG_RATING_INLET * set * U.PSI, p2 = set * (1 - REG_DROOP) * U.PSI;
+    var rho = g.density(p1, K), st = { zrt: p1 / rho, kappa: Flow.kappaEff(g, p1, K), mu: 0 };
+    return U.kgsToScfm(Cv * Flow.cvFlow(p1, p2, st, st, REG_XT), gasId);
+  }
   var XT_DEF = 0.72; // IEC 60534-2-1 Table 2: globe, single port, contoured plug, flow-to-open
   // Bore (mm) of a C_d 0.8 port with the same choked flow as Cv at x_T 0.72: what costs scale with.
   function cvBoreMm(Cv) { return Math.sqrt(4 * Flow.cvToArea(Cv, XT_DEF) / (0.8 * Math.PI)) * 1000; }
@@ -407,7 +417,7 @@
     return { x: (loc[0] * c - loc[1] * s) / len, y: (loc[0] * s + loc[1] * c) / len };
   }
 
-  var api = { REG_XT: REG_XT, REG_DROOP: REG_DROOP, K_BOTTLE: K_BOTTLE, bottleArea: bottleArea, CATALOG: CATALOG, PIPE_PARAMS: PIPE_PARAMS, PALETTE: PALETTE, INSTRUMENTS: INSTRUMENTS, isSensor: isSensor, canAttach: canAttach, defaults: defaults,
+  var api = { regulatorCapacity: regulatorCapacity, REG_RATING_INLET: REG_RATING_INLET, REG_XT: REG_XT, REG_DROOP: REG_DROOP, K_BOTTLE: K_BOTTLE, bottleArea: bottleArea, CATALOG: CATALOG, PIPE_PARAMS: PIPE_PARAMS, PALETTE: PALETTE, INSTRUMENTS: INSTRUMENTS, isSensor: isSensor, canAttach: canAttach, defaults: defaults,
     GRADES: GRADES, isRated: isRated, designPressure: designPressure, allowedBuildup: allowedBuildup, tempFactor: tempFactor, paramList: paramList, cost: cost, portPos: portPos, portDir: portDir,
     MM: MM, XT_DEF: XT_DEF, toInches: toInches, lengthsToFeet: lengthsToFeet, ORIFICE_TYPES: ORIFICE_TYPES, orificeCd: orificeCd, orificesToMfg: orificesToMfg, regulatorsToCv: regulatorsToCv, cvEquivalent: cvEquivalent,
     reliefCdA: reliefCdA, reliefCapacity: reliefCapacity, reliefEquivalent: reliefEquivalent };

@@ -144,7 +144,7 @@ Air, nitrogen, oxygen, helium and hydrogen.
 | Pipe | Isothermal compressible pipe equation $p_1^2 - p_2^2 = \frac{G^2 Z R T}{g_c}\left(f\frac{L}{D} + K + 1 + 2\ln\frac{p_1}{p_2}\right)$ with friction choking; Darcy $f$ from $64/Re$ or Haaland; half the pipe volume is lumped at each end. Optionally rated: give it a line-pipe grade, wall thickness and location class and its ASME B31.8 design pressure is checked every step (see below). A Pipe part can also trade heat with its steel wall, held at ambient ($h = 20\ \mathrm{W/(m^2\,K)}$ over the inner wall area); that is off by default, which leaves it adiabatic |
 | Orifice | You choose the **construction**, and it fixes $C_d$ (you cannot type one): sharp-edged thin plate 0.62, drilled hole 0.80, rounded or chamfered inlet 0.90, ISO 9300 critical-flow nozzle 0.98, one constant each (typical textbook values, `ORIFICE_TYPES` in `src/components.js`; the better the inlet, the higher the price). Isentropic nozzle flow through $C_d A$, choked or unchoked. The isentropic exponent is fitted so the choked flux equals the one obtained by integrating the real-gas isentrope (in the spirit of ISO 9300's real-gas $C^*$) |
 | Valve | Sized by Cv with the ISA-75.01.01 / IEC 60534-2-1 compressible equation $W = N_6 C_v Y \sqrt{x\,p_1 \rho_1}$, $Y = 1 - \frac{x}{3 F_\gamma x_T}$, choked at $x = F_\gamma x_T$; $x_T$ defaults to 0.72 (globe, IEC 60534-2-1 Table 2). Its opening ramps open or closed at a set time over a stroke time. The Inspector shows the orifice area with the same choked flow |
-| Regulator | Proportional (droop) regulator sensing its outlet pressure, with the same Cv flow model as a valve; scripted fail-open available to missions. You choose only its set pressure and Cv: $x_T$ is fixed at 0.72 (globe-type seat, IEC 60534-2-1 Table 2) and the droop at 5 % of set at full open (a stated assumption). It has no rated flow: its capacity follows from its Cv and its inlet pressure, and the inspector shows the capacity at the present inlet pressure |
+| Regulator | Proportional (droop) regulator sensing its outlet pressure, with the same Cv flow model as a valve; scripted fail-open available to missions. You choose only its set pressure and Cv: $x_T$ is fixed at 0.72 (globe-type seat, IEC 60534-2-1 Table 2) and the droop at 5 % of set at full open (a stated assumption). It has no rated flow: its capacity follows from its Cv and its inlet pressure, and the inspector shows a **rated flow** that moves as you change Cv or set (wide open, inlet at 2 × set, outlet at set less the droop; an assumption), and the capacity at the present inlet pressure during a run |
 | Relief valve | Opens at the set pressure, full lift at 10 % overpressure. Sized by its rated relieving capacity in scfm of air at 10 % overpressure (ASME Section VIII basis), which sets the flow area that passes exactly that much air from 1.1 × set at 60 °F; the same area serves every gas. An inlet held above 1.1 × set for 0.2 s means the flow is past its capacity and fails the mission |
 | Check valve | Forward flow only, once the pressure difference passes its cracking pressure in psi (default 5 psi, a standard poppet spring per the Swagelok check valve catalog) |
 | Burst disc | Ruptures permanently at its differential rating |
@@ -509,7 +509,8 @@ flowchart LR
   PC --> MJ["#24 missions as<br/>JSON files"]
   MJ --> RG["#25 mission files checked<br/>for broken names<br/>#26 versioned script<br/>and style links"]
   RG --> RC["#27 regulator by Cv only,<br/>fixed values as Given"]
-  RC --> NOW["#28 iPhone app plan"]
+  RC --> IP["#28 iPhone app plan"]
+  IP --> NOW["#29 regulator rated flow<br/>shown from Cv"]
 ```
 
 ### Mach Lab (first version)
@@ -564,6 +565,7 @@ that version.
 | #26 | Stamped every script and stylesheet link with the commit at deploy, so phones don't mix old and new files after an update |
 | #27 | Rated a regulator by its set pressure and Cv only (x_T and droop fixed, no rated-flow failure, capacity shown in the Inspector), and showed a mission's fixed settings as read-only Given values |
 | #28 | Added `iphone-app/`, a plain-terms plan for bringing Manifold to the iPhone: options, effort, cost and the owner's steps. A report only; it changes nothing in the game |
+| #29 | Showed a regulator's rated flow in the Inspector, worked out from its Cv and set pressure so it moves as you change them (not an input) |
 
 ## License
 
