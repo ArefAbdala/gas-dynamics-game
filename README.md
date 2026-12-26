@@ -500,7 +500,8 @@ flowchart LR
   FX --> SH["#22 CI on PRs, B31 data file,<br/>ft lengths, share links"]
   SH --> PC["#23 MIT license, KaTeX 0.16.47,<br/>progress codes"]
   PC --> MJ["#24 missions as<br/>JSON files"]
-  MJ --> NOW["#25 mission files checked<br/>for broken names<br/>#26 versioned script<br/>and style links"]
+  MJ --> RG["#25 mission files checked<br/>for broken names<br/>#26 versioned script<br/>and style links"]
+  RG --> NOW["#27 regulator by Cv only,<br/>fixed values as Given"]
 ```
 
 ### Mach Lab (first version)
@@ -553,6 +554,7 @@ that version.
 | #24 | Moved each mission into its own JSON file in `missions/`, built into `src/missions-data.js`, with no change to any mission |
 | #25 | Made the mission build fail on a pipe end, instrument, objective probe, test or suggested design that names a part the mission does not have |
 | #26 | Stamped every script and stylesheet link with the commit at deploy, so phones don't mix old and new files after an update |
+| #27 | Rated a regulator by its set pressure and Cv only (x_T and droop fixed, no rated-flow failure, capacity shown in the Inspector), and showed a mission's fixed settings as read-only Given values |
 
 ## License
 
