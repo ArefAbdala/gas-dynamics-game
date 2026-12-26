@@ -123,7 +123,7 @@
       { key: 'Cv', check: 'input', why: 'The regulator\'s rated Cv at full open, from its data sheet. A starting value for you to size.' },
       { name: 'Pressure drop ratio factor', value: '$x_T=0.72$ (fixed)', check: 'source', src: ['iec60534', 'isa75'], why: 'A spring-loaded regulator throttles across a poppet and seat, much like a globe valve, so the globe figure of 0.72 is used. Not an input: a regulator is chosen by its Cv.' },
       { name: 'Droop', value: '5 % of set at full open (fixed)', check: 'game', why: 'A simple spring-loaded regulator gives up some outlet pressure as flow rises. 5 % of set pressure at full open is a round figure, not a catalogue value. Not an input: it comes with the regulator\'s design.' },
-      { name: 'Capacity', value: 'follows from $C_v$', check: 'game', why: 'A regulator has no separate rated flow here. Wide open, it passes what its $C_v$ passes at the inlet pressure it is given, so its capacity rises with inlet pressure.' },
+      { name: 'Rated flow', value: 'follows from $C_v$ and set', check: 'game', why: 'The inspector shows a rated flow, but it is not an input: it is what the Cv passes wide open with the inlet at 2 x set and the outlet at set less the droop. The 2 x set inlet is an assumption; a data sheet gives the inlet its rated flow is read at.' },
       SMOOTH, PORT_VOL, CHOKE_EXP_CV
     ],
     relief: [

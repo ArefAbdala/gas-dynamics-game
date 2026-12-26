@@ -895,7 +895,7 @@
       nf.appendChild(h('div', { class: 'ctl' })).appendChild(ni);
       p.appendChild(nf);
     }
-    var params = C.paramList(type);
+    var params = C.paramList(type), regCapUpdate = null;
     var editable = function (key) { return !item.locked || (item.editable && item.editable.indexOf(key) >= 0); };
     var shown = function (pd) { return !(pd.rated && !C.isRated(Object.assign(C.defaults(type), item.params))); };
     var given = [];   // fixed values of a part the mission has locked: information, not controls
@@ -930,6 +930,7 @@
           inp.value = v;
         }
         item.params[pd.key] = v; val = v;
+        if (regCapUpdate && (pd.key === 'Cv' || pd.key === 'set')) regCapUpdate();
         if (isPipe || pd.key === 'd' || pd.key === 'V') editor.render();
         designChanged();
         if (pd.key === 'grade') renderInspector();
@@ -948,7 +949,17 @@
       p.appendChild(h('p', { class: 'small muted' }, rich('Same choked flow as an orifice with $C_dA=' + fmt(eq.CdA, 4) + '\\ \\mathrm{in^2}$ (Ø ' + fmt(eq.d, 3) +
         ' in at $C_d=0.8$), for air or nitrogen' + (type === 'regulator' ? ' at full open' : '') + '.')));
     }
-    if (type === 'regulator') p.appendChild(h('p', { class: 'small muted' }, rich('Its capacity follows from $C_v$ and the inlet pressure (see Capacity now below). Assumed: $x_T=' + C.REG_XT + '$ and a droop of ' + 100 * C.REG_DROOP + ' % of set at full open.')));
+    if (type === 'regulator') {
+      var capGas = S.design.gas || 'air';
+      var capP = h('p', { class: 'small', id: 'regCap' });
+      var capTxt = function () {
+        var rp = Object.assign(C.defaults('regulator'), item.params), q = C.regulatorCapacity(rp.Cv, rp.set, capGas);
+        capP.innerHTML = '<strong>Rated flow ' + fmt(q, q >= 100 ? 0 : 1) + ' scfm</strong> ' + rich('of ' + G.gas(capGas).name + ', wide open with the inlet at ' + C.REG_RATING_INLET + '× set (' + fmt(C.REG_RATING_INLET * rp.set, 0) + ' psia). It follows from $C_v$ and set: change either to see it move. Assumed: $x_T=' + C.REG_XT + '$ and a droop of ' + 100 * C.REG_DROOP + ' % of set at full open.');
+        capP.querySelectorAll('[data-inline]').forEach(typeset);
+      };
+      capTxt(); regCapUpdate = capTxt;
+      p.appendChild(capP);
+    }
     if (type === 'relief') {
       var Pr = Object.assign(C.defaults(type), item.params), re = C.reliefEquivalent(Pr.qr, Pr.set);
       p.appendChild(h('p', { class: 'small muted' }, 'Rated in scfm of air at 10 % overpressure (' + fmt(1.1 * Pr.set, 1) + ' psia inlet, ASME VIII): a flow area ' + rich('$C_dA=' + fmt(re.CdA, 4) + '\\ \\mathrm{in^2}$') +
@@ -1297,7 +1308,7 @@
         if (L2.type === 'regulator' && pin > 0) {
           var rho0 = g.density(pin, Tin), pr0 = { zrt: pin / rho0, kappa: F.kappaEff(g, pin, Tin), mu: 0 };
           var qCap = U.kgsToScfm(L2.Cv * F.cvFlow(pin, L2.setP * (1 - L2.droopF), pr0, pr0, L2.xT), g.id);
-          row('Capacity now', fmt(qCap, qCap >= 100 ? 0 : 1) + ' scfm wide open at this inlet pressure');
+          row('Capacity now', fmt(qCap, qCap >= 100 ? 0 : 1) + ' scfm wide open at the present inlet pressure');
         }
         if (L2.type === 'relief') {
           var pLim = 1.1 * L2.setP;

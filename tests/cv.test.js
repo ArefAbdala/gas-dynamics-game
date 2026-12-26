@@ -111,3 +111,10 @@ test('a design saved in mm and litres converts once to inches, ft³, Cv and rate
   assert.equal(C.toInches(d), false);
   assert.equal(JSON.stringify(d), again, 'never converted twice');
 });
+
+test('a regulator\'s rated flow follows from Cv and set: linear in Cv, and larger for a higher set', () => {
+  const q1 = C.regulatorCapacity(0.5, 150, 'air'), q2 = C.regulatorCapacity(1, 150, 'air');
+  assert.ok(q1 > 50 && Math.abs(q2 / q1 - 2) < 1e-9, `${q1} ${q2}`);
+  assert.ok(C.regulatorCapacity(0.5, 300, 'air') > q1);
+  assert.ok(C.regulatorCapacity(0.5, 150, 'he') > 0);
+});
