@@ -24,10 +24,14 @@ at 10 % overpressure**, the way they are bought. The solver works in SI internal
 Older saved designs convert once when they load: bar / °C to psia / °R, then mm to inches,
 µm roughness to inches, litres to ft³, a valve's or regulator's port diameter and $C_d$ to the
 Cv with the same choked flow (at $x_T = 0.72$), and a relief valve's bore to the capacity in scfm
-of air that bore passes at 10 % over its set pressure. A converted design is marked
+of air that bore passes at 10 % over its set pressure, and a regulator's $x_T$, droop and rated flow (no longer inputs) are dropped. A converted design is marked
 (`sizes: 'in-ft3'`) and is never converted twice. Pipe lengths saved in m convert to ft the
 same way (1 m = 3.2808 ft, kept to 4 significant figures) and the design is marked
 `lengths: 'ft'`; `tests/feet.test.js` covers it.
+Orifices used to take a typed $C_d$. A design saved that way converts once to the nearest construction
+(below 0.71 sharp-edged, below 0.85 drilled, below 0.94 rounded, else critical-flow nozzle) and is marked
+`orifices: 'mfg'`; `tests/orifice-mfg.test.js` covers it. The Purge Cart's sonic nozzle is now a critical-flow
+nozzle ($C_d=0.98$), so its solution bore is 0.159 in instead of 0.2 in.
 
 ## Share links, design files and results
 
@@ -138,9 +142,9 @@ Air, nitrogen, oxygen, helium and hydrogen.
 | Tank | Control volume (volume in ft³) with mass and energy balances; optional natural-convection wall heat transfer; pressure rating checked every step |
 | Tee | Small control volume joining up to four lines |
 | Pipe | Isothermal compressible pipe equation $p_1^2 - p_2^2 = \frac{G^2 Z R T}{g_c}\left(f\frac{L}{D} + K + 1 + 2\ln\frac{p_1}{p_2}\right)$ with friction choking; Darcy $f$ from $64/Re$ or Haaland; half the pipe volume is lumped at each end. Optionally rated: give it a line-pipe grade, wall thickness and location class and its ASME B31.8 design pressure is checked every step (see below). A Pipe part can also trade heat with its steel wall, held at ambient ($h = 20\ \mathrm{W/(m^2\,K)}$ over the inner wall area); that is off by default, which leaves it adiabatic |
-| Orifice | Isentropic nozzle flow through $C_d A$, choked or unchoked. The isentropic exponent is fitted so the choked flux equals the one obtained by integrating the real-gas isentrope (in the spirit of ISO 9300's real-gas $C^*$) |
+| Orifice | You choose the **construction**, and it fixes $C_d$ (you cannot type one): sharp-edged thin plate 0.62, drilled hole 0.80, rounded or chamfered inlet 0.90, ISO 9300 critical-flow nozzle 0.98, one constant each (typical textbook values, `ORIFICE_TYPES` in `src/components.js`; the better the inlet, the higher the price). Isentropic nozzle flow through $C_d A$, choked or unchoked. The isentropic exponent is fitted so the choked flux equals the one obtained by integrating the real-gas isentrope (in the spirit of ISO 9300's real-gas $C^*$) |
 | Valve | Sized by Cv with the ISA-75.01.01 / IEC 60534-2-1 compressible equation $W = N_6 C_v Y \sqrt{x\,p_1 \rho_1}$, $Y = 1 - \frac{x}{3 F_\gamma x_T}$, choked at $x = F_\gamma x_T$; $x_T$ defaults to 0.72 (globe, IEC 60534-2-1 Table 2). Its opening ramps open or closed at a set time over a stroke time. The Inspector shows the orifice area with the same choked flow |
-| Regulator | Proportional (droop) regulator sensing its outlet pressure, with the same Cv flow model as a valve; scripted fail-open available to missions. It has a rated flow in scfm: passing more than that for 0.2 s while it regulates fails the mission (a scripted failure does not count) |
+| Regulator | Proportional (droop) regulator sensing its outlet pressure, with the same Cv flow model as a valve; scripted fail-open available to missions. You choose only its set pressure and Cv: $x_T$ is fixed at 0.72 (globe-type seat, IEC 60534-2-1 Table 2) and the droop at 5 % of set at full open (a stated assumption). It has no rated flow: its capacity follows from its Cv and its inlet pressure, and the inspector shows the capacity at the present inlet pressure |
 | Relief valve | Opens at the set pressure, full lift at 10 % overpressure. Sized by its rated relieving capacity in scfm of air at 10 % overpressure (ASME Section VIII basis), which sets the flow area that passes exactly that much air from 1.1 × set at 60 °F; the same area serves every gas. An inlet held above 1.1 × set for 0.2 s means the flow is past its capacity and fails the mission |
 | Check valve | Forward flow only, once the pressure difference passes its cracking pressure in psi (default 5 psi, a standard poppet spring per the Swagelok check valve catalog) |
 | Burst disc | Ruptures permanently at its differential rating |
@@ -246,7 +250,7 @@ and the paragraphs it checks under the title.
 
 Stars: one for meeting every objective, two for also keeping the cost at or under the
 mission's budget, three for keeping it at or under par. Every mission that has or offers a
-regulator or relief valve also checks that each one stays within its rated flow, and the result
+relief valve also checks that each one stays within its rated capacity, and the result
 panel names any part run past its rating. The game shows only the running
 cost up top; each mission's **Stars** list gives the cost each star needs. Progress and each mission's diagram are saved in the browser.
 
@@ -304,7 +308,7 @@ flowchart LR
 | `brief`, `concept`, `hints` | The task, the physics behind it, and the hints in order. TeX goes between `$` signs, with each backslash doubled in JSON (`\\dot m`) |
 | `parts` | The parts the player may add, by catalog type as in `src/components.js` (such as `line`, `orifice`, `valve`, `regulator`, `relief`, `burst`, `check`, `cooler`, `junction`, `vent`); `[]` for none |
 | `budget`, `par` | The highest cost for 2 stars and for 3 stars, in the cost the game shows up top |
-| `components`, `pipes` | The fixed starting diagram. `locked` parts cannot be moved or deleted; `editable` lists the settings the player may still change; a `paid` part counts toward the cost; an `existing` pipe counts only once the player changes it |
+| `components`, `pipes` | The fixed starting diagram. `locked` parts cannot be moved or deleted; `editable` lists the settings the player may still change (the rest show in the Inspector as read-only **Given** values, not as greyed-out inputs); a `paid` part counts toward the cost; an `existing` pipe counts only once the player changes it |
 | `objectives` | What a run must do. The types (`band`, `reach`, `limit`, `final`, `choked`, `rated`) are listed at the top of `src/missions.js`. The ratings and B31 code objectives are added by the game where they apply |
 | `solution` | The reference design: `components` and `pipes` to add, and `edits` to settings of fixed parts |
 | `altSolution` | Optional second design (Code Line's heavier wall) |
@@ -441,8 +445,8 @@ only when KaTeX is updated.
   code before the move to JSON (a fingerprint of each).
 * Cv, ratings and saved sizes (`tests/cv.test.js`): Cv flow matches ISA-75.01 worked by hand in
   US units, unchoked and choked ($Y = 2/3$ past $F_\gamma x_T$); one Cv is a 0.0307 in² nozzle; a relief
-  rated Q scfm passes Q scfm of air at 110 % of set; a regulator past its rated flow and a relief
-  inlet above 110 % of set are each logged once and fail the ratings objective; a design saved in
+  rated Q scfm passes Q scfm of air at 110 % of set; a regulator has only set and Cv as inputs and never fails the ratings objective, and a relief
+  inlet above 110 % of set is logged once and fails it; a design saved with regulator $x_T$, droop and rated flow drops them once; a design saved in
   mm and litres converts to inches, ft³, Cv and rated capacity, and never twice.
 * B31.8 design pressure reproduces the study guide's worked example (NPS 24, X60, 0.375 in., Class 2:
   1,125 psig) within 0.5 %, and the allowed buildup follows para. 845.4.1 for $F$ = 0.50, 0.72 and

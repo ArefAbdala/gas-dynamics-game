@@ -15,9 +15,9 @@
   "par": 75,
   "components": [
     { "id": "sup", "type": "supply", "name": "600 psia supply", "x": 100, "y": 240, "locked": true, "params": { "p": 600, "T": 528 } },
-    { "id": "reg", "type": "regulator", "name": "Regulator", "x": 260, "y": 240, "locked": true, "params": { "set": 120, "Cv": 0.29, "xT": 0.72, "droop": 5, "qr": 25, "failOpenAt": 20 } },
+    { "id": "reg", "type": "regulator", "name": "Regulator", "x": 260, "y": 240, "locked": true, "params": { "set": 120, "Cv": 0.29, "failOpenAt": 20 } },
     { "id": "ves", "type": "tank", "name": "Process vessel", "x": 460, "y": 240, "locked": true, "params": { "V": 3.531, "p0": 119, "T0": 528, "mawp": 150, "heat": "natural" } },
-    { "id": "use", "type": "orifice", "name": "Process demand", "x": 640, "y": 240, "locked": true, "params": { "d": 0.06, "Cd": 0.62 } },
+    { "id": "use", "type": "orifice", "name": "Process demand", "x": 640, "y": 240, "locked": true, "params": { "d": 0.06, "mfg": "sharp" } },
     { "id": "stk", "type": "vent", "name": "Stack", "x": 780, "y": 240, "locked": true, "params": { "p": 14.696 } },
     { "id": "PT-1", "type": "pt", "name": "PT-1", "x": 400, "y": 380, "locked": true, "at": { "c": "ves" }, "params": {} }
   ],

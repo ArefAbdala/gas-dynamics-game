@@ -25,7 +25,7 @@
       "editable": ["n"],
       "params": { "n": 2, "Vw": 1.55, "p0": 2279.7, "T0": 529.67, "heat": "natural" }
     },
-    { "id": "noz", "type": "orifice", "name": "Sonic nozzle", "x": 500, "y": 240, "locked": true, "editable": ["d"], "params": { "d": 0.157, "Cd": 0.62 } },
+    { "id": "noz", "type": "orifice", "name": "Sonic nozzle", "x": 500, "y": 240, "locked": true, "editable": ["d"], "params": { "d": 0.125, "mfg": "nozzle" } },
     { "id": "enc", "type": "vent", "name": "Enclosure (15 psig)", "x": 800, "y": 240, "locked": true, "params": { "p": 29.7 } },
     { "id": "FM-1", "type": "fm", "name": "FM-1", "x": 500, "y": 110, "locked": true, "at": { "c": "noz" }, "params": {} },
     { "id": "PT-1", "type": "pt", "name": "PT-1", "x": 400, "y": 110, "locked": true, "at": { "c": "noz", "p": "in" }, "params": {} }
@@ -39,12 +39,15 @@
   ],
   "solution": {
     "components": [
-      { "id": "r1", "type": "regulator", "x": 310, "y": 240, "params": { "set": 120, "Cv": 1.1, "xT": 0.72, "droop": 5, "qr": 50 } }
+      { "id": "r1", "type": "regulator", "x": 310, "y": 240, "params": { "set": 120, "Cv": 1.1 } }
     ],
     "pipes": [
       { "id": "p1", "a": { "c": "rack", "p": "out" }, "b": { "c": "r1", "p": "in" }, "params": { "L": 6.5, "D": 0.25 } },
       { "id": "p2", "a": { "c": "r1", "p": "out" }, "b": { "c": "noz", "p": "in" }, "params": { "L": 3, "D": 0.4 } }
     ],
-    "edits": { "rack": { "n": 4 }, "noz": { "d": 0.2 } }
+    "edits": { "rack": { "n": 4 }, "noz": { "d": 0.159 } }
+  },
+  "notes": {
+    "cd": "The sonic nozzle is an ISO 9300 critical-flow nozzle (construction 'nozzle', Cd 0.98), so the bore that passes 45 scfm is smaller than a sharp-edged plate (Cd 0.62) would need."
   }
 }

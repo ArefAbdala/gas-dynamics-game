@@ -15,7 +15,7 @@
   "par": 25,
   "components": [
     { "id": "header", "type": "supply", "name": "N₂ header", "x": 140, "y": 240, "locked": true, "params": { "p": 175, "T": 528 } },
-    { "id": "o1", "type": "orifice", "name": "Feed orifice", "x": 380, "y": 240, "locked": true, "paid": true, "editable": ["d"], "params": { "d": 0.25, "Cd": 0.62 } },
+    { "id": "o1", "type": "orifice", "name": "Feed orifice", "x": 380, "y": 240, "locked": true, "paid": true, "editable": ["d"], "params": { "d": 0.25, "mfg": "sharp" } },
     { "id": "rcv", "type": "tank", "name": "Receiver", "x": 640, "y": 240, "locked": true, "params": { "V": 7.063, "p0": 14.696, "T0": 528, "mawp": 220, "heat": "natural" } },
     { "id": "FM-1", "type": "fm", "name": "FM-1", "x": 560, "y": 110, "locked": true, "at": { "c": "rcv" }, "params": {} },
     { "id": "PT-1", "type": "pt", "name": "PT-1", "x": 720, "y": 110, "locked": true, "at": { "c": "rcv" }, "params": {} }

@@ -15,6 +15,21 @@
   var Gas = isNode ? require('./gas.js') : root.GSGas;
   var B31 = isNode ? require('./b31-data.js') : root.GSB31;   // the B31 numbers, shared with the study guide
   var MM = 25.4, FT3_L = 28.316846592; // mm per inch, L per ft3
+  // Orifice construction: the discharge coefficient comes from how the hole is made, never typed in.
+  // One constant C_d per construction (sources in reference.js). cost is the part price.
+  var ORIFICE_TYPES = {
+    sharp:   { label: 'Sharp-edged thin plate',          Cd: 0.62, cost: 10 },
+    drilled: { label: 'Drilled hole (short bore)',       Cd: 0.80, cost: 12 },
+    rounded: { label: 'Rounded or chamfered inlet',      Cd: 0.90, cost: 20 },
+    nozzle:  { label: 'Critical-flow nozzle (ISO 9300)', Cd: 0.98, cost: 40 }
+  };
+  var ORIFICE_OPTIONS = Object.keys(ORIFICE_TYPES).map(function (k) {
+    return [k, ORIFICE_TYPES[k].label + ' (Cd ' + ORIFICE_TYPES[k].Cd.toFixed(2) + ')'];
+  });
+  function orificeCd(P) { return (ORIFICE_TYPES[P && P.mfg] || ORIFICE_TYPES.sharp).Cd; }
+  // A regulator's x_T and droop are not inputs: its capacity follows from Cv and the inlet pressure.
+  // Assumptions: x_T as for a globe-type seat, and 5 % of set pressure droop at full open.
+  var REG_XT = 0.72, REG_DROOP = 0.05;
   var XT_DEF = 0.72; // IEC 60534-2-1 Table 2: globe, single port, contoured plug, flow-to-open
   // Bore (mm) of a C_d 0.8 port with the same choked flow as Cv at x_T 0.72: what costs scale with.
   function cvBoreMm(Cv) { return Math.sqrt(4 * Flow.cvToArea(Cv, XT_DEF) / (0.8 * Math.PI)) * 1000; }
@@ -95,9 +110,9 @@
       w: 50, h: 40, ports: { in: [-25, 0], out: [25, 0] }, node: 'device',
       params: [
         { key: 'd', label: 'Bore diameter', unit: 'in', min: 0.004, max: 4, step: 0.0005, def: 0.08 },
-        { key: 'Cd', label: 'Discharge coefficient $C_d$', unit: '', min: 0.3, max: 1, step: 0.01, def: 0.62 }
+        { key: 'mfg', label: 'Construction', type: 'select', options: ORIFICE_OPTIONS, def: 'sharp' }
       ],
-      cost: function () { return 10; }
+      cost: function (p) { return (ORIFICE_TYPES[p.mfg] || ORIFICE_TYPES.sharp).cost; }
     },
     valve: {
       label: 'Valve', group: 'Valves', desc: 'Actuated on/off valve. It can open or close at a set time with a finite stroke.',
@@ -126,11 +141,8 @@
       params: [
         { key: 'set', label: 'Set pressure', unit: 'psia', min: 17, max: 5800, step: 1, def: 150 },
         { key: 'Cv', label: 'Flow coefficient $C_v$ (full open)', unit: '', min: 0.001, max: 100, step: 0.001, def: 0.5 },
-        { key: 'xT', label: 'Pressure drop ratio factor $x_T$', unit: '', min: 0.1, max: 0.9, step: 0.01, def: XT_DEF },
-        { key: 'droop', label: 'Droop at full open', unit: '%', min: 1, max: 30, step: 0.5, def: 5 },
-        { key: 'qr', label: 'Rated flow', unit: 'scfm', min: 1, max: 20000, step: 1, def: 100 }
       ],
-      cost: function (p) { return Math.round(90 + 3 * cvBoreMm(p.Cv) + 2 * Math.sqrt(p.qr)); }
+      cost: function (p) { return Math.round(90 + 5 * cvBoreMm(p.Cv)); }
     },
     relief: {
       label: 'Relief valve', group: 'Safety', desc: 'Opens when its inlet passes the set pressure and is fully open at 10 % overpressure.',
@@ -354,6 +366,34 @@
     return true;
   }
 
+  // Designs saved before orifices were chosen by construction held a typed discharge coefficient.
+  // orificesToMfg replaces it, once, with the nearest construction (and so that one's C_d), and
+  // marks the design orifices: 'mfg'. A marked design is never converted again.
+  function orificesToMfg(d) {
+    if (!d || d.orifices === 'mfg') return false;
+    (d.components || []).forEach(function (c) {
+      if (c.type !== 'orifice' || !c.params) return;
+      var cd = c.params.Cd;
+      if (c.params.mfg === undefined && typeof cd === 'number') c.params.mfg = cd < 0.71 ? 'sharp' : cd < 0.85 ? 'drilled' : cd < 0.94 ? 'rounded' : 'nozzle';
+      delete c.params.Cd;
+    });
+    d.orifices = 'mfg';
+    return true;
+  }
+
+  // Designs saved before regulators were rated by Cv alone held x_T, droop and a rated flow as
+  // inputs. regulatorsToCv drops them, once (the game now fixes x_T and droop, and a regulator's
+  // capacity follows from Cv and the inlet pressure), and marks the design regulators: 'cv'.
+  function regulatorsToCv(d) {
+    if (!d || d.regulators === 'cv') return false;
+    (d.components || []).forEach(function (c) {
+      if (c.type !== 'regulator' || !c.params) return;
+      delete c.params.xT; delete c.params.droop; delete c.params.qr;
+    });
+    d.regulators = 'cv';
+    return true;
+  }
+
   // Port position in world coordinates for a placed component {x, y, rot (deg)}.
   function portPos(comp, port) {
     var loc = CATALOG[comp.type].ports[port];
@@ -367,9 +407,9 @@
     return { x: (loc[0] * c - loc[1] * s) / len, y: (loc[0] * s + loc[1] * c) / len };
   }
 
-  var api = { K_BOTTLE: K_BOTTLE, bottleArea: bottleArea, CATALOG: CATALOG, PIPE_PARAMS: PIPE_PARAMS, PALETTE: PALETTE, INSTRUMENTS: INSTRUMENTS, isSensor: isSensor, canAttach: canAttach, defaults: defaults,
+  var api = { REG_XT: REG_XT, REG_DROOP: REG_DROOP, K_BOTTLE: K_BOTTLE, bottleArea: bottleArea, CATALOG: CATALOG, PIPE_PARAMS: PIPE_PARAMS, PALETTE: PALETTE, INSTRUMENTS: INSTRUMENTS, isSensor: isSensor, canAttach: canAttach, defaults: defaults,
     GRADES: GRADES, isRated: isRated, designPressure: designPressure, allowedBuildup: allowedBuildup, tempFactor: tempFactor, paramList: paramList, cost: cost, portPos: portPos, portDir: portDir,
-    MM: MM, XT_DEF: XT_DEF, toInches: toInches, lengthsToFeet: lengthsToFeet, cvEquivalent: cvEquivalent,
+    MM: MM, XT_DEF: XT_DEF, toInches: toInches, lengthsToFeet: lengthsToFeet, ORIFICE_TYPES: ORIFICE_TYPES, orificeCd: orificeCd, orificesToMfg: orificesToMfg, regulatorsToCv: regulatorsToCv, cvEquivalent: cvEquivalent,
     reliefCdA: reliefCdA, reliefCapacity: reliefCapacity, reliefEquivalent: reliefEquivalent };
   if (isNode) module.exports = api;
   else root.GSComponents = api;

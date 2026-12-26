@@ -15,7 +15,7 @@
   "par": 20,
   "components": [
     { "id": "shop", "type": "supply", "name": "Shop air", "x": 140, "y": 240, "locked": true, "params": { "p": 115, "T": 528 } },
-    { "id": "o1", "type": "orifice", "name": "Calibration orifice", "x": 340, "y": 240, "locked": true, "paid": true, "editable": ["d"], "params": { "d": 0.1, "Cd": 0.62 } },
+    { "id": "o1", "type": "orifice", "name": "Calibration orifice", "x": 340, "y": 240, "locked": true, "paid": true, "editable": ["d"], "params": { "d": 0.1, "mfg": "sharp" } },
     { "id": "dis", "type": "line", "name": "Discharge line", "x": 540, "y": 240, "locked": true, "params": { "L": 6.5, "D": 1, "eps": 0.0018, "K": 0.5 } },
     { "id": "exit", "type": "vent", "name": "Atmosphere", "x": 720, "y": 240, "locked": true, "params": { "p": 14.696 } },
     { "id": "FM-1", "type": "fm", "name": "FM-1", "x": 540, "y": 130, "locked": true, "at": { "c": "dis" }, "params": {} }

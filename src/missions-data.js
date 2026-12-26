@@ -24,7 +24,7 @@
   "par": 20,
   "components": [
     { "id": "shop", "type": "supply", "name": "Shop air", "x": 140, "y": 240, "locked": true, "params": { "p": 115, "T": 528 } },
-    { "id": "o1", "type": "orifice", "name": "Calibration orifice", "x": 340, "y": 240, "locked": true, "paid": true, "editable": ["d"], "params": { "d": 0.1, "Cd": 0.62 } },
+    { "id": "o1", "type": "orifice", "name": "Calibration orifice", "x": 340, "y": 240, "locked": true, "paid": true, "editable": ["d"], "params": { "d": 0.1, "mfg": "sharp" } },
     { "id": "dis", "type": "line", "name": "Discharge line", "x": 540, "y": 240, "locked": true, "params": { "L": 6.5, "D": 1, "eps": 0.0018, "K": 0.5 } },
     { "id": "exit", "type": "vent", "name": "Atmosphere", "x": 720, "y": 240, "locked": true, "params": { "p": 14.696 } },
     { "id": "FM-1", "type": "fm", "name": "FM-1", "x": 540, "y": 130, "locked": true, "at": { "c": "dis" }, "params": {} }
@@ -63,7 +63,7 @@
   "par": 25,
   "components": [
     { "id": "header", "type": "supply", "name": "N₂ header", "x": 140, "y": 240, "locked": true, "params": { "p": 175, "T": 528 } },
-    { "id": "o1", "type": "orifice", "name": "Feed orifice", "x": 380, "y": 240, "locked": true, "paid": true, "editable": ["d"], "params": { "d": 0.25, "Cd": 0.62 } },
+    { "id": "o1", "type": "orifice", "name": "Feed orifice", "x": 380, "y": 240, "locked": true, "paid": true, "editable": ["d"], "params": { "d": 0.25, "mfg": "sharp" } },
     { "id": "rcv", "type": "tank", "name": "Receiver", "x": 640, "y": 240, "locked": true, "params": { "V": 7.063, "p0": 14.696, "T0": 528, "mawp": 220, "heat": "natural" } },
     { "id": "FM-1", "type": "fm", "name": "FM-1", "x": 560, "y": 110, "locked": true, "at": { "c": "rcv" }, "params": {} },
     { "id": "PT-1", "type": "pt", "name": "PT-1", "x": 720, "y": 110, "locked": true, "at": { "c": "rcv" }, "params": {} }
@@ -111,7 +111,7 @@
   ],
   "solution": {
     "components": [
-      { "id": "o1", "type": "orifice", "x": 380, "y": 240, "params": { "d": 0.0295, "Cd": 0.62 } }
+      { "id": "o1", "type": "orifice", "x": 380, "y": 240, "params": { "d": 0.0295, "mfg": "sharp" } }
     ],
     "pipes": [
       { "id": "p1", "a": { "c": "bank", "p": "out" }, "b": { "c": "o1", "p": "in" }, "params": { "L": 3, "D": 0.25 } },
@@ -147,7 +147,7 @@
       "editable": ["n"],
       "params": { "n": 2, "Vw": 1.55, "p0": 2279.7, "T0": 529.67, "heat": "natural" }
     },
-    { "id": "thr", "type": "orifice", "name": "Thruster injector", "x": 620, "y": 240, "locked": true, "params": { "d": 0.0984, "Cd": 0.8 } },
+    { "id": "thr", "type": "orifice", "name": "Thruster injector", "x": 620, "y": 240, "locked": true, "params": { "d": 0.0984, "mfg": "drilled" } },
     { "id": "amb", "type": "vent", "name": "Exhaust", "x": 780, "y": 240, "locked": true, "params": { "p": 14.696 } },
     { "id": "PT-1", "type": "pt", "name": "PT-1", "x": 560, "y": 130, "locked": true, "at": { "c": "thr", "p": "in" }, "params": {} }
   ],
@@ -159,7 +159,7 @@
   ],
   "solution": {
     "components": [
-      { "id": "r1", "type": "regulator", "x": 380, "y": 240, "params": { "set": 307, "Cv": 0.5, "xT": 0.72, "droop": 5, "qr": 120 } }
+      { "id": "r1", "type": "regulator", "x": 380, "y": 240, "params": { "set": 307, "Cv": 0.5 } }
     ],
     "pipes": [
       { "id": "p1", "a": { "c": "btl", "p": "out" }, "b": { "c": "r1", "p": "in" }, "params": { "L": 3, "D": 0.25 } },
@@ -186,9 +186,9 @@
   "par": 75,
   "components": [
     { "id": "sup", "type": "supply", "name": "600 psia supply", "x": 100, "y": 240, "locked": true, "params": { "p": 600, "T": 528 } },
-    { "id": "reg", "type": "regulator", "name": "Regulator", "x": 260, "y": 240, "locked": true, "params": { "set": 120, "Cv": 0.29, "xT": 0.72, "droop": 5, "qr": 25, "failOpenAt": 20 } },
+    { "id": "reg", "type": "regulator", "name": "Regulator", "x": 260, "y": 240, "locked": true, "params": { "set": 120, "Cv": 0.29, "failOpenAt": 20 } },
     { "id": "ves", "type": "tank", "name": "Process vessel", "x": 460, "y": 240, "locked": true, "params": { "V": 3.531, "p0": 119, "T0": 528, "mawp": 150, "heat": "natural" } },
-    { "id": "use", "type": "orifice", "name": "Process demand", "x": 640, "y": 240, "locked": true, "params": { "d": 0.06, "Cd": 0.62 } },
+    { "id": "use", "type": "orifice", "name": "Process demand", "x": 640, "y": 240, "locked": true, "params": { "d": 0.06, "mfg": "sharp" } },
     { "id": "stk", "type": "vent", "name": "Stack", "x": 780, "y": 240, "locked": true, "params": { "p": 14.696 } },
     { "id": "PT-1", "type": "pt", "name": "PT-1", "x": 400, "y": 380, "locked": true, "at": { "c": "ves" }, "params": {} }
   ],
@@ -231,7 +231,7 @@
   "par": 125,
   "components": [
     { "id": "cmp", "type": "supply", "name": "Compressor", "x": 120, "y": 240, "locked": true, "params": { "p": 130, "T": 537 } },
-    { "id": "tool", "type": "orifice", "name": "Tool", "x": 660, "y": 240, "locked": true, "params": { "d": 0.2, "Cd": 0.8 } },
+    { "id": "tool", "type": "orifice", "name": "Tool", "x": 660, "y": 240, "locked": true, "params": { "d": 0.2, "mfg": "drilled" } },
     { "id": "atm", "type": "vent", "name": "Exhaust", "x": 800, "y": 240, "locked": true, "params": { "p": 14.696 } },
     { "id": "PT-1", "type": "pt", "name": "PT-1", "x": 600, "y": 130, "locked": true, "at": { "c": "tool", "p": "in" }, "params": {} }
   ],
@@ -275,7 +275,7 @@
   "solution": {
     "components": [
       { "id": "hx", "type": "cooler", "x": 300, "y": 240, "params": { "Tout": 420, "d": 0.4 } },
-      { "id": "o1", "type": "orifice", "x": 500, "y": 240, "params": { "d": 0.043, "Cd": 0.62 } }
+      { "id": "o1", "type": "orifice", "x": 500, "y": 240, "params": { "d": 0.043, "mfg": "sharp" } }
     ],
     "pipes": [
       { "id": "p1", "a": { "c": "disp", "p": "out" }, "b": { "c": "hx", "p": "in" }, "params": { "L": 3, "D": 0.25 } },
@@ -312,7 +312,7 @@
       "y": 240,
       "locked": true,
       "editable": ["set"],
-      "params": { "set": 1145, "Cv": 13, "xT": 0.72, "droop": 5, "qr": 10000, "failOpenAt": 240 }
+      "params": { "set": 1145, "Cv": 13, "failOpenAt": 240 }
     },
     { "id": "hdr", "type": "junction", "name": "Line inlet", "x": 320, "y": 240, "locked": true, "params": {} },
     { "id": "mp", "type": "junction", "name": "Estate boundary", "x": 520, "y": 240, "locked": true, "params": {} },
@@ -401,7 +401,7 @@
       "y": 240,
       "locked": true,
       "editable": ["set"],
-      "params": { "set": 115, "Cv": 0.2, "xT": 0.72, "droop": 5, "qr": 200, "failOpenAt": 780 }
+      "params": { "set": 115, "Cv": 0.2, "failOpenAt": 780 }
     },
     { "id": "spool", "type": "tank", "name": "Spool under test", "x": 520, "y": 240, "locked": true, "params": { "V": 14.13, "p0": 14.696, "T0": 528, "mawp": 214.2, "heat": "natural" } },
     { "id": "PT-1", "type": "pt", "name": "PT-1", "x": 660, "y": 150, "locked": true, "at": { "c": "spool" }, "params": {} }
@@ -466,7 +466,7 @@
       "editable": ["n"],
       "params": { "n": 2, "Vw": 1.55, "p0": 2279.7, "T0": 529.67, "heat": "natural" }
     },
-    { "id": "noz", "type": "orifice", "name": "Sonic nozzle", "x": 500, "y": 240, "locked": true, "editable": ["d"], "params": { "d": 0.157, "Cd": 0.62 } },
+    { "id": "noz", "type": "orifice", "name": "Sonic nozzle", "x": 500, "y": 240, "locked": true, "editable": ["d"], "params": { "d": 0.125, "mfg": "nozzle" } },
     { "id": "enc", "type": "vent", "name": "Enclosure (15 psig)", "x": 800, "y": 240, "locked": true, "params": { "p": 29.7 } },
     { "id": "FM-1", "type": "fm", "name": "FM-1", "x": 500, "y": 110, "locked": true, "at": { "c": "noz" }, "params": {} },
     { "id": "PT-1", "type": "pt", "name": "PT-1", "x": 400, "y": 110, "locked": true, "at": { "c": "noz", "p": "in" }, "params": {} }
@@ -480,13 +480,16 @@
   ],
   "solution": {
     "components": [
-      { "id": "r1", "type": "regulator", "x": 310, "y": 240, "params": { "set": 120, "Cv": 1.1, "xT": 0.72, "droop": 5, "qr": 50 } }
+      { "id": "r1", "type": "regulator", "x": 310, "y": 240, "params": { "set": 120, "Cv": 1.1 } }
     ],
     "pipes": [
       { "id": "p1", "a": { "c": "rack", "p": "out" }, "b": { "c": "r1", "p": "in" }, "params": { "L": 6.5, "D": 0.25 } },
       { "id": "p2", "a": { "c": "r1", "p": "out" }, "b": { "c": "noz", "p": "in" }, "params": { "L": 3, "D": 0.4 } }
     ],
-    "edits": { "rack": { "n": 4 }, "noz": { "d": 0.2 } }
+    "edits": { "rack": { "n": 4 }, "noz": { "d": 0.159 } }
+  },
+  "notes": {
+    "cd": "The sonic nozzle is an ISO 9300 critical-flow nozzle (construction 'nozzle', Cd 0.98), so the bore that passes 45 scfm is smaller than a sharp-edged plate (Cd 0.62) would need."
   }
 },
 /* 11-strength-test.json */
@@ -536,7 +539,7 @@
   ],
   "solution": {
     "components": [
-      { "id": "reg", "type": "regulator", "x": 300, "y": 240, "params": { "set": 1450, "Cv": 1.1, "xT": 0.72, "droop": 5, "qr": 1700 } }
+      { "id": "reg", "type": "regulator", "x": 300, "y": 240, "params": { "set": 1450, "Cv": 1.1 } }
     ],
     "pipes": [
       { "id": "p1", "a": { "c": "tr", "p": "out" }, "b": { "c": "reg", "p": "in" }, "params": { "L": 10, "D": 1 } },

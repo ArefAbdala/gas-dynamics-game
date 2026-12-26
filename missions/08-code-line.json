@@ -25,7 +25,7 @@
       "y": 240,
       "locked": true,
       "editable": ["set"],
-      "params": { "set": 1145, "Cv": 13, "xT": 0.72, "droop": 5, "qr": 10000, "failOpenAt": 240 }
+      "params": { "set": 1145, "Cv": 13, "failOpenAt": 240 }
     },
     { "id": "hdr", "type": "junction", "name": "Line inlet", "x": 320, "y": 240, "locked": true, "params": {} },
     { "id": "mp", "type": "junction", "name": "Estate boundary", "x": 520, "y": 240, "locked": true, "params": {} },

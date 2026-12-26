@@ -46,10 +46,10 @@ test('an opened shared design scores the same as the suggested one and is not co
 test('the mission keeps its own fixed parts; only their editable settings come from the share', () => {
   const d = JSON.parse(JSON.stringify(M.solvedDesign(first)));
   const o1 = d.components.find((c) => c.id === 'o1');
-  o1.params.d = 0.2; o1.params.Cd = 0.99; o1.x = 9999; // Cd is not editable on this mission
+  o1.params.d = 0.2; o1.params.mfg = 'nozzle'; o1.x = 9999; // construction is not editable on this mission
   const got = S.adopt(first, S.sanitize(d)).components.find((c) => c.id === 'o1');
   assert.strictEqual(got.params.d, 0.2);
-  assert.strictEqual(got.params.Cd, 0.62);
+  assert.strictEqual(got.params.mfg, 'sharp');
   assert.notStrictEqual(got.x, 9999);
 });
 

@@ -698,7 +698,7 @@
       else msg = 'Three stars: every objective met for ' + m.par + ' or less. Nicely engineered.';
       var over = S.net ? S.net.events.filter(function (e) { return e.kind === 'overrated'; }) : [];
       if (over.length) msg += ' ' + over.map(function (e) {
-        return tagOf(e.comp) + (e.type === 'regulator' ? ' passed more than its rated flow' : ' could not pass the flow within its rated capacity') + ' at ' + e.t.toFixed(1) + ' s';
+        return tagOf(e.comp) + ' could not pass the flow within its rated capacity' + ' at ' + e.t.toFixed(1) + ' s';
       }).join('; ') + ': size it for the flow it has to pass.';
       if (S.design.assisted) msg = 'The ' + assistedName() + ' scores ' + st + (st === 1 ? ' star' : ' stars') + ', but it does not count toward your record. Reset to the starting diagram to earn stars with your own design.';
       p.appendChild(h('div', { class: 'result ' + (allPass ? 'win' : 'lose') }, '<div class="stars">' + starsStr(st) + '</div><div>' + msg + '</div>'));
@@ -741,7 +741,7 @@
       case 'rack': return num(P.n) + ' × K bottle';
       case 'orifice': case 'check': return 'Ø ' + num(P.d) + ' in';
       case 'valve': return 'Cv ' + num(P.Cv);
-      case 'regulator': return 'set ' + num(P.set) + ' psia, Cv ' + num(P.Cv) + ', ' + num(P.qr) + ' scfm';
+      case 'regulator': return 'set ' + num(P.set) + ' psia, Cv ' + num(P.Cv);
       case 'relief': return num(P.set) + ' psia, ' + num(P.qr) + ' scfm';
       case 'burst': return num(P.dp) + ' psid, Ø ' + num(P.d) + ' in';
       case 'cooler': return num(P.Tout) + ' °R out';
@@ -897,9 +897,17 @@
     }
     var params = C.paramList(type);
     var editable = function (key) { return !item.locked || (item.editable && item.editable.indexOf(key) >= 0); };
-    if (params.length) p.appendChild(h('h3', null, 'Settings'));
+    var shown = function (pd) { return !(pd.rated && !C.isRated(Object.assign(C.defaults(type), item.params))); };
+    var given = [];   // fixed values of a part the mission has locked: information, not controls
+    if (params.some(function (pd) { return shown(pd) && editable(pd.key); })) p.appendChild(h('h3', null, 'Settings'));
     params.forEach(function (pd) {
-      if (pd.rated && !C.isRated(Object.assign(C.defaults(type), item.params))) return;
+      if (!shown(pd)) return;
+      if (!editable(pd.key)) {
+        var gv = item.params[pd.key] !== undefined ? item.params[pd.key] : pd.def;
+        if (pd.type === 'select') pd.options.forEach(function (o) { if (o[0] === gv) gv = o[1]; });
+        given.push('<dt>' + rich(pd.label) + '</dt><dd>' + esc(String(gv)) + (pd.unit ? ' ' + esc(pd.unit) : '') + '</dd>');
+        return;
+      }
       var f = h('div', { class: 'field' });
       var id = 'f_' + pd.key;
       f.appendChild(h('label', { for: id }, rich(pd.label)));
@@ -913,7 +921,7 @@
         inp = h('input', { id: id, type: 'number', min: pd.min, max: pd.max, step: pd.step, inputmode: 'decimal' });
         inp.value = val;
       }
-      inp.disabled = !editable(pd.key) || S.running;
+      inp.disabled = S.running;
       inp.addEventListener('change', function () {
         var v = pd.type === 'select' ? inp.value : parseFloat(inp.value);
         if (pd.type !== 'select') {
@@ -931,12 +939,16 @@
       f.appendChild(ctl);
       p.appendChild(f);
     });
+    if (given.length) {
+      p.appendChild(h('h3', null, 'Given'));
+      p.appendChild(h('dl', { class: 'readouts' }, given.join('')));
+    }
     if (type === 'valve' || type === 'regulator') {
-      var Pv = Object.assign(C.defaults(type), item.params), eq = C.cvEquivalent(Pv.Cv, Pv.xT);
+      var Pv = Object.assign(C.defaults(type), item.params), eq = C.cvEquivalent(Pv.Cv, type === 'regulator' ? C.REG_XT : Pv.xT);
       p.appendChild(h('p', { class: 'small muted' }, rich('Same choked flow as an orifice with $C_dA=' + fmt(eq.CdA, 4) + '\\ \\mathrm{in^2}$ (Ø ' + fmt(eq.d, 3) +
         ' in at $C_d=0.8$), for air or nitrogen' + (type === 'regulator' ? ' at full open' : '') + '.')));
     }
-    if (type === 'regulator') p.appendChild(h('p', { class: 'small muted' }, 'Rated flow is a data-sheet limit, not a flow limit: if the regulator passes more for 0.2 s while it is regulating, the mission fails.'));
+    if (type === 'regulator') p.appendChild(h('p', { class: 'small muted' }, rich('Its capacity follows from $C_v$ and the inlet pressure (see Capacity now below). Assumed: $x_T=' + C.REG_XT + '$ and a droop of ' + 100 * C.REG_DROOP + ' % of set at full open.')));
     if (type === 'relief') {
       var Pr = Object.assign(C.defaults(type), item.params), re = C.reliefEquivalent(Pr.qr, Pr.set);
       p.appendChild(h('p', { class: 'small muted' }, 'Rated in scfm of air at 10 % overpressure (' + fmt(1.1 * Pr.set, 1) + ' psia inlet, ASME VIII): a flow area ' + rich('$C_dA=' + fmt(re.CdA, 4) + '\\ \\mathrm{in^2}$') +
@@ -1281,11 +1293,11 @@
         net.events.filter(function (e) { return e.comp === sel.id && (e.kind === 'wideopen' || e.kind === 'unchoke') && e.t <= t; }).forEach(function (e) {
           row(e.kind === 'wideopen' ? 'Went wide open' : 'Unchoked', 'at ' + e.t.toFixed(1) + ' s, inlet ' + pTxt(e.p, 0));
         });
-        // data-sheet ratings: a regulator's rated flow, a relief valve's capacity at 110 % of set
-        if (L2.type === 'regulator') {
-          var qNow = U.kgsToScfm(Math.max(0, Fd), g.id), failedNow = L2.events.length && t >= L2.events[0];
-          row('Rated flow', fmt(qNow, qNow >= 100 ? 0 : 1) + ' of ' + fmt(L2.qr, 0) + ' scfm' + (failedNow ? ' <span class="badge">failed open</span>' :
-            qNow > L2.qr ? ' <span class="badge hot">over rating</span>' : ' <span class="badge ok">' + Math.round(100 * qNow / L2.qr) + ' %</span>'));
+        // a regulator's capacity follows from its Cv and the inlet pressure it has now: wide open, outlet at set less the droop
+        if (L2.type === 'regulator' && pin > 0) {
+          var rho0 = g.density(pin, Tin), pr0 = { zrt: pin / rho0, kappa: F.kappaEff(g, pin, Tin), mu: 0 };
+          var qCap = U.kgsToScfm(L2.Cv * F.cvFlow(pin, L2.setP * (1 - L2.droopF), pr0, pr0, L2.xT), g.id);
+          row('Capacity now', fmt(qCap, qCap >= 100 ? 0 : 1) + ' scfm wide open at this inlet pressure');
         }
         if (L2.type === 'relief') {
           var pLim = 1.1 * L2.setP;

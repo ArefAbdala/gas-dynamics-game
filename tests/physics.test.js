@@ -112,7 +112,7 @@ test('pipe: friction choking caps the flow as the back pressure falls', () => {
 function orificeLine(gas, up, dn, d, Cd) {
   return {
     gas,
-    components: [up, { id: 'O', type: 'orifice', params: { d: mm(d), Cd } }, dn],
+    components: [up, { id: 'O', type: 'orifice', params: { d: mm(d), mfg: Cd === 1 ? 'nozzle' : 'sharp' } }, dn],
     pipes: [
       { id: 'a', a: { c: up.id, p: up.type === 'tank' ? 'e' : 'out' }, b: { c: 'O', p: 'in' }, params: { L: 0.05, D: mm(60), K: 0 } },
       { id: 'b', a: { c: 'O', p: 'out' }, b: { c: dn.id, p: dn.type === 'tank' ? 'w' : 'in' }, params: { L: 0.05, D: mm(60), K: 0 } }
@@ -135,7 +135,7 @@ test('adiabatic tank blowdown follows the isentropic closed-form solution', () =
   const net = new Network(orificeLine('air', { id: 'T', type: 'tank', params: { V: lit(100), p0: bar(10), T0: degC(20), heat: 'adiabatic' } },
     { id: 'V', type: 'vent', params: { p: bar(1.013) } }, 3, 1));
   net.advance(20, 0.5);
-  const k = 1.4, c0 = Math.sqrt(k * Gas.gas('air').R * 293.15), A = Math.PI * 0.25 * 9e-6;
+  const k = 1.4, c0 = Math.sqrt(k * Gas.gas('air').R * 293.15), A = 0.98 * Math.PI * 0.25 * 9e-6; // nozzle construction, Cd 0.98
   const Gam = Math.pow(2 / (k + 1), (k + 1) / (2 * (k - 1)));
   const pr = Math.pow(1 + 0.5 * (k - 1) * A * c0 * Gam / 0.1 * 20, -2 * k / (k - 1));
   rel(net.series('T', 'p').at(-1) / 10e5, pr, 0.01, 'pressure ratio after 20 s');
@@ -166,7 +166,7 @@ test('regulator holds its outlet near the set pressure while the supply blows do
     components: [
       { id: 'B', type: 'tank', params: { V: lit(50), p0: bar(300), T0: degC(20), heat: 'natural', mawp: bar(330) } },
       { id: 'R', type: 'regulator', params: { set: bar(20), Cv: 0.507, droop: 5 } },
-      { id: 'O', type: 'orifice', params: { d: mm(3), Cd: 0.62 } },
+      { id: 'O', type: 'orifice', params: { d: mm(3), mfg: 'sharp' } },
       { id: 'V', type: 'vent' }],
     pipes: [
       { id: 'a', a: { c: 'B', p: 'e' }, b: { c: 'R', p: 'in' }, params: { L: 1, D: mm(6) } },

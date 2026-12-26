@@ -32,17 +32,17 @@ test('the JSON missions load to the same missions src/missions.js defined in cod
   // 9ff9bf5), after loading (with the ratings objective added), "notes" left out. A mission
   // changed on purpose gets its new fingerprint here; the message shows it.
   const BEFORE = {
-    'first-flow': 'ade9080d882f5a47',
-    'steady-feed': '7b32322b1b7f8659',
-    'topping-off': '1de9a7549fbd697c',
-    'pressurant': 'a45611508865d911',
-    'fail-safe': '6f3a3e38f8eb3ec7',
-    'long-haul': 'fa3798b46a51c507',
-    'h2-fuel': '3dcc2caf45ebfa7e',
-    'code-line': '855dd43056e03596',
-    'pneumatic-test': '332a82832aa3271a',
-    'purge-cart': '3847b5782de2d4e4',
-    'strength-test': 'fd625948fcca2187'
+    'first-flow': '705b579b50f6e237',
+    'steady-feed': '07ef27c6dbf7ae3f',
+    'topping-off': 'c096945ba129d4fd',
+    'pressurant': '3e19b8bb2a5aa7d9',
+    'fail-safe': 'ac963c47e39e7fe6',
+    'long-haul': 'f2bd6c7a738bb4d5',
+    'h2-fuel': '114edb0ca3dd20b4',
+    'code-line': 'fc9189d7d402410e',
+    'pneumatic-test': '0783ad247c44be51',
+    'purge-cart': 'c8197df4012c7e1b',
+    'strength-test': 'da26e904989f6ebd'
   };
   for (const [id, want] of Object.entries(BEFORE)) {
     const m = M.MISSIONS.find(x => x.id === id);

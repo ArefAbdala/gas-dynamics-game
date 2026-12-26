@@ -33,10 +33,10 @@
   // A part run past its data-sheet rating fails the mission: a regulator passing more than its
   // rated flow, or a relief valve whose inlet climbs above 110 % of set because the flow is
   // more than its rated relieving capacity.
-  var RATINGS = { type: 'ratings', label: 'Regulators and relief valves stay within their rated flow', probe: {} };
+  var RATINGS = { type: 'ratings', label: 'Relief valves stay within their rated capacity', probe: {} };
   MISSIONS.forEach(function (m) {
     var has = function (t) { return (m.parts || []).indexOf(t) >= 0 || m.components.some(function (c) { return c.type === t; }); };
-    if (has('regulator') || has('relief')) m.objectives.push(RATINGS);
+    if (has('relief')) m.objectives.push(RATINGS);
   });
 
   var SANDBOX = {
@@ -52,7 +52,7 @@
   function startingDesign(m) {
     // units: 'us' marks the parameters as psia / degR, sizes: 'in-ft3' marks diameters as inches and volumes as ft3
     // (valves and regulators by Cv) and lengths: 'ft' marks pipe lengths in feet, so a saved copy is never converted again
-    var d = { gas: m.gas, duration: m.duration, units: 'us', sizes: 'in-ft3', lengths: 'ft', components: clone(m.components), pipes: clone(m.pipes) };
+    var d = { gas: m.gas, duration: m.duration, units: 'us', sizes: 'in-ft3', lengths: 'ft', orifices: 'mfg', regulators: 'cv', components: clone(m.components), pipes: clone(m.pipes) };
     if (m.test) d.test = clone(m.test);
     // pipes already in the ground are paid for only if the player changes them
     d.pipes.forEach(function (x) { if (x.existing) x.orig = clone(x.params); });
@@ -236,19 +236,16 @@
   // Every regulator and relief valve stays within its rating (see Network.trackRatings).
   function evalRatings(net, final, r) {
     var gid = net.gas && net.gas.id, over = net.events.filter(function (e) { return e.kind === 'overrated'; });
-    var parts = net.links.filter(function (L) { return L.kind === 'device' && (L.type === 'regulator' || L.type === 'relief'); });
-    if (!parts.length) { r.detail = 'No regulator or relief valve in the design'; if (final) { r.pass = true; r.status = 'pass'; } return r; }
+    var parts = net.links.filter(function (L) { return L.kind === 'device' && L.type === 'relief'; });
+    if (!parts.length) { r.detail = 'No relief valve in the design'; if (final) { r.pass = true; r.status = 'pass'; } return r; }
     if (over.length) {
       var e = over[0], L = net.links[net.compLink[e.comp]];
       r.status = 'fail';
-      r.detail = e.type === 'regulator'
-        ? e.comp + ' passed ' + fmt(U.kgsToScfm(e.val, gid)) + ' scfm at ' + e.t.toFixed(1) + ' s, rated ' + fmt(L.qr) + ' scfm'
-        : e.comp + ' inlet reached ' + fmt(U.paToPsia(e.val)) + ' psia at ' + e.t.toFixed(1) + ' s, above 110 % of its ' + fmt(U.paToPsia(L.setP)) + ' psia set: more than its ' + fmt(L.qr) + ' scfm capacity';
+      r.detail = e.comp + ' inlet reached ' + fmt(U.paToPsia(e.val)) + ' psia at ' + e.t.toFixed(1) + ' s, above 110 % of its ' + fmt(U.paToPsia(L.setP)) + ' psia set: more than its ' + fmt(L.qr) + ' scfm capacity';
       return r;
     }
     r.detail = parts.map(function (L) {
-      if (L.type === 'relief') return L.id + ' inlet peak ' + fmt(U.paToPsia(L.held || 0)) + ' psia, limit ' + fmt(1.1 * U.paToPsia(L.setP)) + ' psia';
-      return L.id + ' peak ' + fmt(U.kgsToScfm(L.held || 0, gid)) + ' of ' + fmt(L.qr) + ' scfm';
+      return L.id + ' inlet peak ' + fmt(U.paToPsia(L.held || 0)) + ' psia, limit ' + fmt(1.1 * U.paToPsia(L.setP)) + ' psia';
     }).join(', ');
     if (final) { r.pass = true; r.status = 'pass'; }
     return r;
@@ -315,6 +312,8 @@
       var fixed = U.repairDesign(d);         // converted a second time by mistake: undo it
       if (Comp.toInches(d)) fixed = true;    // saved with sizes in mm: to inches and Cv, once
       if (Comp.lengthsToFeet(d)) fixed = true; // saved with pipe lengths in m: to ft, once
+      if (Comp.orificesToMfg(d)) fixed = true; // saved with a typed orifice C_d: to a construction, once
+      if (Comp.regulatorsToCv(d)) fixed = true; // saved with regulator x_T, droop and rated flow: dropped, once
       // a repaired design or a changed mission takes the mission's own fixed parts and keeps the player's
       d = saved.sig === signature(m) && !fixed ? d : mergeDesign(m, d);
       if (m.test) d.test = clone(m.test); else delete d.test; // the test spec is the mission's, never a saved copy
@@ -324,6 +323,8 @@
       var od = U.migrateDesign(old.design);
       Comp.toInches(od);
       Comp.lengthsToFeet(od);
+      Comp.orificesToMfg(od);
+      Comp.regulatorsToCv(od);
       return mergeDesign(m, od);
     }
     var s = startingDesign(m);

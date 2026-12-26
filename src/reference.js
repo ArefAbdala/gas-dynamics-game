@@ -28,7 +28,7 @@
     crane: 'Crane Co., Technical Paper No. 410, "Flow of Fluids Through Valves, Fittings and Pipe": resistance coefficient of a sharp-edged (square) pipe entrance $K=0.5$; isothermal compressible pipe-flow equation.',
     shapiro: 'A. H. Shapiro, "The Dynamics and Thermodynamics of Compressible Fluid Flow", Vol. 1 (1953): isentropic nozzle flow, choking, isothermal flow with friction.',
     iso9300: 'ISO 9300, critical-flow venturi nozzles: real-gas critical flow function C* (the game uses the same idea to fit an effective exponent).',
-    orificeCd: 'Thin, sharp-edged orifice, incompressible flow: $C_d\\approx0.61\\text{-}0.62$ (standard fluid-mechanics texts; ISO 5167-2 for metering orifices). With choked gas flow the real discharge coefficient of a sharp-edged orifice rises with the pressure ratio, so 0.62 under-predicts choked flow. Calibrate against your hardware.',
+    orificeCd: 'Discharge coefficient by construction, one constant each. Thin sharp-edged plate: $C_d\\approx0.61\\text{-}0.62$ (standard fluid-mechanics texts; ISO 5167-2 for metering orifices). Drilled hole with a short bore: about 0.8 (Crane TP-410 and Perry\'s Handbook give 0.6-0.85 depending on the length to diameter ratio and the edge). Rounded or chamfered inlet: about 0.9. ISO 9300 critical-flow nozzle: 0.97-0.99 for a toroidal throat. These are typical textbook figures, not a maker\'s data sheet. With choked gas flow the real coefficient of a sharp-edged plate rises with pressure ratio, so 0.62 under-predicts; the game keeps one constant per construction. Calibrate against your hardware.',
     pr: { text: 'D.-Y. Peng and D. B. Robinson, "A New Two-Constant Equation of State", Ind. Eng. Chem. Fundam. 15 (1976) 59-64. Constants a, b and the $\\alpha(T)$ polynomial as given in Penn State PNG 520, Lesson 11.', url: 'https://courses.ems.psu.edu/png520/m11_p2.html' },
     cengel: 'Y. A. Çengel and M. A. Boles, "Thermodynamics: An Engineering Approach", Table A-2c (ideal-gas $c_p$ polynomials, 273-1800 K) and Table A-1 (molar masses, critical constants).',
     nist: 'NIST Chemistry WebBook, SRD 69, Thermophysical Properties of Fluid Systems (critical constants, acentric factors, reference densities).',
@@ -100,7 +100,7 @@
     ],
     orifice: [
       { key: 'd', check: 'input', why: 'A starting value for you to size.' },
-      { key: 'Cd', check: 'book', src: ['orificeCd'], why: 'The classic value for a thin sharp-edged orifice: the jet contracts to about 61-62 % of the hole area (the vena contracta).' },
+      { key: 'mfg', check: 'book', src: ['orificeCd'], why: 'How the hole is made sets its discharge coefficient, so you choose the construction and cannot type $C_d$. Sharp-edged thin plate 0.62 (the jet contracts to about 61-62 % of the hole area, the vena contracta); drilled hole 0.80; rounded or chamfered inlet 0.90; ISO 9300 critical-flow nozzle 0.98. Approximate textbook values: use the maker\'s figure for real hardware.' },
       PORT_VOL, CHOKE_EXP
     ],
     valve: [
@@ -121,9 +121,9 @@
     regulator: [
       { key: 'set', check: 'input', why: 'A starting value.' },
       { key: 'Cv', check: 'input', why: 'The regulator\'s rated Cv at full open, from its data sheet. A starting value for you to size.' },
-      { key: 'xT', check: 'source', src: ['iec60534', 'isa75'], why: 'A spring-loaded regulator throttles across a poppet and seat, much like a globe valve, so the globe figure of 0.72 is used. Use the maker\'s value when it gives one.' },
-      { key: 'droop', check: 'game', why: 'A simple spring-loaded regulator gives up some outlet pressure as flow rises (droop). 5 % of set pressure at full open is a round starting figure, not a catalogue value: read the flow curve of your regulator.' },
-      { key: 'qr', check: 'input', why: 'The rated (maximum) flow from the regulator\'s data sheet, in scfm of the working gas at 14.696 psia and 60 °F. The game does not limit the flow to it: it checks it. If the regulator passes more than this for 0.2 s while it is regulating, the mission fails, as a real regulator would be past its tested range. A start-up surge shorter than that, and a scripted failure, do not count. A larger rating costs more.' },
+      { name: 'Pressure drop ratio factor', value: '$x_T=0.72$ (fixed)', check: 'source', src: ['iec60534', 'isa75'], why: 'A spring-loaded regulator throttles across a poppet and seat, much like a globe valve, so the globe figure of 0.72 is used. Not an input: a regulator is chosen by its Cv.' },
+      { name: 'Droop', value: '5 % of set at full open (fixed)', check: 'game', why: 'A simple spring-loaded regulator gives up some outlet pressure as flow rises. 5 % of set pressure at full open is a round figure, not a catalogue value. Not an input: it comes with the regulator\'s design.' },
+      { name: 'Capacity', value: 'follows from $C_v$', check: 'game', why: 'A regulator has no separate rated flow here. Wide open, it passes what its $C_v$ passes at the inlet pressure it is given, so its capacity rises with inlet pressure.' },
       SMOOTH, PORT_VOL, CHOKE_EXP_CV
     ],
     relief: [
@@ -294,7 +294,7 @@
   var CLAMP = 's(z)&=\\min(1,\\max(0,z))';
 
   function nozzleBlocks(type, P, lv, gasId, CdFixed) {
-    var Cd = CdFixed !== undefined ? CdFixed : P.Cd, dIn = P.d, A = Math.PI / 4 * dIn * dIn;
+    var Cd = CdFixed !== undefined ? CdFixed : Comp.orificeCd(P), dIn = P.d, A = Math.PI / 4 * dIn * dIn;
     var out = [];
     var hasLift = type === 'valve' || type === 'check' || type === 'regulator' || type === 'relief' || type === 'burst';
     var x = lv && lv.lift !== undefined ? lv.lift : lv && type === 'burst' ? (lv.burst ? 1 : 0) : 1;
@@ -383,14 +383,6 @@
     return b;
   }
 
-  // Regulator rated flow and the check on it.
-  function regulatorRating(P, lv, gasId) {
-    var q = lv ? 60 * lbms(Math.max(0, lv.mdot)) / (U.rhoStd(gasId) / U.LBM * U.FT3) : null;
-    return { title: 'Rated flow', tex: al('Q_s&\\le Q_r\\quad\\text{while regulating}'),
-      note: '$Q_r$ is the rated flow from the data sheet in scfm of this gas. It does not limit the flow: $C_v$ does. It is checked against the flow, held for 0.2 s, outside a scripted failure.',
-      sub: lv ? al('Q_s&=' + n(q, 4) + u('scfm'), 'Q_r&=' + n(P.qr, 4) + u('scfm') + (q > P.qr ? ':\\ \\text{over its rating}' : '')) : 'Q_r=' + n(P.qr, 4) + u('scfm') };
-  }
-
   function scfmBlock(mdot, gasId) {
     var rs = U.rhoStd(gasId) / U.LBM * U.FT3;
     var b = { title: 'Standard flow', tex: al('Q_s&=\\frac{60\\,\\dot m}{\\rho_s}', '\\rho_s&=\\frac{144\\,p_s}{Z_s R\\,T_s}'),
@@ -415,7 +407,7 @@
     }
     if (type === 'regulator') return { title: 'Opening of a pressure-reducing regulator', tex: al('h&=s\\!\\left(\\frac{p_{set}-p_{out}}{\\delta\\,p_{set}}\\right)', CLAMP),
       note: '$h$ is the opening, 0 to 1. $\\delta$ is the droop at full open (fraction). The outlet sits $\\delta\\,p_{set}$ below set at full flow. ' + clampNote + (P.failOpenAt !== undefined ? ' Scripted fault: $h=1$ from $t=' + P.failOpenAt + '\\ \\mathrm{s}$.' : ''),
-      sub: lv ? al('h&=s\\!\\left(\\frac{' + n(P.set) + '-' + n(psia(lv.pb)) + '}{' + n(P.droop / 100, 3) + '\\times' + n(P.set) + '}\\right)', '&=' + n(lv.lift, 3)) : null };
+      sub: lv ? al('h&=s\\!\\left(\\frac{' + n(P.set) + '-' + n(psia(lv.pb)) + '}{' + n(Comp.REG_DROOP, 3) + '\\times' + n(P.set) + '}\\right)', '&=' + n(lv.lift, 3)) : null };
     if (type === 'relief') return { title: 'Opening of a relief valve', tex: al('x&=s\\!\\left(\\frac{p_{in}-p_{set}}{0.10\\,p_{set}}\\right)', CLAMP),
       note: 'Shut below set, fully open at 10 % overpressure. A real valve also reseats lower (blowdown); the game has none. ' + clampNote,
       sub: lv ? al('x&=s\\!\\left(\\frac{' + n(psia(lv.pa)) + '-' + n(P.set) + '}{' + n(0.1 * P.set, 4) + '}\\right)', '&=' + n(lv.lift, 3)) : null };
@@ -530,7 +522,7 @@
 
   function equations(type, params, lv, gasId) {
     gasId = gasId || 'air';
-    var P = Object.assign(Comp.defaults(type), params || {});
+    var P = Object.assign(Comp.defaults(type), type === 'regulator' ? { xT: Comp.REG_XT } : {}, params || {});
     if (type === 'pipe' || type === 'line') return pipeBlocks(P, lv, gasId);
     if (type === 'tank') return tankBlocks(P, lv, gasId);
     if (type === 'rack') return rackBlocks(P, lv, gasId);
@@ -554,7 +546,6 @@
     if (op) out.push(op);
     if (type === 'relief') { out.push(reliefRating(P, lv)); P = Object.assign({}, P, { d: Comp.reliefEquivalent(P.qr, P.set).d }); }
     out = out.concat(type === 'valve' || type === 'regulator' ? cvBlocks(type, P, lv, gasId) : nozzleBlocks(type, P, lv, gasId, CdFixed));
-    if (type === 'regulator') out.push(regulatorRating(P, lv, gasId));
     if (type === 'cooler') out.push({ title: 'Heat exchanger outlet', tex: al('T_{out}&=T_{set}', 'h_{out}&=h(p_{out},T_{set})', '\\dot Q&=\\dot m\\,(h_{out}-h_{in})'), note: 'Forward flow leaves at the set temperature whatever the duty.', sub: 'T_{set}=' + n(P.Tout) + u('^{\\circ}R') + '=' + n(U.rToF(P.Tout), 3) + u('^{\\circ}F') });
     return out;
   }
