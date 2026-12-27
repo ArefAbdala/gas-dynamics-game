@@ -594,7 +594,7 @@ that version.
 | #27 | Rated a regulator by its set pressure and Cv only (x_T and droop fixed, no rated-flow failure, capacity shown in the Inspector), and showed a mission's fixed settings as read-only Given values |
 | #28 | Added `iphone-app/`, a plain-terms plan for bringing Manifold to the iPhone: options, effort, cost and the owner's steps. A report only; it changes nothing in the game |
 | #29 | Showed a regulator's rated flow in the Inspector, worked out from its Cv and set pressure so it moves as you change them (not an input) |
-| #30 | Moved every mission to off-the-shelf part sizes picked from lists (tube, pipe, orifice, valve, regulator, relief, check valve, burst disc), so none is solved by an odd bore. The Sandbox keeps custom sizes |
+| #30 | (Pull request 28 on GitHub.) Moved every mission to off-the-shelf part sizes picked from lists (tube, pipe, orifice, valve, regulator, relief, check valve, burst disc), so none is solved by an odd bore. The Sandbox keeps custom sizes |
 
 ## License
 
