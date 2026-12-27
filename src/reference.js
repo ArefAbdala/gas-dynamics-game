@@ -48,6 +48,21 @@
     cfr171: { text: '49 CFR 171.8: "SCF (standard cubic foot) means one cubic foot of gas measured at 60 °F. and 14.7 psia."', url: 'https://www.law.cornell.edu/cfr/text/49/171.8' },
     codata: 'Universal gas constant $R_u=8.314462618\\ \\mathrm{J/(mol\\,K)}$, exact since the 2019 SI; $R_u=1545.35\\ \\mathrm{ft\\,lbf/(lbmol\\,{}^{\\circ}R)}$.'
   };
+  Object.assign(SRC, {
+    a269: { text: 'Swagelok, "Tubing Data Sheet": fractional 316 stainless tubing to ASTM A269, by outside diameter and wall, with working pressures (Table 3). The bore is the outside diameter less two walls.', url: 'https://www.swagelok.com/-/media/distributor-media/c-g/calgary/services/pdf/tubing-data-sheet.ashx' },
+    b88: { text: 'Copper Development Association, Copper Tube Handbook, Table 2b: dimensions of Type L copper tube (ASTM B88).', url: 'https://copper.org/applications/plumbing/cth/technical-data/tables/cth_table2b.php' },
+    b3610: 'ASME B36.10M, welded and seamless wrought steel pipe: outside diameters and walls by nominal size and schedule.',
+    drills: { text: 'Starrett decimal equivalents chart: number drills and fractional sizes.', url: 'https://web.eng.fiu.edu/zicarell/EIN3390L%20DATA/Technical%20Info/Decimal%20and%20Tap%20chart_Starrett.pdf' },
+    ballCv: { text: 'Swagelok ball valve catalogs MS-02-331 and MS-13-226: Cv 0.1 to 12 are 40 and 40G series valves; 38, 100 and 130 are the 1, 1-1/2 and 2 in 60 series figures, listed there for switching valves.', url: 'https://www.swagelok.com/downloads/webcatalogs/EN/MS-02-331.PDF' },
+    regCv: { text: 'Swagelok K series regulators, MS-02-230: Cv 0.02, 0.06, 0.20, 0.50 and 1.0.', url: 'https://www.swagelok.com/downloads/webcatalogs/en/ms-02-230.pdf' },
+    fisher627: { text: 'Fisher 627 series bulletin, Table 16, wide-open Cv: 1.66 (1/4 in orifice), 3.39 (3/8 in) and 5.01 (1/2 in), NPS 2 body.', url: 'https://cdn.shopify.com/s/files/1/1467/2928/files/data-sheets-627-series-pressure-reducing-regulators-bulletin-fisher-en-en-6106178.pdf' },
+    fisherEzh: { text: 'Fisher EZH bulletin: wide-open Cv 16.3 (NPS 1) and 58.5 (NPS 2), 1500 psig maximum inlet. The figures read are from the relief and backpressure version of the valve.', url: 'https://www.emerson.com/is/content/emerson/en/final-control/pressure-management/documents/data-sheets-ezh-relief-or-backpressure-regulator-bulletin-fisher.pdf' },
+    api526: { text: 'API Standard 526 effective orifice areas by letter, D (0.110 in²) to T (26 in²), as tabulated by Neutrium.', url: 'https://neutrium.net/articles/equipment/relief-valve-orifice-area-to-api-rp-526/' },
+    api520: 'API Standard 520 Part I: effective coefficient of discharge $K_d=0.975$ for gas with the API 526 effective areas. ASME Section VIII certified capacity is 90 % of the measured one.',
+    discs: { text: 'McMaster-Carr rupture discs: 1 to 6 in flange-mount discs rated 20 to 250 psi, and 1/4 to 1/2 in threaded ones up to 700 psi.', url: 'https://www.mcmaster.com/products/rupture-discs' },
+    receivers: { text: 'Manchester Tank ASME air receivers: 10, 15, 20, 30, 60, 80, 120, 240, 400, 660 and 1060 gal.', url: 'https://www.compressorworld.com/assets/Manchester-Tank-Air-Tank-Brochure.pdf' },
+    accum: { text: 'Accumulators Inc. bladder accumulators: 1, 2.5, 5, 10 and 15 gal, at 3000 psi.', url: 'https://www.accumulators.com/bladder-accumulators/available-models/' }
+  });
   function cite(id) { var s = SRC[id]; return typeof s === 'string' ? { text: s } : s; }
 
   /* ---------------- hidden model constants shared by several parts ---------------- */
@@ -75,7 +90,7 @@
       AMBIENT
     ],
     tank: [
-      { key: 'V', check: 'input', why: 'A starting value: 1.75 ft³ (about 50 L, 13 US gal), the water volume of a large industrial gas cylinder. Use your vessel\'s.' },
+      { key: 'V', check: 'source', src: ['receivers', 'accum', 'airgasK'], why: 'Common receiver and accumulator sizes, in US gallons of 0.1337 ft³. Starts at 1.55 ft³, a K bottle.' },
       { key: 'p0', check: 'book', src: ['atm'], why: 'An empty vessel open to atmosphere until the test starts.' },
       { key: 'T0', check: 'input', why: 'Room temperature, 68 °F.' },
       { key: 'mawp', check: 'input', why: 'A starting value. Use the nameplate MAWP of your vessel. The game flags any moment the pressure goes above it.' },
@@ -99,12 +114,12 @@
       { name: 'Gas volume inside a tee', value: '0.61 in³ (10 mL)', check: 'game', why: 'A small control volume so the tee has one pressure. Half of each connected pipe\'s volume is added to it.' }
     ],
     orifice: [
-      { key: 'd', check: 'input', why: 'A starting value for you to size.' },
+      { key: 'd', check: 'source', src: ['drills'], why: 'Bores you can drill with stock drills: every 1/64 in from 1/16 to 1/2 in, coarser above, and a few number drills below 1/16 in.' },
       { key: 'mfg', check: 'book', src: ['orificeCd'], why: 'How the hole is made sets its discharge coefficient, so you choose the construction and cannot type $C_d$. Sharp-edged thin plate 0.62 (the jet contracts to about 61-62 % of the hole area, the vena contracta); drilled hole 0.80; rounded or chamfered inlet 0.90; ISO 9300 critical-flow nozzle 0.98. Approximate textbook values: use the maker\'s figure for real hardware.' },
       PORT_VOL, CHOKE_EXP
     ],
     valve: [
-      { key: 'Cv', check: 'input', why: 'A starting value for you to size. Cv is the maker\'s rated flow coefficient at full open: US gal/min of 60 °F water at 1 psi drop. Read it from the valve data sheet.' },
+      { key: 'Cv', check: 'source', src: ['ballCv'], why: 'Pick one of the stock valves. Cv is the maker\'s rated flow coefficient at full open: US gal/min of 60 °F water at 1 psi drop. Read it from the valve data sheet.' },
       { key: 'xT', check: 'source', src: ['iec60534', 'isa75'], why: 'The pressure drop ratio at which the valve chokes (for $\\gamma=1.4$). 0.72 is the typical figure for a single-port globe valve with a contoured plug, flow-to-open. Ball and butterfly valves choke much earlier (0.30-0.42): use the maker\'s value.' },
       { key: 'init', check: 'input', why: 'Normally closed until it is actuated.' },
       { key: 'tAct', check: 'input', why: 'A starting value.' },
@@ -112,7 +127,7 @@
       SMOOTH, PORT_VOL, CHOKE_EXP_CV
     ],
     check: [
-      { key: 'd', check: 'input', why: 'A starting value for you to size.' },
+      { key: 'd', check: 'source', src: ['swagelok'], why: 'Check valves are sold by Cv: 0.67, 1.8 and 4.7 for the 1/4, 1/2 and 1 in sizes. The game uses the port that passes the same choked flow at $C_d=0.8$: 0.181, 0.297 and 0.479 in.' },
       { key: 'crack', check: 'source', src: ['swagelok'], why: 'The pressure difference, in psi, at which the poppet first opens. 5 psi is one of the standard springs of a small poppet check valve (others are 1/3, 1, 10 and 25 psi). The game has no reseal hysteresis: it shuts again at the same pressure difference. Use your valve\'s data sheet.' },
       { name: 'Discharge coefficient', value: '$C_d=0.8$ (fixed)', check: 'game', why: 'Same assumption as a valve port.' },
       { name: 'Opening band', value: 'full open at $\\Delta p_{crack}+\\max(0.25\\,\\Delta p_{crack},\\ 0.29\\ \\mathrm{psi})$', check: 'game', why: 'A spring needs some extra pressure difference to lift fully. The 0.29 psi floor (2 kPa) keeps very soft springs numerically stable.' },
@@ -120,7 +135,7 @@
     ],
     regulator: [
       { key: 'set', check: 'input', why: 'A starting value.' },
-      { key: 'Cv', check: 'input', why: 'The regulator\'s rated Cv at full open, from its data sheet. A starting value for you to size.' },
+      { key: 'Cv', check: 'source', src: ['regCv', 'fisher627', 'fisherEzh'], why: 'The rated Cv at full open of common regulators, from their data sheets. The game does not check the inlet or outlet pressure rating of the model: do that before you buy one.' },
       { name: 'Pressure drop ratio factor', value: '$x_T=0.72$ (fixed)', check: 'source', src: ['iec60534', 'isa75'], why: 'A spring-loaded regulator throttles across a poppet and seat, much like a globe valve, so the globe figure of 0.72 is used. Not an input: a regulator is chosen by its Cv.' },
       { name: 'Droop', value: '5 % of set at full open (fixed)', check: 'game', why: 'A simple spring-loaded regulator gives up some outlet pressure as flow rises. 5 % of set pressure at full open is a round figure, not a catalogue value. Not an input: it comes with the regulator\'s design.' },
       { name: 'Rated flow', value: 'follows from $C_v$ and set', check: 'game', why: 'The inspector shows a rated flow, but it is not an input: it is what the Cv passes wide open with the inlet at 2 x set and the outlet at set less the droop. The 2 x set inlet is an assumption; a data sheet gives the inlet its rated flow is read at.' },
@@ -128,30 +143,31 @@
     ],
     relief: [
       { key: 'set', check: 'input', why: 'A starting value.' },
-      { key: 'qr', check: 'source', src: ['kunkle', 'fike'], why: 'Relief valves are bought by rated relieving capacity, stated for air at 10 % overpressure. The game takes it in scfm of air at 14.696 psia and 60 °F with the inlet at $1.1\\,p_{set}$, and turns it into the flow area that passes exactly that much air there (choked, $C_d=0.8$). The same area then serves any gas. If the inlet climbs above $1.1\\,p_{set}$ for 0.2 s, the flow is more than the valve is rated for and the mission fails. A starting value for you to size.' },
+      { key: 'orf', check: 'source', src: ['api526', 'api520'], why: 'Relief valves come in lettered orifice sizes. The rated air capacity follows from the letter and the set pressure: $0.9\\times0.975$ times the effective area, choked, at 10 % overpressure. The two factors together are an assumption for a typical certified valve: use the stamped capacity of yours.' },
+      { key: 'qr', check: 'source', src: ['kunkle', 'fike'], why: 'Used only for a custom valve in the free build. Relief valves are bought by rated relieving capacity, stated for air at 10 % overpressure. The game takes it in scfm of air at 14.696 psia and 60 °F with the inlet at $1.1\\,p_{set}$, and turns it into the flow area that passes exactly that much air there (choked, $C_d=0.8$). The same area then serves any gas. If the inlet climbs above $1.1\\,p_{set}$ for 0.2 s, the flow is more than the valve is rated for and the mission fails. A starting value for you to size.' },
       { name: 'Full lift', value: 'at 10 % above set pressure', check: 'source', src: ['kunkle', 'fike'], why: 'ASME Section VIII lets a single relief device reach full capacity at 10 % (or 3 psi) above MAWP, so valves are built to lift fully within that overpressure.' },
       { name: 'Discharge coefficient', value: '$C_d=0.8$ (fixed)', check: 'game', why: 'A round figure, used only to show the rated capacity as a bore. The flow area $C_dA$ comes from the rated capacity, so $C_d$ does not change the flow.' },
       SMOOTH, PORT_VOL, CHOKE_EXP
     ],
     burst: [
-      { key: 'dp', check: 'input', why: 'A starting value. The disc bursts on the pressure difference across it.' },
-      { key: 'd', check: 'input', why: 'The open bore after rupture.' },
+      { key: 'dp', check: 'source', src: ['discs'], why: 'Stock ratings up to 700 psi; 1000 psi and up are round figures for discs made to order. The disc bursts on the pressure difference across it.' },
+      { key: 'd', check: 'source', src: ['discs'], why: 'The nominal disc size, taken as the open bore after rupture.' },
       { name: 'Discharge coefficient after rupture', value: '$C_d=0.7$ (fixed)', check: 'game', src: ['fike'], why: 'A game value. For comparison, the ASME coefficient-of-discharge method credits a rupture disc with $K_D=0.62$, so a code calculation would give about 11 % less flow than the game.' },
       PORT_VOL, CHOKE_EXP
     ],
     cooler: [
       { key: 'Tout', check: 'input', why: 'A starting value: 450 °R is −10 °F.' },
-      { key: 'd', check: 'input', why: 'The flow diameter through the exchanger.' },
+      { key: 'd', check: 'source', src: ['a269'], why: 'The tube connection. Its bore is taken as the flow diameter through the exchanger.' },
       { name: 'Discharge coefficient', value: '$C_d=0.9$ (fixed)', check: 'game', why: 'An exchanger passage is a smooth, gradual restriction, so it is given a higher coefficient than a valve.' },
       PORT_VOL, CHOKE_EXP
     ],
     pipe: [
       { key: 'L', check: 'input', why: 'A starting value.' },
-      { key: 'D', check: 'input', why: 'A starting value: about the bore of 3/8 in. OD tubing.' },
-      { key: 'eps', check: 'source', src: ['moody', 'neutrium'], why: 'New commercial steel, 0.00015 ft. For drawn tubing (stainless, copper, brass) use about 0.00006 in; galvanized iron about 0.006 in; new cast iron about 0.01 in.' },
+      { key: 'D', check: 'source', src: ['a269', 'b88', 'b3610'], why: 'The bore of a stock tube or pipe size, which also fixes the wall and the roughness. Starts at 3/8 in × 0.035 in wall tubing.' },
+      { key: 'eps', check: 'source', src: ['moody', 'neutrium'], why: 'Comes with the size: 0.00006 in for drawn tubing (stainless, copper), 0.0018 in (0.00015 ft) for new steel pipe. For a custom pipe: galvanized iron about 0.006 in; new cast iron about 0.01 in.' },
       { key: 'K', check: 'book', src: ['crane'], why: 'The loss of a sharp-edged (square) entrance. Add the K of every elbow, tee and valve in the run.' },
       { key: 'grade', check: 'input', why: 'Unrated until you choose a line pipe grade. The SMYS of each grade is checked against API 5L (PSL1 minimums).', src: ['api5l'] },
-      { key: 't', check: 'input', why: 'A starting value. Used only for the B31.8 rating.' },
+      { key: 't', check: 'source', src: ['a269', 'b88', 'b3610'], why: 'Comes with the size. Used only for the B31.8 rating.' },
       { key: 'F', check: 'source', src: ['b318'], why: 'Location Class 1 Division 2, open country ($F=0.72$). Classes 1 Div. 1 to 4 give 0.80, 0.72, 0.60, 0.50 and 0.40.' },
       { name: 'Acceleration head', value: '+1 velocity head added to K', check: 'book', src: ['crane'], why: 'Gas leaving a plenum must be accelerated to the pipe velocity, which costs one velocity head.' },
       { name: 'Friction factor', value: 'laminar $f=64/Re$ up to $Re=2000$; Haaland from Re 4000; smooth blend between', check: 'book', src: ['haaland'], why: 'Haaland is an explicit approximation of the Colebrook equation. Textbooks put the laminar-turbulent transition at Re 2000-2300 up to 4000; the game blends smoothly across 2000-4000 so the flow never jumps.' },
@@ -369,8 +385,8 @@
 
   // Rated relieving capacity (air, at 10 % overpressure) as a flow area, and the check on it.
   function reliefRating(P, lv) {
-    var eq = Comp.reliefEquivalent(P.qr, P.set), p1 = 1.1 * P.set;
-    var w = U.scfmToKgs(P.qr, 'air') / U.LBM;
+    var qr = Comp.reliefQr(P), eq = Comp.reliefEquivalent(qr, P.set), p1 = 1.1 * P.set;
+    var w = U.scfmToKgs(qr, 'air') / U.LBM;
     var b = { title: 'Rated relieving capacity as a flow area',
       tex: al('p_1&=1.10\\,p_{set}', '\\dot m_r&=\\frac{\\rho_{s,air}\\,Q_r}{60}', 'C_dA&=\\frac{\\dot m_r}{p_1\\,\\psi^*\\sqrt{g_c/(Z R_{air}T_s)}}', '&\\text{rating met while } p_{in}\\le p_1'),
       note: '$Q_r$ is the rated capacity in scfm of air (14.696 psia, 60 °F), stamped at 10 % overpressure. $C_dA$ is the area that passes exactly that much air choked from $p_1$ at 60 °F, with $Z$ and $\\kappa$ of air from the game\'s real-gas model ($\\psi^*\\approx0.685$ at $\\kappa\\approx1.4$): $R_{air}=53.35\\ \\mathrm{ft\\,lbf/(lbm\\,{}^{\\circ}R)}$, $\\rho_{s,air}=0.0764\\ \\mathrm{lbm/ft^3}$, $g_c=32.174$. The same area is used for every gas. If more flows in than the valve can pass, its inlet climbs past $p_1$: the rating is exceeded.',
@@ -544,7 +560,7 @@
     var out = [];
     var op = openingBlock(type, P, lv);
     if (op) out.push(op);
-    if (type === 'relief') { out.push(reliefRating(P, lv)); P = Object.assign({}, P, { d: Comp.reliefEquivalent(P.qr, P.set).d }); }
+    if (type === 'relief') { out.push(reliefRating(P, lv)); P = Object.assign({}, P, { d: Comp.reliefEquivalent(Comp.reliefQr(P), P.set).d }); }
     out = out.concat(type === 'valve' || type === 'regulator' ? cvBlocks(type, P, lv, gasId) : nozzleBlocks(type, P, lv, gasId, CdFixed));
     if (type === 'cooler') out.push({ title: 'Heat exchanger outlet', tex: al('T_{out}&=T_{set}', 'h_{out}&=h(p_{out},T_{set})', '\\dot Q&=\\dot m\\,(h_{out}-h_{in})'), note: 'Forward flow leaves at the set temperature whatever the duty.', sub: 'T_{set}=' + n(P.Tout) + u('^{\\circ}R') + '=' + n(U.rToF(P.Tout), 3) + u('^{\\circ}F') });
     return out;

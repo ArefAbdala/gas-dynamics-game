@@ -3,11 +3,11 @@
   "title": "Purge Cart",
   "gas": "n2",
   "duration": 900,
-  "brief": "An electronics enclosure on the pad must be purged with 45 ± 2 scfm of nitrogen for 15 minutes, while its vent valve holds it at 15 psig (29.7 psia). The nitrogen comes from a rack of K bottles at 2265 psig (2279.7 psia) through a sonic nozzle, which must stay choked the whole time so the purge flow never follows the enclosure pressure. Fit a regulator, size the nozzle, and decide how many bottles to bring: each one costs money.",
+  "brief": "An electronics enclosure on the pad must be purged with 45 ± 4 scfm of nitrogen for 15 minutes, while its vent valve holds it at 15 psig (29.7 psia). The nitrogen comes from a rack of K bottles at 2265 psig (2279.7 psia) through a sonic nozzle, which must stay choked the whole time so the purge flow never follows the enclosure pressure. Fit a regulator, pick a stock nozzle size, and decide how many bottles to bring: each one costs money.",
   "concept": "A choked (sonic) nozzle passes a mass flow set only by its upstream pressure and temperature, so a regulator ahead of it turns a falling bottle pressure into a constant flow. One K bottle at 2265 psig and 70 °F holds about 235 scf of nitrogen, from $m=\\rho(p,T)\\,V$ with the real-gas density. You cannot use all of it. The nozzle stays choked only while its inlet is above $p_{back}/r^*$, about 1.9 times the enclosure pressure. The regulator holds its outlet only while the rack can still push the flow through it wide open. Below the higher of those two pressures the gas is stranded. A lower set point strands less gas but leaves less margin on the choke. The rack also cools as it blows down, and cold gas is denser, so more stays behind.",
   "hints": [
     "Work out the gas the purge needs: scfm times minutes. Then select the rack to read its starting scf. Is the total enough? Is the usable part enough?",
-    "Select the nozzle during a run: its pressure ratio must stay below the critical ratio, about 0.53 for nitrogen. The enclosure plus the purge line set its outlet pressure.",
+    "Select the nozzle during a run: its pressure ratio must stay below the critical ratio, about 0.53 for nitrogen. The enclosure plus the purge line set its outlet pressure. The flow scales with the nozzle area and with the regulator set pressure, so fine-tune a stock nozzle with the regulator.",
     "After a run the rack shows when the regulator went wide open and when the nozzle unchoked, and at what rack pressure. That pressure, at the rack's cold end temperature, is what you strand in the bottles."
   ],
   "parts": ["line", "regulator", "orifice", "valve", "check", "junction"],
@@ -31,21 +31,21 @@
     { "id": "PT-1", "type": "pt", "name": "PT-1", "x": 400, "y": 110, "locked": true, "at": { "c": "noz", "p": "in" }, "params": {} }
   ],
   "pipes": [
-    { "id": "purge", "a": { "c": "noz", "p": "out" }, "b": { "c": "enc", "p": "in" }, "locked": true, "params": { "L": 33, "D": 0.5 } }
+    { "id": "purge", "a": { "c": "noz", "p": "out" }, "b": { "c": "enc", "p": "in" }, "locked": true, "params": { "L": 33, "D": 0.62, "t": 0.065, "eps": 0.00006 } }
   ],
   "objectives": [
-    { "type": "band", "label": "FM-1 (purge flow) 43 to 47 scfm from 10 s to 900 s", "probe": { "id": "FM-1", "qty": "mdot" }, "min": 43, "max": 47, "from": 10, "to": 900 },
+    { "type": "band", "label": "FM-1 (purge flow) 41 to 49 scfm from 10 s to 900 s", "probe": { "id": "FM-1", "qty": "mdot" }, "min": 41, "max": 49, "from": 10, "to": 900 },
     { "type": "choked", "label": "Sonic nozzle stays choked from 10 s to 900 s", "probe": { "id": "noz" }, "from": 10, "to": 900 }
   ],
   "solution": {
     "components": [
-      { "id": "r1", "type": "regulator", "x": 310, "y": 240, "params": { "set": 120, "Cv": 1.1 } }
+      { "id": "r1", "type": "regulator", "x": 310, "y": 240, "params": { "set": 120, "Cv": 0.5 } }
     ],
     "pipes": [
-      { "id": "p1", "a": { "c": "rack", "p": "out" }, "b": { "c": "r1", "p": "in" }, "params": { "L": 6.5, "D": 0.25 } },
-      { "id": "p2", "a": { "c": "r1", "p": "out" }, "b": { "c": "noz", "p": "in" }, "params": { "L": 3, "D": 0.4 } }
+      { "id": "p1", "a": { "c": "rack", "p": "out" }, "b": { "c": "r1", "p": "in" }, "params": { "L": 6.5, "D": 0.18, "t": 0.035, "eps": 0.00006 } },
+      { "id": "p2", "a": { "c": "r1", "p": "out" }, "b": { "c": "noz", "p": "in" }, "params": { "L": 3, "D": 0.402, "t": 0.049, "eps": 0.00006 } }
     ],
-    "edits": { "rack": { "n": 4 }, "noz": { "d": 0.159 } }
+    "edits": { "rack": { "n": 4 }, "noz": { "d": 0.15625 } }
   },
   "notes": {
     "cd": "The sonic nozzle is an ISO 9300 critical-flow nozzle (construction 'nozzle', Cd 0.98), so the bore that passes 45 scfm is smaller than a sharp-edged plate (Cd 0.62) would need."

@@ -50,13 +50,13 @@ test('a rack starts with n bottles of gas and loses exactly what flows out', () 
   assert.equal(r1.by, 'o');
 });
 
-test('Pressurant: two bottles run the regulator wide open near 198 s; three do not', () => {
+test('Pressurant: two bottles run the regulator wide open near 221 s; three do not', () => {
   const m = mission('pressurant');
   const two = M.solvedDesign(m); two.components.find(c => c.id === 'btl').params.n = 2;
   const net2 = run(m, two), w = events(net2, 'wideopen');
   assert.equal(w.length, 1);
   assert.equal(w[0].comp, 'r1');
-  assert.ok(w[0].t > 185 && w[0].t < 210, `wide open at ${w[0].t}`);
+  assert.ok(w[0].t > 208 && w[0].t < 233, `wide open at ${w[0].t}`);
   assert.ok(w[0].p / U.PSI > 290 && w[0].p / U.PSI < 320, `inlet ${w[0].p / U.PSI}`);
   assert.ok(!m.objectives.map(o => M.evaluate(o, net2, true)).every(r => r.pass), 'two bottles fail');
   const net3 = run(m, M.solvedDesign(m));

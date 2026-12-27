@@ -14,6 +14,7 @@
   var Flow = isNode ? require('./flow.js') : root.GSFlow;
   var Gas = isNode ? require('./gas.js') : root.GSGas;
   var B31 = isNode ? require('./b31-data.js') : root.GSB31;   // the B31 numbers, shared with the study guide
+  var Stock = isNode ? require('./stock.js') : root.GSStock;  // off-the-shelf sizes
   var MM = 25.4, FT3_L = 28.316846592; // mm per inch, L per ft3
   // Orifice construction: the discharge coefficient comes from how the hole is made, never typed in.
   // One constant C_d per construction (sources in reference.js). cost is the part price.
@@ -59,7 +60,18 @@
     return U.scfmToKgs(qr, 'air') / f;
   }
   function reliefCapacity(CdA, set) { return CdA / reliefCdA(1, set); } // scfm of air for an area C_dA (m^2)
+  // Relief valves are picked by API 526 orifice letter. The rated air capacity at a set pressure
+  // follows from the letter: 0.9 (the ASME derating) x 0.975 (API 520's effective K_d for gas) x
+  // the API 526 effective area. 'rated' (free build only) takes a typed capacity qr instead.
+  var RELIEF_K = 0.9 * 0.975;
+  function reliefQr(P) {
+    var A = Stock.RELIEF[P.orf];
+    return A ? reliefCapacity(RELIEF_K * A * 0.0254 * 0.0254, P.set) : P.qr;
+  }
   function reliefBoreMm(qr, set) { return Math.sqrt(4 * reliefCdA(qr, set) / (0.8 * Math.PI)) * 1000; }
+
+  var RELIEF_OPTIONS = Object.keys(Stock.RELIEF).map(function (k) { return [k, k + ' (' + Stock.RELIEF[k].toFixed(3) + ' in²)']; })
+    .concat([['rated', 'Custom: by rated capacity']]);
 
   // Port positions are in local symbol coordinates (before rotation), symbol centred at 0,0.
   var CATALOG = {
@@ -96,7 +108,7 @@
       label: 'Tank', group: 'Volumes', desc: 'Pressure vessel. Its gas mass, energy, pressure and temperature evolve as it fills or blows down.',
       w: 60, h: 90, ports: { w: [-30, 0], e: [30, 0], n: [0, -45], s: [0, 45] }, node: 'volume',
       params: [
-        { key: 'V', label: 'Volume', unit: 'ft³', min: 0.004, max: 700, step: 0.001, def: 1.75 },
+        { key: 'V', label: 'Volume', unit: 'ft³', min: 0.004, max: 700, step: 0.001, def: 1.55 },
         { key: 'p0', label: 'Initial pressure', unit: 'psia', min: 0.7, max: 13000, step: 0.001, def: 14.696 },
         { key: 'T0', label: 'Initial temperature', unit: '°R', min: 380, max: 760, step: 1, def: 528 },
         { key: 'mawp', label: 'Max. allowable pressure', unit: 'psia', min: 15, max: 14500, step: 1, def: 3600 },
@@ -119,7 +131,7 @@
       label: 'Orifice', group: 'Restrictions', desc: 'Fixed sharp-edged restriction. Chokes when the pressure ratio across it is large enough.',
       w: 50, h: 40, ports: { in: [-25, 0], out: [25, 0] }, node: 'device',
       params: [
-        { key: 'd', label: 'Bore diameter', unit: 'in', min: 0.004, max: 4, step: 0.0005, def: 0.08 },
+        { key: 'd', label: 'Bore diameter', unit: 'in', min: 0.004, max: 4, step: 0.0001, def: 0.078125 },
         { key: 'mfg', label: 'Construction', type: 'select', options: ORIFICE_OPTIONS, def: 'sharp' }
       ],
       cost: function (p) { return (ORIFICE_TYPES[p.mfg] || ORIFICE_TYPES.sharp).cost; }
@@ -128,7 +140,7 @@
       label: 'Valve', group: 'Valves', desc: 'Actuated on/off valve. It can open or close at a set time with a finite stroke.',
       w: 50, h: 44, ports: { in: [-25, 0], out: [25, 0] }, node: 'device',
       params: [
-        { key: 'Cv', label: 'Flow coefficient $C_v$', unit: '', min: 0.001, max: 400, step: 0.001, def: 1 },
+        { key: 'Cv', label: 'Flow coefficient $C_v$', unit: '', min: 0.001, max: 400, step: 0.001, def: 0.6 },
         { key: 'xT', label: 'Pressure drop ratio factor $x_T$', unit: '', min: 0.1, max: 0.9, step: 0.01, def: XT_DEF },
         { key: 'init', label: 'Initially', type: 'select', options: [['open', 'Open'], ['closed', 'Closed']], def: 'closed' },
         { key: 'tAct', label: 'Actuate at', unit: 's', min: 0, max: 3600, step: 0.1, def: 1 },
@@ -140,7 +152,7 @@
       label: 'Check valve', group: 'Valves', desc: 'Lets gas pass only in the arrow direction, once the cracking pressure is exceeded.',
       w: 50, h: 40, ports: { in: [-25, 0], out: [25, 0] }, node: 'device',
       params: [
-        { key: 'd', label: 'Port diameter', unit: 'in', min: 0.02, max: 4, step: 0.005, def: 0.25 },
+        { key: 'd', label: 'Port diameter', unit: 'in', min: 0.02, max: 4, step: 0.001, def: 0.181 },
         { key: 'crack', label: 'Cracking pressure', unit: 'psi', min: 0.1, max: 300, step: 0.1, def: 5 }
       ],
       cost: function (p) { return Math.round(20 + p.d * MM); }
@@ -159,16 +171,17 @@
       w: 50, h: 50, ports: { in: [-25, 0], out: [25, 0] }, node: 'device',
       params: [
         { key: 'set', label: 'Set pressure', unit: 'psia', min: 16, max: 13000, step: 1, def: 175 },
-        { key: 'qr', label: 'Rated capacity (air, 10 % over set)', unit: 'scfm', min: 1, max: 50000, step: 1, def: 150 }
+        { key: 'orf', label: 'Orifice (API 526 letter)', type: 'select', options: RELIEF_OPTIONS, def: 'D' },
+        { key: 'qr', label: 'Rated capacity (air, 10 % over set)', unit: 'scfm', min: 1, max: 50000, step: 1, def: 150, custom: true }
       ],
-      cost: function (p) { return Math.round(40 + 2 * reliefBoreMm(p.qr, p.set)); }
+      cost: function (p) { return Math.round(40 + 2 * reliefBoreMm(reliefQr(p), p.set)); }
     },
     cooler: {
       label: 'Heat exchanger', group: 'Thermal', desc: 'Brings the gas passing through it to a set outlet temperature (a precooler or heater).',
       w: 56, h: 44, ports: { in: [-28, 0], out: [28, 0] }, node: 'device',
       params: [
         { key: 'Tout', label: 'Outlet temperature', unit: '°R', min: 380, max: 760, step: 1, def: 450 },
-        { key: 'd', label: 'Flow diameter', unit: 'in', min: 0.04, max: 4, step: 0.01, def: 0.4 }
+        { key: 'd', label: 'Tube connection', unit: 'in', min: 0.04, max: 4, step: 0.001, def: 0.402 }
       ],
       cost: function () { return 160; }
     },
@@ -177,7 +190,7 @@
       w: 44, h: 44, ports: { in: [-22, 0], out: [22, 0] }, node: 'device',
       params: [
         { key: 'dp', label: 'Burst pressure (differential)', unit: 'psi', min: 7, max: 13000, step: 1, def: 200 },
-        { key: 'd', label: 'Bore diameter', unit: 'in', min: 0.04, max: 4, step: 0.01, def: 0.4 }
+        { key: 'd', label: 'Bore diameter', unit: 'in', min: 0.04, max: 4, step: 0.01, def: 0.5 }
       ],
       cost: function (p) { return Math.round(15 + 0.5 * p.d * MM); }
     },
@@ -236,11 +249,11 @@
 
   var PIPE_PARAMS = [
     { key: 'L', label: 'Length', unit: 'ft', min: 0.2, max: 6500, step: 0.1, def: 3 },
-    { key: 'D', label: 'Inner diameter', unit: 'in', min: 0.02, max: 12, step: 0.01, def: 0.3 },
-    { key: 'eps', label: 'Wall roughness', unit: 'in', min: 0, max: 0.02, step: 0.00001, def: 0.0018 },
+    { key: 'D', label: 'Inner diameter', unit: 'in', min: 0.02, max: 12, step: 0.001, def: 0.305 },
+    { key: 'eps', label: 'Wall roughness', unit: 'in', min: 0, max: 0.02, step: 0.00001, def: 0.00006 },
     { key: 'K', label: 'Fittings loss $K$', unit: '', min: 0, max: 50, step: 0.1, def: 0.5 },
     { key: 'grade', label: 'Material', type: 'select', options: Object.keys(GRADES).map(function (k) { return [k, GRADES[k].label]; }), def: 'none' },
-    { key: 't', label: 'Wall thickness', unit: 'in', min: 0.02, max: 1.6, step: 0.001, def: 0.08, rated: true },
+    { key: 't', label: 'Wall thickness', unit: 'in', min: 0.02, max: 1.6, step: 0.001, def: 0.035, rated: true },
     { key: 'F', label: 'Location class', type: 'select', options: DESIGN_FACTORS, def: '0.72', rated: true }
   ];
 
@@ -404,6 +417,44 @@
     return true;
   }
 
+  // Designs saved before parts came in stock sizes held any typed bore, Cv or wall. In a mission
+  // (snap) toStock moves every size to the nearest stock one, once, because a mission offers only
+  // those. In the free build the sizes are kept: the inspector shows them as Custom. Values such a
+  // design left out had the older defaults, so those are written in first. Marks it stock: 1.
+  var OLD_DEFAULTS = { pipe: { D: 0.3, eps: 0.0018, t: 0.08 }, line: { D: 0.3, eps: 0.0018, t: 0.08 }, check: { d: 0.25 }, burst: { d: 0.4 }, cooler: { d: 0.4 }, tank: { V: 1.75 }, relief: { set: 175, qr: 150 } };
+  function snapParams(type, P, only) {
+    if (type === 'pipe' || type === 'line') {
+      var F = Object.assign(defaults('pipe'), P);
+      return Stock.findPipe(F) ? P : Stock.setPipe(P, Stock.nearestPipe(F, only));
+    }
+    if (type === 'relief' && !Stock.RELIEF[P.orf]) { // the smallest letter that passes the old capacity
+      var ls = Object.keys(Stock.RELIEF), set = P.set || 175;
+      P.orf = ls.filter(function (k) { return !P.qr || reliefQr({ orf: k, set: set }) >= 0.99 * P.qr; })[0] || ls[ls.length - 1];
+      delete P.qr;
+    }
+    Object.keys(Stock.LISTS[type] || {}).forEach(function (k) {
+      if (typeof P[k] === 'number' && !Stock.find(type, k, P[k])) P[k] = Stock.nearest(type, k, P[k]).v;
+    });
+    return P;
+  }
+  // Every part and pipe the player can change; a mission's own fixed parts are the mission's.
+  function snapDesign(d) {
+    (d.components || []).forEach(function (c) { if (c.params && !c.locked) snapParams(c.type, c.params); });
+    (d.pipes || []).forEach(function (p) { if (p.params && !p.locked) snapParams('pipe', p.params); });
+    return d;
+  }
+  function toStock(d, snap) {
+    if (!d || d.stock === 1) return false;
+    (d.components || []).forEach(function (c) {
+      c.params = Object.assign({}, OLD_DEFAULTS[c.type], c.params);
+      if (c.type === 'relief' && !c.params.orf) c.params.orf = 'rated';
+    });
+    (d.pipes || []).forEach(function (p) { p.params = Object.assign({}, OLD_DEFAULTS.pipe, p.params); });
+    if (snap) snapDesign(d);
+    d.stock = 1;
+    return true;
+  }
+
   // Port position in world coordinates for a placed component {x, y, rot (deg)}.
   function portPos(comp, port) {
     var loc = CATALOG[comp.type].ports[port];
@@ -417,7 +468,7 @@
     return { x: (loc[0] * c - loc[1] * s) / len, y: (loc[0] * s + loc[1] * c) / len };
   }
 
-  var api = { regulatorCapacity: regulatorCapacity, REG_RATING_INLET: REG_RATING_INLET, REG_XT: REG_XT, REG_DROOP: REG_DROOP, K_BOTTLE: K_BOTTLE, bottleArea: bottleArea, CATALOG: CATALOG, PIPE_PARAMS: PIPE_PARAMS, PALETTE: PALETTE, INSTRUMENTS: INSTRUMENTS, isSensor: isSensor, canAttach: canAttach, defaults: defaults,
+  var api = { Stock: Stock, reliefQr: reliefQr, RELIEF_K: RELIEF_K, toStock: toStock, snapDesign: snapDesign, snapParams: snapParams, regulatorCapacity: regulatorCapacity, REG_RATING_INLET: REG_RATING_INLET, REG_XT: REG_XT, REG_DROOP: REG_DROOP, K_BOTTLE: K_BOTTLE, bottleArea: bottleArea, CATALOG: CATALOG, PIPE_PARAMS: PIPE_PARAMS, PALETTE: PALETTE, INSTRUMENTS: INSTRUMENTS, isSensor: isSensor, canAttach: canAttach, defaults: defaults,
     GRADES: GRADES, isRated: isRated, designPressure: designPressure, allowedBuildup: allowedBuildup, tempFactor: tempFactor, paramList: paramList, cost: cost, portPos: portPos, portDir: portDir,
     MM: MM, XT_DEF: XT_DEF, toInches: toInches, lengthsToFeet: lengthsToFeet, ORIFICE_TYPES: ORIFICE_TYPES, orificeCd: orificeCd, orificesToMfg: orificesToMfg, regulatorsToCv: regulatorsToCv, cvEquivalent: cvEquivalent,
     reliefCdA: reliefCdA, reliefCapacity: reliefCapacity, reliefEquivalent: reliefEquivalent };

@@ -261,9 +261,10 @@
       }
       case 'relief': {
         // sized by its rated relieving capacity (scfm of air at 10 % overpressure)
-        CdA = Comp.reliefCdA(P.qr, P.set);
+        var qr = Comp.reliefQr(P);
+        CdA = Comp.reliefCdA(qr, P.set);
         var ps = P.set * PSI;
-        L.qr = P.qr; L.setP = ps; L.CdA = CdA;
+        L.qr = qr; L.setP = ps; L.CdA = CdA;
         L.flow = function (pa, pb, A, B) {
           if (pa <= pb) return 0;
           var x = soft01((pa - ps) / (0.1 * ps));

@@ -44,11 +44,11 @@
   ],
   "solution": {
     "components": [
-      { "id": "reg", "type": "regulator", "x": 300, "y": 240, "params": { "set": 1450, "Cv": 1.1 } }
+      { "id": "reg", "type": "regulator", "x": 300, "y": 240, "params": { "set": 1450, "Cv": 1 } }
     ],
     "pipes": [
-      { "id": "p1", "a": { "c": "tr", "p": "out" }, "b": { "c": "reg", "p": "in" }, "params": { "L": 10, "D": 1 } },
-      { "id": "p2", "a": { "c": "reg", "p": "out" }, "b": { "c": "sec", "p": "in" }, "params": { "L": 10, "D": 1 } }
+      { "id": "p1", "a": { "c": "tr", "p": "out" }, "b": { "c": "reg", "p": "in" }, "params": { "L": 10, "D": 0.834, "t": 0.083, "eps": 0.00006 } },
+      { "id": "p2", "a": { "c": "reg", "p": "out" }, "b": { "c": "sec", "p": "in" }, "params": { "L": 10, "D": 0.834, "t": 0.083, "eps": 0.00006 } }
     ]
   },
   "notes": {

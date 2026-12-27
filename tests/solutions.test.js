@@ -72,17 +72,19 @@ for (const m of M.MISSIONS) {
       const it = list.find(x => x.kind === 'pipe' && x.id === p.id);
       assert.ok(it, `pipe ${p.id} listed`);
       const P = Object.assign(C.defaults('pipe'), p.params);
-      assert.ok(it.text.includes('Length ' + v(P.L) + ' ft') && it.text.includes('Inner diameter ' + v(P.D) + ' in'), it.text);
+      assert.ok(it.text.includes('Length ' + v(P.L) + ' ft') && it.text.includes('Size ' + C.Stock.findPipe(P).label), it.text);
     }
     for (const c of s.components) {
       const it = list.find(x => x.kind === 'part' && x.id === c.id);
       assert.ok(it, `part ${c.id} listed`);
-      for (const k of Object.keys(c.params)) if (typeof c.params[k] === 'number') assert.ok(it.text.includes(' ' + v(c.params[k])), `${c.id}.${k} in "${it.text}"`);
+      for (const k of Object.keys(c.params)) if (typeof c.params[k] === 'number') assert.ok(it.text.includes(C.Stock.label(c.type, k, c.params[k]) || ' ' + v(c.params[k])), `${c.id}.${k} in "${it.text}"`);
     }
     for (const id of Object.keys(s.edits || {})) {
       const it = list.find(x => x.kind === 'edit' && x.id === id);
       assert.ok(it, `edit ${id} listed`);
-      for (const k of Object.keys(s.edits[id])) assert.ok(it.text.includes(' ' + v(s.edits[id][k])), `${id}.${k} in "${it.text}"`);
+      const x = m.components.concat(m.pipes).find(y => y.id === id), E = s.edits[id];
+      if (E.D !== undefined) assert.ok(it.text.includes('Size ' + C.Stock.findPipe(Object.assign({}, x.params, E)).label), it.text);
+      for (const k of Object.keys(E)) if (!['D', 't', 'eps'].includes(k)) assert.ok(it.text.includes(C.Stock.label(x.type, k, E[k]) || ' ' + v(E[k])), `${id}.${k} in "${it.text}"`);
     }
   });
 }

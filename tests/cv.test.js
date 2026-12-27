@@ -84,7 +84,7 @@ test('a design saved with regulator x_T, droop and rated flow drops them once', 
 });
 
 test('a relief valve is past its capacity once its inlet stays above 110 % of set', () => {
-  const run = p => { const net = new Network(rig('relief', { set: 100, qr: 300 }, p)); net.advance(3, 0.03); return net; };
+  const run = p => { const net = new Network(rig('relief', { set: 100, orf: 'rated', qr: 300 }, p)); net.advance(3, 0.03); return net; };
   assert.equal(run(105).events.filter(e => e.kind === 'overrated').length, 0);
   const net = run(125), e = net.events.filter(x => x.kind === 'overrated');
   assert.equal(e.length, 1);

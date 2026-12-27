@@ -52,7 +52,7 @@
   function startingDesign(m) {
     // units: 'us' marks the parameters as psia / degR, sizes: 'in-ft3' marks diameters as inches and volumes as ft3
     // (valves and regulators by Cv) and lengths: 'ft' marks pipe lengths in feet, so a saved copy is never converted again
-    var d = { gas: m.gas, duration: m.duration, units: 'us', sizes: 'in-ft3', lengths: 'ft', orifices: 'mfg', regulators: 'cv', components: clone(m.components), pipes: clone(m.pipes) };
+    var d = { gas: m.gas, duration: m.duration, units: 'us', sizes: 'in-ft3', lengths: 'ft', orifices: 'mfg', regulators: 'cv', stock: 1, components: clone(m.components), pipes: clone(m.pipes) };
     if (m.test) d.test = clone(m.test);
     // pipes already in the ground are paid for only if the player changes them
     d.pipes.forEach(function (x) { if (x.existing) x.orig = clone(x.params); });
@@ -314,6 +314,7 @@
       if (Comp.lengthsToFeet(d)) fixed = true; // saved with pipe lengths in m: to ft, once
       if (Comp.orificesToMfg(d)) fixed = true; // saved with a typed orifice C_d: to a construction, once
       if (Comp.regulatorsToCv(d)) fixed = true; // saved with regulator x_T, droop and rated flow: dropped, once
+      if (Comp.toStock(d, !m.sandbox)) fixed = true; // saved with typed bores and Cv: to stock sizes in a mission, once
       // a repaired design or a changed mission takes the mission's own fixed parts and keeps the player's
       d = saved.sig === signature(m) && !fixed ? d : mergeDesign(m, d);
       if (m.test) d.test = clone(m.test); else delete d.test; // the test spec is the mission's, never a saved copy
@@ -325,6 +326,7 @@
       Comp.lengthsToFeet(od);
       Comp.orificesToMfg(od);
       Comp.regulatorsToCv(od);
+      Comp.toStock(od, !m.sandbox);
       return mergeDesign(m, od);
     }
     var s = startingDesign(m);

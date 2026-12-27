@@ -25,23 +25,23 @@
       "editable": ["n"],
       "params": { "n": 2, "Vw": 1.55, "p0": 2279.7, "T0": 529.67, "heat": "natural" }
     },
-    { "id": "thr", "type": "orifice", "name": "Thruster injector", "x": 620, "y": 240, "locked": true, "params": { "d": 0.0984, "mfg": "drilled" } },
+    { "id": "thr", "type": "orifice", "name": "Thruster injector", "x": 620, "y": 240, "locked": true, "params": { "d": 0.09375, "mfg": "drilled" } },
     { "id": "amb", "type": "vent", "name": "Exhaust", "x": 780, "y": 240, "locked": true, "params": { "p": 14.696 } },
     { "id": "PT-1", "type": "pt", "name": "PT-1", "x": 560, "y": 130, "locked": true, "at": { "c": "thr", "p": "in" }, "params": {} }
   ],
   "pipes": [
-    { "id": "tail", "a": { "c": "thr", "p": "out" }, "b": { "c": "amb", "p": "in" }, "locked": true, "params": { "L": 1, "D": 0.5 } }
+    { "id": "tail", "a": { "c": "thr", "p": "out" }, "b": { "c": "amb", "p": "in" }, "locked": true, "params": { "L": 1, "D": 0.402, "t": 0.049, "eps": 0.00006 } }
   ],
   "objectives": [
     { "type": "band", "label": "PT-1 (injector inlet) 285 to 315 psia from 3 s to 270 s", "probe": { "id": "PT-1", "qty": "p" }, "min": 285, "max": 315, "from": 3, "to": 270 }
   ],
   "solution": {
     "components": [
-      { "id": "r1", "type": "regulator", "x": 380, "y": 240, "params": { "set": 307, "Cv": 0.5 } }
+      { "id": "r1", "type": "regulator", "x": 380, "y": 240, "params": { "set": 305, "Cv": 0.5 } }
     ],
     "pipes": [
-      { "id": "p1", "a": { "c": "btl", "p": "out" }, "b": { "c": "r1", "p": "in" }, "params": { "L": 3, "D": 0.25 } },
-      { "id": "p2", "a": { "c": "r1", "p": "out" }, "b": { "c": "thr", "p": "in" }, "params": { "L": 3, "D": 0.315 } }
+      { "id": "p1", "a": { "c": "btl", "p": "out" }, "b": { "c": "r1", "p": "in" }, "params": { "L": 3, "D": 0.18, "t": 0.035, "eps": 0.00006 } },
+      { "id": "p2", "a": { "c": "r1", "p": "out" }, "b": { "c": "thr", "p": "in" }, "params": { "L": 3, "D": 0.305, "t": 0.035, "eps": 0.00006 } }
     ],
     "edits": { "btl": { "n": 3 } }
   }

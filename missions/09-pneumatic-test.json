@@ -10,7 +10,7 @@
   "test": { "c": "spool", "code": "B31.3", "design": 150, "lo": 1.1, "hi": 1.33, "from": 120, "to": 720 },
   "hints": [
     "Convert first: add 14.7 psi, so 165 to 199.5 psig is 179.7 to 214.2 psia. Where should the regulator lock up?",
-    "When the regulator fails open, the spool climbs fast. A burst disc to atmosphere has to rupture above the hold pressure but below the 1.33 limit, and B31.3 also caps it at the test pressure plus the lesser of 50 psi and 10 %: about 17 psi above a 175 psig test.",
+    "When the regulator fails open, the spool climbs fast. A burst disc to atmosphere has to rupture above the hold pressure but below the 1.33 limit, and B31.3 also caps it at the test pressure plus the lesser of 50 psi and 10 %: about 17 psi above a 170 psig test. Discs come in stock ratings, so pick the rating first and set the regulator to suit it.",
     "Once it ruptures, the disc must pass more than the failed regulator delivers. Read that flow from a run without protection. The pipes to and from the disc count too: a thin vent line chokes it."
   ],
   "parts": ["line", "burst", "relief", "valve", "orifice", "check", "junction", "vent"],
@@ -32,8 +32,8 @@
     { "id": "PT-1", "type": "pt", "name": "PT-1", "x": 660, "y": 150, "locked": true, "at": { "c": "spool" }, "params": {} }
   ],
   "pipes": [
-    { "id": "t1", "a": { "c": "cart", "p": "out" }, "b": { "c": "reg", "p": "in" }, "locked": true, "params": { "L": 6.5, "D": 0.25 } },
-    { "id": "t2", "a": { "c": "reg", "p": "out" }, "b": { "c": "spool", "p": "w" }, "locked": true, "params": { "L": 10, "D": 0.4 } }
+    { "id": "t1", "a": { "c": "cart", "p": "out" }, "b": { "c": "reg", "p": "in" }, "locked": true, "params": { "L": 6.5, "D": 0.18, "t": 0.035, "eps": 0.00006 } },
+    { "id": "t2", "a": { "c": "reg", "p": "out" }, "b": { "c": "spool", "p": "w" }, "locked": true, "params": { "L": 10, "D": 0.402, "t": 0.049, "eps": 0.00006 } }
   ],
   "objectives": [
     { "type": "reach", "label": "PT-1 (spool) reaches 179.7 psia (165 psig, 1.1 × design) within 120 s", "probe": { "id": "PT-1", "qty": "p" }, "min": 179.7, "by": 120 },
@@ -50,14 +50,14 @@
   ],
   "solution": {
     "components": [
-      { "id": "bd", "type": "burst", "x": 520, "y": 80, "params": { "dp": 188, "d": 0.8 } },
+      { "id": "bd", "type": "burst", "x": 520, "y": 80, "params": { "dp": 175, "d": 1 } },
       { "id": "v1", "type": "vent", "x": 680, "y": 80, "params": { "p": 14.696 } }
     ],
     "pipes": [
-      { "id": "p1", "a": { "c": "spool", "p": "n" }, "b": { "c": "bd", "p": "in" }, "params": { "L": 1.5, "D": 1 } },
-      { "id": "p2", "a": { "c": "bd", "p": "out" }, "b": { "c": "v1", "p": "in" }, "params": { "L": 1.5, "D": 1 } }
+      { "id": "p1", "a": { "c": "spool", "p": "n" }, "b": { "c": "bd", "p": "in" }, "params": { "L": 1.5, "D": 0.834, "t": 0.083, "eps": 0.00006 } },
+      { "id": "p2", "a": { "c": "bd", "p": "out" }, "b": { "c": "v1", "p": "in" }, "params": { "L": 1.5, "D": 0.834, "t": 0.083, "eps": 0.00006 } }
     ],
-    "edits": { "reg": { "set": 189 } }
+    "edits": { "reg": { "set": 185 } }
   },
   "notes": {
     "test": "B31.3 para. 345.5.4 pneumatic leak test of the spool: 1.1 to 1.33 x its 150 psig design pressure, checked every step by the network (never above; not below during the hold). The hold is 600 s, the 10 minutes of para. 345.2.2(a). When it ends, every relief device on the spool is checked against para. 345.5.2 for the pressure actually held."
