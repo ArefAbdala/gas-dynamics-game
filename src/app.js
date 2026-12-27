@@ -3,7 +3,7 @@
   'use strict';
 
   var G = window.GSGas, F = window.GSFlow, C = window.GSComponents, N = window.GSNetwork, M = window.GSMissions, E = window.GSEditor;
-  var U = window.GSUnits, R = window.GSRef, SOL = window.GSSolutions, CODES = window.GSCodes, SH = window.GSShare;
+  var U = window.GSUnits, R = window.GSRef, SOL = window.GSSolutions, CODES = window.GSCodes, SH = window.GSShare, RT = window.GSRetune;
   var STORE = 'manifold.progress.v1', DESIGN_STORE = 'manifold.design.v2.', OLD_DESIGN_STORE = 'manifold.design.v1.';
   var K0 = 273.15;
   // Display conversions: the solver works in SI, the player sees psia, degR and scfm.
@@ -58,9 +58,9 @@
   });
 
   var toastTimer = null;
-  function toast(msg) {
+  function toast(msg, ms) {
     var t = $('toast'); t.textContent = msg; t.classList.add('show');
-    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2600);
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove('show'); }, ms || 2600);
   }
 
   /* ---------------- missions nav ---------------- */
@@ -92,6 +92,7 @@
   // design: a shared design already made ready for m (GSShare.adopt), else the saved one
   function loadMission(m, design) {
     stopRun(); stopPlacing();
+    retuning = null;
     S.mission = m;
     S.design = design || restoreDesign(m);
     if (design) saveDesign();
@@ -119,9 +120,41 @@
     try { localStorage.setItem('manifold.last', m.id); } catch (e) { /* ignore */ }
     // the address names the open mission, so a bookmark or the study guide's link opens it again
     try { history.replaceState(null, '', '#mission=' + encodeURIComponent(m.id)); } catch (e) { /* file:// or sandboxed */ }
+    retune();
+  }
+
+  // A saved design whose typed sizes just moved to stock ones may now miss a target. Check it, and
+  // if it fails move it to stock sizes close by that pass (retune.js). Only for a mission the player
+  // has already passed (or a suggested or shared design), so it never solves one for them. An edit
+  // or another mission ends the search; a run puts it off until that run has failed (finishRun).
+  var retuning = null;
+  function retune() {
+    var d = S.design, m = S.mission;
+    if (!d.moved) return;
+    if (!progress[m.id] && !d.assisted) { delete d.moved; return; }
+    var job = retuning = RT.start(m, d, progress[m.id] || 1), told = false, t0 = Date.now();
+    (function work() {
+      if (retuning !== job) return;
+      if (!job.step(14)) {
+        if (!told && (job.runs > 1 || Date.now() - t0 > 800)) { told = true; toast('Checking your saved design with stock sizes…', 60000); }
+        setTimeout(work, 0);
+        return;
+      }
+      retuning = null;
+      $('toast').classList.remove('show');
+      if (job.changed) {
+        S.design = job.design;
+        editor.setDesign(S.design, m); renderSelBar();
+      }
+      designChanged();
+      if (job.changed) toast('Your saved design now uses stock sizes, retuned so it still passes.', 6000);
+      else if (!job.design) toast('Your saved design now uses the nearest stock sizes. It needs a retune to pass.', 6000);
+    })();
   }
 
   function designChanged() {
+    if (retuning) { retuning = null; $('toast').classList.remove('show'); }
+    delete S.design.moved;
     hideResult();
     if (S.running) stopRun();
     S.net = null; S.results = null; S.finished = false; S.idx = -1;
@@ -264,6 +297,7 @@
 
   function startRun() {
     stopRun(); stopPlacing();
+    if (retuning) { retuning = null; $('toast').classList.remove('show'); }
     var dsn = S.design;
     if (!dsn.components.length) { toast('Add some parts first.'); return; }
     try {
@@ -372,6 +406,7 @@
     renderMissionPanel(); renderInspector(); drawChart();
     if (!m.sandbox || codeViolations().length) showSide('mission');
     showResult();
+    if (S.design.moved && !S.lastStars) retune();
     // keep animating the final state
     requestAnimationFrame(idleAnim);
   }

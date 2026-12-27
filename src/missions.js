@@ -300,6 +300,24 @@
     return d;
   }
 
+  // Give a rebuilt design (mergeDesign) the player's own settings on the mission's fixed parts: an
+  // orifice size, a regulator set point. In a mission every size then goes to a stock one.
+  function keepSettings(m, d, saved) {
+    var byId = {};
+    (saved.components || []).concat(saved.pipes || []).forEach(function (x) { byId[x.id] = x; });
+    d.components.concat(d.pipes).forEach(function (x) {
+      var s = byId[x.id];
+      if (!x.locked || !s || !Array.isArray(x.editable)) return;
+      x.params = Object.assign({}, x.params);
+      x.editable.forEach(function (k) { if (s.params && s.params[k] !== undefined) x.params[k] = s.params[k]; });
+    });
+    if (m.sandbox) return d;
+    Comp.snapDesign(d);
+    d.components.forEach(function (x) { if (x.locked && x.editable) Comp.snapParams(x.type, x.params); });
+    d.pipes.forEach(function (x) { if (x.locked && x.editable) Comp.snapParams('pipe', x.params, x.sizes); });
+    return d;
+  }
+
   // Fingerprint of a mission's fixed layout: a saved design is reused as is only while it matches.
   function signature(m) { return JSON.stringify([m.gas, m.components, m.pipes]); }
 
@@ -314,10 +332,12 @@
       if (Comp.lengthsToFeet(d)) fixed = true; // saved with pipe lengths in m: to ft, once
       if (Comp.orificesToMfg(d)) fixed = true; // saved with a typed orifice C_d: to a construction, once
       if (Comp.regulatorsToCv(d)) fixed = true; // saved with regulator x_T, droop and rated flow: dropped, once
-      if (Comp.toStock(d, !m.sandbox)) fixed = true; // saved with typed bores and Cv: to stock sizes in a mission, once
+      var moved = Comp.toStock(d, !m.sandbox); // saved with typed bores and Cv: to stock sizes in a mission, once
+      if (moved) fixed = true;
       // a repaired design or a changed mission takes the mission's own fixed parts and keeps the player's
-      d = saved.sig === signature(m) && !fixed ? d : mergeDesign(m, d);
+      d = saved.sig === signature(m) && !fixed ? d : keepSettings(m, mergeDesign(m, d), d);
       if (m.test) d.test = clone(m.test); else delete d.test; // the test spec is the mission's, never a saved copy
+      if (moved && !m.sandbox) d.moved = 1;  // its sizes changed: the page checks it still passes (retune.js)
       return d;
     }
     if (old && old.design && old.design.components) {
@@ -327,14 +347,16 @@
       Comp.orificesToMfg(od);
       Comp.regulatorsToCv(od);
       Comp.toStock(od, !m.sandbox);
-      return mergeDesign(m, od);
+      od = keepSettings(m, mergeDesign(m, od), od);
+      if (!m.sandbox) od.moved = 1;
+      return od;
     }
     var s = startingDesign(m);
     if (m.sandbox) s.gas = 'n2';
     return s;
   }
 
-  var api = { mergeDesign: mergeDesign, signature: signature, restoreDesign: restoreDesign, MISSIONS: MISSIONS, SANDBOX: SANDBOX, startingDesign: startingDesign, solvedDesign: solvedDesign,
+  var api = { mergeDesign: mergeDesign, keepSettings: keepSettings, signature: signature, restoreDesign: restoreDesign, MISSIONS: MISSIONS, SANDBOX: SANDBOX, startingDesign: startingDesign, solvedDesign: solvedDesign,
     clearedDesign: clearedDesign, removableCount: removableCount,
     evaluate: evaluate, objectivesFor: objectivesFor, probeSeries: probeSeries, probeExtremes: probeExtremes, toDisplay: toDisplay, UNITS: UNITS, designCost: designCost, stars: stars };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

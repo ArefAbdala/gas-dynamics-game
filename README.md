@@ -33,7 +33,11 @@ Orifices used to take a typed $C_d$. A design saved that way converts once to th
 `orifices: 'mfg'`; `tests/orifice-mfg.test.js` covers it. The Purge Cart's sonic nozzle is now a critical-flow
 nozzle ($C_d=0.98$).
 Sizes used to be typed freely. A mission design saved that way moves once to the nearest stock sizes
-(below) and is marked `stock: 1`; a Sandbox design keeps its sizes, shown as Custom.
+(below) and is marked `stock: 1`; a Sandbox design keeps its sizes, shown as Custom. Your settings on
+a mission's fixed parts are kept too. On a mission you have already passed, the page then runs the
+moved design, and if it no longer passes `src/retune.js` tries stock sizes and set pressures close by
+until it does. A design it cannot fix keeps the nearest sizes and says so; a mission you have not
+passed yet is never retuned, so it is not solved for you.
 
 ## Off-the-shelf sizes
 
@@ -245,6 +249,8 @@ flowchart LR
   UI --> MI[missions.js<br/>objectives · scoring]
   MD[missions/*.json<br/>via missions-data.js] --> MI
   MI --> CO[codes.js<br/>ASME B31 code checks]
+  UI --> RT[retune.js<br/>saved designs to stock sizes]
+  RT --> MI & NW
   UI --> CO
   UI --> NW[network.js<br/>transient network solver]
   NW --> FL[flow.js<br/>orifice · pipe friction · choking]
@@ -594,7 +600,7 @@ that version.
 | #27 | Rated a regulator by its set pressure and Cv only (x_T and droop fixed, no rated-flow failure, capacity shown in the Inspector), and showed a mission's fixed settings as read-only Given values |
 | #28 | Added `iphone-app/`, a plain-terms plan for bringing Manifold to the iPhone: options, effort, cost and the owner's steps. A report only; it changes nothing in the game |
 | #29 | Showed a regulator's rated flow in the Inspector, worked out from its Cv and set pressure so it moves as you change them (not an input) |
-| #30 | (Pull request 28 on GitHub.) Moved every mission to off-the-shelf part sizes picked from lists (tube, pipe, orifice, valve, regulator, relief, check valve, burst disc), so none is solved by an odd bore. The Sandbox keeps custom sizes |
+| #30 | (Pull request 28 on GitHub.) Moved every mission to off-the-shelf part sizes picked from lists (tube, pipe, orifice, valve, regulator, relief, check valve, burst disc), so none is solved by an odd bore. The Sandbox keeps custom sizes. Saved mission designs move to stock sizes and are retuned to keep passing |
 
 ## License
 

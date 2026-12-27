@@ -106,20 +106,7 @@
   // design's own parts and pipes, and the shared values of the fixed parts' editable settings
   // (an orifice size, a regulator set point). It is marked so its runs score but do not count.
   function adopt(m, shared) {
-    var d = Mi.mergeDesign(m, shared);
-    var byId = {};
-    shared.components.concat(shared.pipes).forEach(function (x) { byId[x.id] = x; });
-    d.components.concat(d.pipes).forEach(function (x) {
-      var s = byId[x.id];
-      if (!x.locked || !s || !Array.isArray(x.editable)) return;
-      x.params = Object.assign({}, x.params);
-      x.editable.forEach(function (k) { if (s.params && s.params[k] !== undefined) x.params[k] = s.params[k]; });
-    });
-    if (!m.sandbox) { // missions take stock sizes only, for the player's parts and the fixed parts' settings
-      Comp.snapDesign(d);
-      d.components.forEach(function (x) { if (x.locked && x.editable) Comp.snapParams(x.type, x.params); });
-      d.pipes.forEach(function (x) { if (x.locked && x.editable) Comp.snapParams('pipe', x.params, x.sizes); });
-    }
+    var d = Mi.keepSettings(m, Mi.mergeDesign(m, shared), shared);
     if (m.test) d.test = JSON.parse(JSON.stringify(m.test));
     d.assisted = 'shared';
     return d;

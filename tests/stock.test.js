@@ -7,6 +7,7 @@ const { Network } = require('../src/network.js');
 const M = require('../src/missions.js');
 const C = require('../src/components.js');
 const Sh = require('../src/share.js');
+const Rt = require('../src/retune.js');
 const S = C.Stock;
 
 // Vessels that are the thing being tested or the customer's own, not a part you pick.
@@ -121,4 +122,45 @@ test('a shared design with odd sizes takes stock sizes in a mission', () => {
   assert.deepEqual(offList(m, Sh.adopt(m, Sh.parseHash(Sh.hashFor(m.id, d)).design)), []);
   delete d.stock; // a link made before stock sizes
   assert.deepEqual(offList(m, Sh.adopt(m, Sh.parseHash(Sh.hashFor(m.id, d)).design)), []);
+});
+
+test('a player\'s settings on a mission\'s fixed parts survive the move to stock sizes', () => {
+  const m = M.MISSIONS[0], d = M.solvedDesign(m);
+  delete d.stock;
+  d.components.find(c => c.id === 'o1').params.d = 0.226;
+  const r = M.restoreDesign(m, { sig: 'old', design: d });
+  assert.equal(r.components.find(c => c.id === 'o1').params.d, 0.21875);
+  assert.equal(r.moved, 1);
+});
+
+// Designs that passed before stock sizes, each just outside a target once its sizes move.
+const PASSED = [
+  ['steady-feed', d => { d.components.find(c => c.id === 'o1').params.d = 0.142; }],
+  ['purge-cart', d => { d.components.find(c => c.id === 'noz').params.d = 0.165; d.components.find(c => c.id === 'r1').params.set = 118; }],
+  ['pneumatic-test', d => { Object.assign(d.components.find(c => c.id === 'bd').params, { d: 0.8, dp: 188 }); d.components.find(c => c.id === 'reg').params.set = 189; }]
+];
+for (const [id, change] of PASSED) {
+  test(`a saved "${id}" design that passed is retuned to stock sizes that pass`, () => {
+    const m = M.MISSIONS.find(q => q.id === id), d = M.solvedDesign(m);
+    delete d.stock;
+    change(d);
+    const moved = M.restoreDesign(m, { sig: 'old', design: d });
+    assert.equal(stars(m, moved).stars, 0, 'the nearest sizes alone do not pass');
+    const before = JSON.stringify(moved), job = Rt.start(m, moved, 3);
+    while (!job.step());
+    assert.equal(JSON.stringify(moved), before, 'the design it was given is left alone');
+    assert.ok(job.design && job.changed, `${job.runs} runs`);
+    assert.deepEqual(offList(m, job.design), []);
+    const r = stars(m, job.design);
+    assert.equal(r.stars, 3, r.text);
+  });
+}
+
+test('a converted design that still passes is not changed, and one with no way to pass is left', () => {
+  const m = M.MISSIONS[0], ok = Rt.start(m, M.solvedDesign(m), 3);
+  while (!ok.step());
+  assert.deepEqual([ok.runs, ok.changed], [1, false]);
+  const none = Rt.start(m, M.startingDesign(m), 1);
+  while (!none.step(5));
+  assert.equal(none.design, null);
 });
