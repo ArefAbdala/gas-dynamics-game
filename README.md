@@ -6,8 +6,9 @@ simulation with real-gas properties. Missions set engineering objectives (hold a
 pressure, deliver a mass flow, fill a vessel in time without overheating it, survive a
 regulator failure) and a budget; a free-build sandbox lets you try anything.
 
-**Play:** open `index.html` in a browser (no build step, works offline),
-or visit the GitHub Pages site. Desktop and phones are supported.
+**Play it here: https://arefabdala.github.io/gas-dynamics-game/**
+
+Desktop and phones are supported. To run it offline, open `index.html` in a browser (no build step).
 
 ## Units
 
@@ -510,7 +511,7 @@ flowchart LR
   MJ --> RG["#25 mission files checked<br/>for broken names<br/>#26 versioned script<br/>and style links"]
   RG --> RC["#27 regulator by Cv only,<br/>fixed values as Given"]
   RC --> IP["#28 iPhone app plan"]
-  IP --> NOW["#29 regulator rated flow<br/>shown from Cv"]
+  IP --> NOW["#29 regulator rated flow<br/>shown from Cv<br/>#31 play link in README"]
 ```
 
 ### Mach Lab (first version)
@@ -566,6 +567,7 @@ that version.
 | #27 | Rated a regulator by its set pressure and Cv only (x_T and droop fixed, no rated-flow failure, capacity shown in the Inspector), and showed a mission's fixed settings as read-only Given values |
 | #28 | Added `iphone-app/`, a plain-terms plan for bringing Manifold to the iPhone: options, effort, cost and the owner's steps. A report only; it changes nothing in the game |
 | #29 | Showed a regulator's rated flow in the Inspector, worked out from its Cv and set pressure so it moves as you change them (not an input) |
+| #31 | (Pull request 29 on GitHub.) Put the live game's link at the top of this README |
 
 ## License
 
