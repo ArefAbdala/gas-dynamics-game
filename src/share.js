@@ -59,9 +59,13 @@
     if (!d || typeof d !== 'object' || !Array.isArray(d.components) || !Array.isArray(d.pipes)) return null;
     Comp.orificesToMfg(d);   // an older file or link typed a C_d: to the nearest construction, once
     Comp.regulatorsToCv(d);  // an older one gave regulators x_T, droop and a rated flow: dropped, once
+    // typed bores and Cv, from before parts came in stock sizes: kept here, moved to stock sizes when
+    // a mission takes the design in (adopt). A reference to a mark we do not know is refused below.
+    if (d.stock === undefined && d.components.every(function (c) { return c && typeof c === 'object'; }) &&
+      d.pipes.every(function (p) { return p && typeof p === 'object'; })) Comp.toStock(d, false);
     var ids = {}, src = {}, out = { components: [], pipes: [] };
     // a file or link is only ever written by this version: psia / degR, inches and ft3, ft
-    var MARK = { units: 'us', sizes: 'in-ft3', lengths: 'ft', orifices: 'mfg', regulators: 'cv' };
+    var MARK = { units: 'us', sizes: 'in-ft3', lengths: 'ft', orifices: 'mfg', regulators: 'cv', stock: 1 };
     for (var mk in MARK) { if (d[mk] !== undefined && d[mk] !== MARK[mk]) return null; out[mk] = MARK[mk]; }
     if (Gs.GAS_IDS.indexOf(d.gas) >= 0) out.gas = d.gas;
     if (typeof d.duration === 'number' && d.duration >= 1 && d.duration <= 36000) out.duration = d.duration;
@@ -102,15 +106,7 @@
   // design's own parts and pipes, and the shared values of the fixed parts' editable settings
   // (an orifice size, a regulator set point). It is marked so its runs score but do not count.
   function adopt(m, shared) {
-    var d = Mi.mergeDesign(m, shared);
-    var byId = {};
-    shared.components.concat(shared.pipes).forEach(function (x) { byId[x.id] = x; });
-    d.components.concat(d.pipes).forEach(function (x) {
-      var s = byId[x.id];
-      if (!x.locked || !s || !Array.isArray(x.editable)) return;
-      x.params = Object.assign({}, x.params);
-      x.editable.forEach(function (k) { if (s.params && s.params[k] !== undefined) x.params[k] = s.params[k]; });
-    });
+    var d = Mi.keepSettings(m, Mi.mergeDesign(m, shared), shared);
     if (m.test) d.test = JSON.parse(JSON.stringify(m.test));
     d.assisted = 'shared';
     return d;

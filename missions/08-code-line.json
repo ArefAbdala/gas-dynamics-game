@@ -25,25 +25,26 @@
       "y": 240,
       "locked": true,
       "editable": ["set"],
-      "params": { "set": 1145, "Cv": 13, "failOpenAt": 240 }
+      "params": { "set": 1145, "Cv": 16.3, "failOpenAt": 240 }
     },
     { "id": "hdr", "type": "junction", "name": "Line inlet", "x": 320, "y": 240, "locked": true, "params": {} },
     { "id": "mp", "type": "junction", "name": "Estate boundary", "x": 520, "y": 240, "locked": true, "params": {} },
-    { "id": "cust", "type": "valve", "name": "Customer valve", "x": 700, "y": 240, "locked": true, "params": { "Cv": 5.5, "xT": 0.72, "init": "open", "tAct": 200, "stroke": 2 } },
+    { "id": "cust", "type": "valve", "name": "Customer valve", "x": 700, "y": 240, "locked": true, "params": { "Cv": 6, "xT": 0.72, "init": "open", "tAct": 200, "stroke": 2 } },
     { "id": "atm", "type": "vent", "name": "Customer", "x": 840, "y": 240, "locked": true, "params": { "p": 14.696 } },
     { "id": "PT-1", "type": "pt", "name": "PT-1", "x": 320, "y": 130, "locked": true, "at": { "c": "hdr" }, "params": {} },
     { "id": "PT-2", "type": "pt", "name": "PT-2", "x": 520, "y": 130, "locked": true, "at": { "c": "mp" }, "params": {} },
     { "id": "FM-1", "type": "fm", "name": "FM-1", "x": 700, "y": 130, "locked": true, "at": { "c": "cust" }, "params": {} }
   ],
   "pipes": [
-    { "id": "feed", "a": { "c": "cs", "p": "out" }, "b": { "c": "sreg", "p": "in" }, "locked": true, "params": { "L": 6.5, "D": 2 } },
+    { "id": "feed", "a": { "c": "cs", "p": "out" }, "b": { "c": "sreg", "p": "in" }, "locked": true, "params": { "L": 6.5, "D": 2.067, "t": 0.154, "eps": 0.0018 } },
     {
       "id": "seg1",
       "a": { "c": "hdr", "p": "e" },
       "b": { "c": "mp", "p": "w" },
       "locked": true,
       "existing": true,
-      "editable": ["grade", "t"],
+      "editable": ["grade", "D", "t"],
+      "sizes": "nps4",
       "params": { "L": 1300, "D": 4.26, "eps": 0.0018, "K": 0.5, "grade": "b", "t": 0.12, "F": "0.72" }
     },
     {
@@ -52,10 +53,11 @@
       "b": { "c": "cust", "p": "in" },
       "locked": true,
       "existing": true,
-      "editable": ["grade", "t"],
+      "editable": ["grade", "D", "t"],
+      "sizes": "nps4",
       "params": { "L": 650, "D": 4.26, "eps": 0.0018, "K": 0.5, "grade": "b", "t": 0.12, "F": "0.5" }
     },
-    { "id": "tail", "a": { "c": "cust", "p": "out" }, "b": { "c": "atm", "p": "in" }, "locked": true, "params": { "L": 3, "D": 2 } }
+    { "id": "tail", "a": { "c": "cust", "p": "out" }, "b": { "c": "atm", "p": "in" }, "locked": true, "params": { "L": 3, "D": 2.067, "t": 0.154, "eps": 0.0018 } }
   ],
   "objectives": [
     { "type": "band", "label": "FM-1 (customer valve) at least 2500 scfm from 150 s to 199 s", "probe": { "id": "FM-1", "qty": "mdot" }, "min": 2500, "max": 9000, "from": 150, "to": 199 },
@@ -64,22 +66,22 @@
   ],
   "solution": {
     "components": [
-      { "id": "rv", "type": "relief", "x": 420, "y": 90, "params": { "set": 940, "qr": 7000 } },
+      { "id": "rv", "type": "relief", "x": 420, "y": 90, "params": { "set": 940, "orf": "G" } },
       { "id": "v1", "type": "vent", "x": 560, "y": 90, "params": { "p": 14.696 } }
     ],
     "pipes": [
-      { "id": "p1", "a": { "c": "sreg", "p": "out" }, "b": { "c": "hdr", "p": "w" }, "params": { "L": 6.5, "D": 2 } },
-      { "id": "p2", "a": { "c": "hdr", "p": "n" }, "b": { "c": "rv", "p": "in" }, "params": { "L": 3, "D": 3 } },
-      { "id": "p3", "a": { "c": "rv", "p": "out" }, "b": { "c": "v1", "p": "in" }, "params": { "L": 3, "D": 4 } }
+      { "id": "p1", "a": { "c": "sreg", "p": "out" }, "b": { "c": "hdr", "p": "w" }, "params": { "L": 6.5, "D": 2.067, "t": 0.154, "eps": 0.0018 } },
+      { "id": "p2", "a": { "c": "hdr", "p": "n" }, "b": { "c": "rv", "p": "in" }, "params": { "L": 3, "D": 3.068, "t": 0.216, "eps": 0.0018 } },
+      { "id": "p3", "a": { "c": "rv", "p": "out" }, "b": { "c": "v1", "p": "in" }, "params": { "L": 3, "D": 4.026, "t": 0.237, "eps": 0.0018 } }
     ],
     "edits": { "sreg": { "set": 925 } }
   },
   "altSolution": {
     "components": [],
     "pipes": [
-      { "id": "p1", "a": { "c": "sreg", "p": "out" }, "b": { "c": "hdr", "p": "w" }, "params": { "L": 6.5, "D": 2 } }
+      { "id": "p1", "a": { "c": "sreg", "p": "out" }, "b": { "c": "hdr", "p": "w" }, "params": { "L": 6.5, "D": 2.067, "t": 0.154, "eps": 0.0018 } }
     ],
-    "edits": { "seg2": { "t": 0.157 } }
+    "edits": { "seg2": { "D": 4.188, "t": 0.156 } }
   },
   "notes": {
     "altSolution": "The other fix B31.8 allows: relay the Class 3 section with a heavier wall, good for the full station pressure, so a failed regulator cannot overpressure it. It works but costs far more."

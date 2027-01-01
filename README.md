@@ -18,8 +18,8 @@ gas flow in **scfm**, standard cubic feet per minute at **14.696 psia and 60 °F
 (519.67 °R)**. Diameters and wall thicknesses are in **inches**, pipe roughness in inches,
 pipe lengths in **ft**, and volumes (tanks and the K-bottle rack's water volume) in **ft³**.
 Valves and regulators are sized by their flow coefficient **Cv**, regulators carry a rated
-flow in scfm, and relief valves are sized by their rated relieving capacity in **scfm of air
-at 10 % overpressure**, the way they are bought. The solver works in SI internally;
+flow in scfm, and relief valves are picked by API 526 orifice letter, which with the set pressure
+gives their rated relieving capacity in **scfm of air at 10 % overpressure**. The solver works in SI internally;
 `src/units.js` converts at the edges.
 
 Older saved designs convert once when they load: bar / °C to psia / °R, then mm to inches,
@@ -32,7 +32,38 @@ same way (1 m = 3.2808 ft, kept to 4 significant figures) and the design is mark
 Orifices used to take a typed $C_d$. A design saved that way converts once to the nearest construction
 (below 0.71 sharp-edged, below 0.85 drilled, below 0.94 rounded, else critical-flow nozzle) and is marked
 `orifices: 'mfg'`; `tests/orifice-mfg.test.js` covers it. The Purge Cart's sonic nozzle is now a critical-flow
-nozzle ($C_d=0.98$), so its solution bore is 0.159 in instead of 0.2 in.
+nozzle ($C_d=0.98$).
+Sizes used to be typed freely. A mission design saved that way moves once to the nearest stock sizes
+(below) and is marked `stock: 1`; a Sandbox design keeps its sizes, shown as Custom. Your settings on
+a mission's fixed parts are kept too. On a mission you have already passed, the page then runs the
+moved design, and if it no longer passes `src/retune.js` tries stock sizes and set pressures close by
+until it does. A design it cannot fix keeps the nearest sizes and says so; a mission you have not
+passed yet is never retuned, so it is not solved for you.
+
+## Off-the-shelf sizes
+
+Missions are built from, and solved with, sizes you can buy. Each size is picked from a list in
+`src/stock.js`, not typed. The Sandbox has the same lists plus **Custom…**. Each list is a selection of
+common sizes, and "Equations & sources" on a part names where its list comes from.
+
+| Part | Sizes offered |
+|---|---|
+| Pipe | Stainless tubing 1/8 to 1 in OD (ASTM A269), Type L copper 1/4 to 2 in (ASTM B88), steel pipe NPS 1/2 to 10 (ASME B36.10M). The size sets the bore, wall and roughness together |
+| Orifice | Stock drill sizes: number drills below 1/16 in, every 1/64 in to 1/2 in, coarser above |
+| Valve | Ball valve Cv 0.1 to 130 (Swagelok). $x_T$ stays at 0.72 in missions |
+| Regulator | Cv 0.02 to 1 (Swagelok K series), 1.66 to 5.01 (Fisher 627), 16.3 and 58.5 (Fisher EZH) |
+| Relief valve | API 526 orifice letters D to P. Rated capacity is 0.9 × 0.975 × the effective area, choked, in air (an assumption for a typical certified valve) |
+| Check valve | Cv 0.67, 1.8 and 4.7; cracking pressures 1/3, 1, 5, 10 and 25 psi (Swagelok CH series) |
+| Burst disc | 1/2 to 4 in; stock ratings 20 to 700 psi (McMaster-Carr), round made-to-order ratings above |
+| Heat exchanger | Stainless tube connections |
+| Tank | Receiver and accumulator sizes from 1 to 1060 gal, and a K bottle |
+
+Set pressures, temperatures, times and pipe lengths are settings, so they are still typed. The game does
+not check a model's own pressure rating: do that before you buy one. The vessel under test in Pneumatic
+Test and the car tank in Hydrogen Fueling are given equipment, not catalog sizes.
+`tests/stock.test.js` holds every mission to these lists, and checks that each suggested design still
+earns 3 stars with its bores 2 % off and its regulator set pressures 1 % off, so no mission hangs on
+one exact value.
 
 ## Share links, design files and results
 
@@ -85,7 +116,7 @@ their settings stay. It is disabled while a test runs. `tests/clear.test.js` cov
 Each mission's panel has a **Suggested solution** dropdown, hidden behind a button so it
 isn't a spoiler by accident. It opens with a small read-only diagram of the suggested
 design, with each part's key size and the parts and pipes it adds or changes in orange
-(tap it to zoom in on a phone). Under the diagram, **What to build** lists every part the design adds with all its settings, every setting it changes on a fixed part, and every pipe with its ports, length and bore, so following it rebuilds the reference design exactly (pipe sizes matter: a relief valve or regulator on a default 0.3 in hook-up can be starved of flow). It then walks through the reference design step by step with
+(tap it to zoom in on a phone). Under the diagram, **What to build** lists every part the design adds with all its settings, every setting it changes on a fixed part, and every pipe with its ports, length and size, so following it rebuilds the reference design exactly (pipe sizes matter: a relief valve or regulator on a default 3/8 in tube can be starved of flow). It then walks through the reference design step by step with
 the sizing equations in psia, scfm and °R and the numbers plugged in (computed from the
 same gas model the solver uses), says what a test of it shows, and lists other options
 with the stars they earn, such as a monitor regulator or relaying the Class 3 section in Code Line (2 stars) or
@@ -146,7 +177,7 @@ Air, nitrogen, oxygen, helium and hydrogen.
 | Orifice | You choose the **construction**, and it fixes $C_d$ (you cannot type one): sharp-edged thin plate 0.62, drilled hole 0.80, rounded or chamfered inlet 0.90, ISO 9300 critical-flow nozzle 0.98, one constant each (typical textbook values, `ORIFICE_TYPES` in `src/components.js`; the better the inlet, the higher the price). Isentropic nozzle flow through $C_d A$, choked or unchoked. The isentropic exponent is fitted so the choked flux equals the one obtained by integrating the real-gas isentrope (in the spirit of ISO 9300's real-gas $C^*$) |
 | Valve | Sized by Cv with the ISA-75.01.01 / IEC 60534-2-1 compressible equation $W = N_6 C_v Y \sqrt{x\,p_1 \rho_1}$, $Y = 1 - \frac{x}{3 F_\gamma x_T}$, choked at $x = F_\gamma x_T$; $x_T$ defaults to 0.72 (globe, IEC 60534-2-1 Table 2). Its opening ramps open or closed at a set time over a stroke time. The Inspector shows the orifice area with the same choked flow |
 | Regulator | Proportional (droop) regulator sensing its outlet pressure, with the same Cv flow model as a valve; scripted fail-open available to missions. You choose only its set pressure and Cv: $x_T$ is fixed at 0.72 (globe-type seat, IEC 60534-2-1 Table 2) and the droop at 5 % of set at full open (a stated assumption). It has no rated flow: its capacity follows from its Cv and its inlet pressure, and the inspector shows a **rated flow** that moves as you change Cv or set (wide open, inlet at 2 × set, outlet at set less the droop; an assumption), and the capacity at the present inlet pressure during a run |
-| Relief valve | Opens at the set pressure, full lift at 10 % overpressure. Sized by its rated relieving capacity in scfm of air at 10 % overpressure (ASME Section VIII basis), which sets the flow area that passes exactly that much air from 1.1 × set at 60 °F; the same area serves every gas. An inlet held above 1.1 × set for 0.2 s means the flow is past its capacity and fails the mission |
+| Relief valve | Opens at the set pressure, full lift at 10 % overpressure. Picked by API 526 orifice letter; the letter and the set pressure give its rated relieving capacity in scfm of air at 10 % overpressure (ASME Section VIII basis), which sets the flow area that passes exactly that much air from 1.1 × set at 60 °F; the same area serves every gas. An inlet held above 1.1 × set for 0.2 s means the flow is past its capacity and fails the mission |
 | Check valve | Forward flow only, once the pressure difference passes its cracking pressure in psi (default 5 psi, a standard poppet spring per the Swagelok check valve catalog) |
 | Burst disc | Ruptures permanently at its differential rating |
 | Heat exchanger | Delivers its forward flow at a set outlet temperature |
@@ -219,6 +250,8 @@ flowchart LR
   UI --> MI[missions.js<br/>objectives · scoring]
   MD[missions/*.json<br/>via missions-data.js] --> MI
   MI --> CO[codes.js<br/>ASME B31 code checks]
+  UI --> RT[retune.js<br/>saved designs to stock sizes]
+  RT --> MI & NW
   UI --> CO
   UI --> NW[network.js<br/>transient network solver]
   NW --> FL[flow.js<br/>orifice · pipe friction · choking]
@@ -233,17 +266,17 @@ flowchart LR
 
 | # | Mission | Gas | What it teaches |
 |---|---|---|---|
-| 1 | First Flow | Air | Choked orifice sizing: size the fixed calibration orifice to deliver 50 scfm to atmosphere, read on a flow meter on the discharge line, with the orifice choked |
-| 2 | Steady Feed | N₂ | Choked flow is independent of back pressure: size the fixed feed orifice so it stays choked for the whole fill |
-| 3 | Topping Off | N₂ | Fill heating and wall heat transfer: reach 2400 psia in 10 minutes without the gas passing 610 °R |
-| 4 | Pressurant | He | Regulators, droop and usable gas: hold 300 psia on an injector for a 270 s burn from a helium K-bottle rack. Two bottles hold enough helium in total, but the regulator goes wide open near 198 s; you need three |
-| 5 | Fail Safe | N₂ | Relief valve sizing for a failed-open regulator, by rated capacity in scfm of air, including its inlet and vent lines (no burst disc: it would not close again) |
-| 6 | Long Haul | Air | Pipe friction and line sizing against cost |
-| 7 | Hydrogen Fueling | H₂ | Negative Joule–Thomson coefficient, precooling |
+| 1 | First Flow | Air | Choked orifice sizing: pick the stock bore for the fixed calibration orifice that delivers 50 ± 5 scfm to atmosphere, read on a flow meter on the discharge line, with the orifice choked |
+| 2 | Steady Feed | N₂ | Choked flow is independent of back pressure: pick the stock bore that feeds 40 ± 4 scfm and stays choked for the whole fill |
+| 3 | Topping Off | N₂ | Fill heating and wall heat transfer: reach 2300 psia in 10 minutes without the gas passing 610 °R |
+| 4 | Pressurant | He | Regulators, droop and usable gas: hold 300 psia on an injector for a 270 s burn from a helium K-bottle rack. Two bottles hold enough helium in total, but the regulator goes wide open near 221 s; you need three |
+| 5 | Fail Safe | N₂ | Relief valve sizing for a failed-open regulator, by orifice letter and rated capacity in scfm of air, including its inlet and vent lines (no burst disc: it would not close again) |
+| 6 | Long Haul | Air | Pipe friction and picking a copper tube size against cost |
+| 7 | Hydrogen Fueling | H₂ | Negative Joule–Thomson coefficient, precooling, and a regulator that stops the fill below the tank rating |
 | 8 | Code Line | N₂ | ASME B31.8 location classes and design pressure after a Class 1 to Class 3 change: set the station regulator below the Class 3 limit, then protect the line against that regulator failing wide open at 240 s with a relief valve or a monitor regulator, inside the para. 845.4.1 allowed buildup |
 | 9 | Pneumatic Test | N₂ | ASME B31.3 pneumatic leak test window (1.1 to 1.33 × design) held for 10 minutes (para. 345.2.2(a)), gauge vs absolute, a burst disc set no higher than the test pressure plus the lesser of 50 psi and 10 % (para. 345.5.2) and sized for the regulator that fails open at 780 s |
-| 10 | Purge Cart | N₂ | Sizing a K-bottle rack for duration: purge an enclosure at 45 ± 2 scfm for 15 minutes through a sonic nozzle that must stay choked. Three bottles hold 706 scf against the 675 scf needed, but the stranded gas and blowdown cooling make it four |
-| 11 | Strength Test | Air | ASME B31.8 strength test of a new Class 2 section (2000 ft of 6.625 in X42, 0.156 in wall) with air from a 2400 psia trailer: reach 1.25 × the 1100 psig MOP at the far end within 30 minutes, hold 1375 to 1483.5 psig (1.25 × the 1186.8 psig design pressure) for 2 hours (para. 841.3.2(d), Table 841.3.2-1), and see the MAOP the test supports. The line exchanges heat with its steel wall, so the gas warmed by the fill settles back to 528 °R during the hold. A Cv 1.1 regulator set at 1450 psia fills it in about 26 minutes |
+| 10 | Purge Cart | N₂ | Sizing a K-bottle rack for duration: purge an enclosure at 45 ± 4 scfm for 15 minutes through a sonic nozzle that must stay choked. Three bottles hold 706 scf against the 675 scf needed, but the stranded gas and blowdown cooling make it four |
+| 11 | Strength Test | Air | ASME B31.8 strength test of a new Class 2 section (2000 ft of 6.625 in X42, 0.156 in wall) with air from a 2400 psia trailer: reach 1.25 × the 1100 psig MOP at the far end within 30 minutes, hold 1375 to 1483.5 psig (1.25 × the 1186.8 psig design pressure) for 2 hours (para. 841.3.2(d), Table 841.3.2-1), and see the MAOP the test supports. The line exchanges heat with its steel wall, so the gas warmed by the fill settles back to 528 °R during the hold. A Cv 1 regulator set at 1450 psia fills it in about 28 minutes |
 
 The three missions under a code check (Code Line, Pneumatic Test, Strength Test) carry a code tag:
 the mission list shows the code next to the mission number, and the Mission panel shows the code
@@ -309,7 +342,7 @@ flowchart LR
 | `brief`, `concept`, `hints` | The task, the physics behind it, and the hints in order. TeX goes between `$` signs, with each backslash doubled in JSON (`\\dot m`) |
 | `parts` | The parts the player may add, by catalog type as in `src/components.js` (such as `line`, `orifice`, `valve`, `regulator`, `relief`, `burst`, `check`, `cooler`, `junction`, `vent`); `[]` for none |
 | `budget`, `par` | The highest cost for 2 stars and for 3 stars, in the cost the game shows up top |
-| `components`, `pipes` | The fixed starting diagram. `locked` parts cannot be moved or deleted; `editable` lists the settings the player may still change (the rest show in the Inspector as read-only **Given** values, not as greyed-out inputs); a `paid` part counts toward the cost; an `existing` pipe counts only once the player changes it |
+| `components`, `pipes` | The fixed starting diagram. `locked` parts cannot be moved or deleted; `editable` lists the settings the player may still change (the rest show in the Inspector as read-only **Given** values, not as greyed-out inputs); a pipe's size needs `D`, `t` and `eps` together, and `sizes` (`copper`, `nps4`) narrows its list; a `paid` part counts toward the cost; an `existing` pipe counts only once the player changes it |
 | `objectives` | What a run must do. The types (`band`, `reach`, `limit`, `final`, `choked`, `rated`) are listed at the top of `src/missions.js`. The ratings and B31 code objectives are added by the game where they apply |
 | `solution` | The reference design: `components` and `pipes` to add, and `edits` to settings of fixed parts |
 | `altSolution` | Optional second design (Code Line's heavier wall) |
@@ -435,7 +468,7 @@ only when KaTeX is updated.
 * K-bottle rack (`tests/rack.test.js`): one bottle holds 235 scf of N₂ and 220 scf of He from the
   real-gas density; the mass a rack loses equals the integrated outflow; the usable-gas cut-off of
   a choked orifice is $p_{out}/r^*$ plus the line loss; Pressurant with two bottles logs the regulator
-  wide open near 198 s and fails, three do not; Purge Cart with three bottles goes wide open before
+  wide open near 221 s and fails, three do not; Purge Cart with three bottles goes wide open before
   the 15 minutes are up and fails, four pass; an orifice is logged unchoked once, and the
   stays-choked objective fails with the time; the rack's live equations show its inventory and
   dropout events; a rack saved in the old units is restored.
@@ -464,7 +497,7 @@ only when KaTeX is updated.
   into that mission and fails it, and a heavier wall passes; Pneumatic Test without the burst disc goes above 1.33 × design after the
   regulator fails, its starting regulator holds below 1.1 × design from the start of the hold, and
   the reference design stays inside the window; a 195 psid disc breaks B31.3 para. 345.5.2 when
-  the hold ends (limit 191.7 psig for the 174.3 psig test) while the 188 psid reference does not, the
+  the hold ends (limit 187.3 psig for the 170.3 psig test) while the 175 psid reference does not, the
   margin becomes 50 psi above a 500 psig test, and a relief on the regulator inlet is not counted;
   in Code Line a set point below the limit with no relief breaks B31.8 para. 845.4.1 after the
   regulator fails, while the relief valve and a monitor regulator stay inside it; gas at 300 °F
@@ -511,7 +544,8 @@ flowchart LR
   MJ --> RG["#25 mission files checked<br/>for broken names<br/>#26 versioned script<br/>and style links"]
   RG --> RC["#27 regulator by Cv only,<br/>fixed values as Given"]
   RC --> IP["#28 iPhone app plan"]
-  IP --> NOW["#29 regulator rated flow<br/>shown from Cv<br/>#31 play link in README"]
+  IP --> RF["#29 regulator rated flow<br/>shown from Cv"]
+  RF --> NOW["#30 off-the-shelf<br/>part sizes<br/>#31 play link in README"]
 ```
 
 ### Mach Lab (first version)
@@ -567,6 +601,7 @@ that version.
 | #27 | Rated a regulator by its set pressure and Cv only (x_T and droop fixed, no rated-flow failure, capacity shown in the Inspector), and showed a mission's fixed settings as read-only Given values |
 | #28 | Added `iphone-app/`, a plain-terms plan for bringing Manifold to the iPhone: options, effort, cost and the owner's steps. A report only; it changes nothing in the game |
 | #29 | Showed a regulator's rated flow in the Inspector, worked out from its Cv and set pressure so it moves as you change them (not an input) |
+| #30 | (Pull request 28 on GitHub.) Moved every mission to off-the-shelf part sizes picked from lists (tube, pipe, orifice, valve, regulator, relief, check valve, burst disc), so none is solved by an odd bore. The Sandbox keeps custom sizes. Saved mission designs move to stock sizes and are retuned to keep passing |
 | #31 | (Pull request 29 on GitHub.) Put the live game's link at the top of this README |
 
 ## License

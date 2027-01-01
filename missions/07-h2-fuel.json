@@ -8,11 +8,11 @@
   "hints": [
     "Try a fill with just an orifice. How hot does the tank get when it is fast enough?",
     "Slowing the fill does not get you there in three minutes. What else could keep the tank cool?",
-    "The dispenser is at 6500 psia, above the tank rating, so the fill has to be stopped or limited somehow."
+    "The dispenser is at 6500 psia, above the tank rating, so the fill has to be stopped or limited somehow. A regulator closes on its own when the tank reaches its set pressure."
   ],
   "parts": ["line", "orifice", "valve", "regulator", "check", "cooler", "junction"],
-  "budget": 260,
-  "par": 215,
+  "budget": 320,
+  "par": 270,
   "components": [
     { "id": "disp", "type": "supply", "name": "Dispenser", "x": 120, "y": 240, "locked": true, "params": { "p": 6500, "T": 528 } },
     { "id": "car", "type": "tank", "name": "Vehicle tank", "x": 700, "y": 240, "locked": true, "params": { "V": 4.238, "p0": 300, "T0": 528, "mawp": 6340, "heat": "natural" } },
@@ -27,13 +27,13 @@
   ],
   "solution": {
     "components": [
-      { "id": "hx", "type": "cooler", "x": 300, "y": 240, "params": { "Tout": 420, "d": 0.4 } },
-      { "id": "o1", "type": "orifice", "x": 500, "y": 240, "params": { "d": 0.043, "mfg": "sharp" } }
+      { "id": "r1", "type": "regulator", "x": 300, "y": 240, "params": { "set": 5500, "Cv": 0.06 } },
+      { "id": "hx", "type": "cooler", "x": 500, "y": 240, "params": { "Tout": 420, "d": 0.18 } }
     ],
     "pipes": [
-      { "id": "p1", "a": { "c": "disp", "p": "out" }, "b": { "c": "hx", "p": "in" }, "params": { "L": 3, "D": 0.25 } },
-      { "id": "p2", "a": { "c": "hx", "p": "out" }, "b": { "c": "o1", "p": "in" }, "params": { "L": 3, "D": 0.25 } },
-      { "id": "p3", "a": { "c": "o1", "p": "out" }, "b": { "c": "car", "p": "w" }, "params": { "L": 3, "D": 0.25 } }
+      { "id": "p1", "a": { "c": "disp", "p": "out" }, "b": { "c": "r1", "p": "in" }, "params": { "L": 3, "D": 0.18, "t": 0.035, "eps": 0.00006 } },
+      { "id": "p2", "a": { "c": "r1", "p": "out" }, "b": { "c": "hx", "p": "in" }, "params": { "L": 3, "D": 0.18, "t": 0.035, "eps": 0.00006 } },
+      { "id": "p3", "a": { "c": "hx", "p": "out" }, "b": { "c": "car", "p": "w" }, "params": { "L": 3, "D": 0.18, "t": 0.035, "eps": 0.00006 } }
     ]
   }
 }

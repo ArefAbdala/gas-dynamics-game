@@ -127,7 +127,7 @@ h1 { margin: 0; font-size: 20px; }
 .sym-run { stroke: var(--pipe); stroke-width: 7; stroke-linecap: round; }
 .sym-plate { stroke: var(--sym); stroke-width: 3; fill: none; stroke-linecap: round; }
 .sym-plate.broken { stroke: var(--bad); stroke-dasharray: 4 4; }
-.sym-ring { fill: none; stroke: var(--sym); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.sym-ring { pointer-events: all; fill: none; stroke: var(--sym); stroke-width: 1.5; stroke-dasharray: 3 3; }
 .sym-node { fill: var(--sym); }
 .sym-act { fill: #1d2738; stroke: var(--sym); stroke-width: 1.5; }
 .sym-act.open { fill: var(--good); }
@@ -200,6 +200,9 @@ details.concept summary { cursor: pointer; font-weight: 600; }
 
 .field { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; margin: 7px 0; }
 .field label { font-size: 13.5px; }
+/* a stock size list: its names are long, so it takes the full width under its label */
+.field.size { grid-template-columns: 1fr; gap: 4px; }
+.field.size select { width: 100%; min-width: 0; min-height: 44px; text-overflow: ellipsis; }
 .field .ctl { display: flex; align-items: center; gap: 6px; }
 .field .unit { color: var(--muted); font-size: 12.5px; min-width: 42px; }
 .readouts { display: grid; grid-template-columns: 1fr auto; gap: 3px 12px; font-size: 13.5px; font-variant-numeric: tabular-nums; }

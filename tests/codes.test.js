@@ -111,7 +111,7 @@ test('B31.8 845.4.1: a relief valve or a monitor regulator keeps the buildup ins
   assert.deepEqual(relief.vs, []);
   const d = lowSetNoRelief();
   d.pipes = d.pipes.filter(p => p.id !== 'p1');
-  d.components.push({ id: 'mon', type: 'regulator', x: 265, y: 240, params: { set: 945, Cv: 20 } });
+  d.components.push({ id: 'mon', type: 'regulator', x: 265, y: 240, params: { set: 945, Cv: 58.5 } });
   d.pipes.push({ id: 'p1', a: { c: 'sreg', p: 'out' }, b: { c: 'mon', p: 'in' }, params: { L: 1, D: 2 } },
     { id: 'p2', a: { c: 'mon', p: 'out' }, b: { c: 'hdr', p: 'w' }, params: { L: 1, D: 2 } });
   const mon = run(line, d);
@@ -298,7 +298,7 @@ test('B31.3 345.5.2: the margin is 50 psi once 10 % of the test pressure is more
     components: [{ id: 'src', type: 'supply', params: { p: 3000, T: 528 } },
       { id: 'rg', type: 'regulator', params: { set: 700, Cv: 0.5, droop: 5 } },
       { id: 'tk', type: 'tank', params: { V: 1, p0: 690, T0: 528 } },
-      { id: 'rv', type: 'relief', params: { set: 760, qr: 500 } }, { id: 'vt', type: 'vent', params: { p: 14.696 } }],
+      { id: 'rv', type: 'relief', params: { set: 760, orf: 'rated', qr: 500 } }, { id: 'vt', type: 'vent', params: { p: 14.696 } }],
     pipes: [{ id: 'a', a: { c: 'src', p: 'out' }, b: { c: 'rg', p: 'in' }, params: { L: 1, D: 0.5 } },
       { id: 'b', a: { c: 'rg', p: 'out' }, b: { c: 'tk', p: 'w' }, params: { L: 1, D: 0.5 } },
       { id: 'c', a: { c: 'tk', p: 'n' }, b: { c: 'rv', p: 'in' }, params: { L: 1, D: 1 } },
@@ -316,7 +316,7 @@ test('B31.3 345.5.2: the margin is 50 psi once 10 % of the test pressure is more
 
 test('B31.3 345.5.2: a relief on the regulator inlet does not protect the spool and is not checked', () => {
   const d = M.solvedDesign(ptest);
-  d.components.push({ id: 'hp', type: 'relief', x: 190, y: 100, params: { set: 3200, qr: 600 } }, { id: 'v2', type: 'vent', x: 190, y: 40, params: { p: 14.696 } });
+  d.components.push({ id: 'hp', type: 'relief', x: 190, y: 100, params: { set: 3200, orf: 'rated', qr: 600 } }, { id: 'v2', type: 'vent', x: 190, y: 40, params: { p: 14.696 } });
   d.pipes = d.pipes.filter(p => p.id !== 't1');
   d.components.push({ id: 'j1', type: 'junction', x: 190, y: 240, params: {} });
   d.pipes.push({ id: 't1', a: { c: 'cart', p: 'out' }, b: { c: 'j1', p: 'w' }, locked: true, params: { L: 1, D: 0.25 } },

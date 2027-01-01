@@ -3,7 +3,7 @@
   'use strict';
 
   var G = window.GSGas, F = window.GSFlow, C = window.GSComponents, N = window.GSNetwork, M = window.GSMissions, E = window.GSEditor;
-  var U = window.GSUnits, R = window.GSRef, SOL = window.GSSolutions, CODES = window.GSCodes, SH = window.GSShare;
+  var U = window.GSUnits, R = window.GSRef, SOL = window.GSSolutions, CODES = window.GSCodes, SH = window.GSShare, RT = window.GSRetune;
   var STORE = 'manifold.progress.v1', DESIGN_STORE = 'manifold.design.v2.', OLD_DESIGN_STORE = 'manifold.design.v1.';
   var K0 = 273.15;
   // Display conversions: the solver works in SI, the player sees psia, degR and scfm.
@@ -58,9 +58,9 @@
   });
 
   var toastTimer = null;
-  function toast(msg) {
+  function toast(msg, ms) {
     var t = $('toast'); t.textContent = msg; t.classList.add('show');
-    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2600);
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove('show'); }, ms || 2600);
   }
 
   /* ---------------- missions nav ---------------- */
@@ -92,6 +92,7 @@
   // design: a shared design already made ready for m (GSShare.adopt), else the saved one
   function loadMission(m, design) {
     stopRun(); stopPlacing();
+    retuning = null;
     S.mission = m;
     S.design = design || restoreDesign(m);
     if (design) saveDesign();
@@ -119,9 +120,41 @@
     try { localStorage.setItem('manifold.last', m.id); } catch (e) { /* ignore */ }
     // the address names the open mission, so a bookmark or the study guide's link opens it again
     try { history.replaceState(null, '', '#mission=' + encodeURIComponent(m.id)); } catch (e) { /* file:// or sandboxed */ }
+    retune();
+  }
+
+  // A saved design whose typed sizes just moved to stock ones may now miss a target. Check it, and
+  // if it fails move it to stock sizes close by that pass (retune.js). Only for a mission the player
+  // has already passed (or a suggested or shared design), so it never solves one for them. An edit
+  // or another mission ends the search; a run puts it off until that run has failed (finishRun).
+  var retuning = null;
+  function retune() {
+    var d = S.design, m = S.mission;
+    if (!d.moved) return;
+    if (!progress[m.id] && !d.assisted) { delete d.moved; return; }
+    var job = retuning = RT.start(m, d, progress[m.id] || 1), told = false, t0 = Date.now();
+    (function work() {
+      if (retuning !== job) return;
+      if (!job.step(14)) {
+        if (!told && (job.runs > 1 || Date.now() - t0 > 800)) { told = true; toast('Checking your saved design with stock sizes…', 60000); }
+        setTimeout(work, 0);
+        return;
+      }
+      retuning = null;
+      $('toast').classList.remove('show');
+      if (job.changed) {
+        S.design = job.design;
+        editor.setDesign(S.design, m); renderSelBar();
+      }
+      designChanged();
+      if (job.changed) toast('Your saved design now uses stock sizes, retuned so it still passes.', 6000);
+      else if (!job.design) toast('Your saved design now uses the nearest stock sizes. It needs a retune to pass.', 6000);
+    })();
   }
 
   function designChanged() {
+    if (retuning) { retuning = null; $('toast').classList.remove('show'); }
+    delete S.design.moved;
     hideResult();
     if (S.running) stopRun();
     S.net = null; S.results = null; S.finished = false; S.idx = -1;
@@ -264,6 +297,7 @@
 
   function startRun() {
     stopRun(); stopPlacing();
+    if (retuning) { retuning = null; $('toast').classList.remove('show'); }
     var dsn = S.design;
     if (!dsn.components.length) { toast('Add some parts first.'); return; }
     try {
@@ -372,6 +406,7 @@
     renderMissionPanel(); renderInspector(); drawChart();
     if (!m.sandbox || codeViolations().length) showSide('mission');
     showResult();
+    if (S.design.moved && !S.lastStars) retune();
     // keep animating the final state
     requestAnimationFrame(idleAnim);
   }
@@ -739,18 +774,18 @@
       case 'supply': return num(P.p) + ' psia';
       case 'tank': return num(P.V) + ' ft³';
       case 'rack': return num(P.n) + ' × K bottle';
-      case 'orifice': case 'check': return 'Ø ' + num(P.d) + ' in';
+      case 'orifice': case 'check': return C.Stock.label(c.type, 'd', P.d) || 'Ø ' + num(P.d) + ' in';
       case 'valve': return 'Cv ' + num(P.Cv);
       case 'regulator': return 'set ' + num(P.set) + ' psia, Cv ' + num(P.Cv);
-      case 'relief': return num(P.set) + ' psia, ' + num(P.qr) + ' scfm';
+      case 'relief': return num(P.set) + ' psia, ' + (C.Stock.RELIEF[P.orf] ? P.orf + ' orifice' : num(P.qr) + ' scfm');
       case 'burst': return num(P.dp) + ' psid, Ø ' + num(P.d) + ' in';
       case 'cooler': return num(P.Tout) + ' °R out';
-      case 'line': return 'Ø ' + num(P.D) + ' in × ' + num(P.L) + ' ft';
+      case 'line': return pipeSpec(P);
       default: return '';
     }
   }
   function pipeSpec(P) {
-    return 'Ø ' + num(P.D) + ' in × ' + num(P.L) + ' ft' + (P.grade && P.grade !== 'none' && P.t ? ', ' + num(P.t) + ' in wall' : '');
+    return C.Stock.pipeLabel(Object.assign(C.defaults('pipe'), P), true) + ', ' + num(P.L) + ' ft';
   }
   function solutionDiagram(m) {
     var fig = h('figure', { class: 'sol-diagram' });
@@ -854,6 +889,35 @@
     p.appendChild(d);
   }
 
+  // A size picked from the off-the-shelf list (stock.js). A pipe size sets bore, wall and roughness.
+  function renderSizes(p, item, pd, sizes, isLine, full, isCustom, free) {
+    var id = 'f_' + pd.key + (isCustom ? '_size' : ''), f = h('div', { class: 'field size' });
+    f.appendChild(h('label', { for: id }, rich(isLine ? 'Size' : pd.label)));
+    var sel = h('select', { id: id }), groups = {}, cur = isLine ? C.Stock.findPipe(full) : C.Stock.find(item.type, pd.key, full[pd.key]);
+    // a rated pipe is line pipe, so tubing is not offered for it
+    var offer = isLine && C.isRated(full) ? sizes.filter(function (o) { return o.nps || o === cur; }) : sizes;
+    offer.forEach(function (o) {
+      var op = h('option', { value: String(sizes.indexOf(o)) }, esc(o.label)), into = sel;
+      if (o.group) {
+        into = groups[o.group];
+        if (!into) { into = groups[o.group] = h('optgroup', { label: o.group }); sel.appendChild(into); }
+      }
+      if (o === cur && !isCustom) op.selected = true;
+      into.appendChild(op);
+    });
+    if (free) { var oc = h('option', { value: 'custom' }, 'Custom…'); if (isCustom) oc.selected = true; sel.appendChild(oc); }
+    sel.disabled = S.running;
+    sel.addEventListener('change', function () {
+      if (sel.value === 'custom') { S.custom = item.id + '.' + pd.key; renderInspector(); return; }
+      S.custom = null;
+      var o = sizes[+sel.value];
+      if (isLine) C.Stock.setPipe(item.params, o); else item.params[pd.key] = o.v;
+      editor.render(); designChanged(); renderInspector();
+    });
+    f.appendChild(h('div', { class: 'ctl' })).appendChild(sel);
+    p.appendChild(f);
+  }
+
   function renderObjectivesOnly() {
     var ul = $('objList'); if (!ul) return;
     ul.innerHTML = '';
@@ -896,8 +960,21 @@
       p.appendChild(nf);
     }
     var params = C.paramList(type), regCapUpdate = null;
-    var editable = function (key) { return !item.locked || (item.editable && item.editable.indexOf(key) >= 0); };
-    var shown = function (pd) { return !(pd.rated && !C.isRated(Object.assign(C.defaults(type), item.params))); };
+    // A mission takes off-the-shelf sizes only; the free build adds "Custom" to every size list.
+    var free = !!S.mission.sandbox, isLine = isPipe || type === 'line', St = C.Stock;
+    var full = Object.assign(C.defaults(type), item.params);
+    var editable = function (key) {
+      if (!free && type === 'valve' && key === 'xT') return false; // comes with the valve
+      return !item.locked || (item.editable && item.editable.indexOf(key) >= 0);
+    };
+    var inStock = function (key) { return isLine ? !!St.findPipe(full) : !!St.find(type, key, full[key]); };
+    var custom = function (key) { return free && (S.custom === item.id + '.' + key || !inStock(key)); };
+    var shown = function (pd) {
+      if (pd.key === 'qr') return full.orf === 'rated';
+      // a stock pipe size brings its wall and roughness with it
+      if (isLine && (pd.key === 't' || pd.key === 'eps') && editable('D') && !custom('D')) return false;
+      return !(pd.rated && !C.isRated(full));
+    };
     var given = [];   // fixed values of a part the mission has locked: information, not controls
     if (params.some(function (pd) { return shown(pd) && editable(pd.key); })) p.appendChild(h('h3', null, 'Settings'));
     params.forEach(function (pd) {
@@ -905,8 +982,14 @@
       if (!editable(pd.key)) {
         var gv = item.params[pd.key] !== undefined ? item.params[pd.key] : pd.def;
         if (pd.type === 'select') pd.options.forEach(function (o) { if (o[0] === gv) gv = o[1]; });
-        given.push('<dt>' + rich(pd.label) + '</dt><dd>' + esc(String(gv)) + (pd.unit ? ' ' + esc(pd.unit) : '') + '</dd>');
+        var gl = isLine && pd.key === 'D' ? (St.findPipe(full) || {}).label : St.label(type, pd.key, gv);
+        given.push('<dt>' + rich(isLine && gl ? 'Size' : pd.label) + '</dt><dd>' + esc(gl || String(gv)) + (pd.unit && !gl ? ' ' + esc(pd.unit) : '') + '</dd>');
         return;
+      }
+      var sizes = isLine && pd.key === 'D' ? St.pipeSizes(item.sizes) : St.list(type, pd.key);
+      if (sizes) {
+        renderSizes(p, item, pd, sizes, isLine, full, custom(pd.key), free);
+        if (!custom(pd.key)) return;
       }
       var f = h('div', { class: 'field' });
       var id = 'f_' + pd.key;
@@ -916,7 +999,7 @@
       var inp;
       if (pd.type === 'select') {
         inp = h('select', { id: id });
-        pd.options.forEach(function (o) { var op = h('option', { value: o[0] }, esc(o[1])); if (o[0] === val) op.selected = true; inp.appendChild(op); });
+        pd.options.forEach(function (o) { if (o[0] === 'rated' && pd.key === 'orf' && !free) return; var op = h('option', { value: o[0] }, esc(o[1])); if (o[0] === val) op.selected = true; inp.appendChild(op); });
       } else {
         inp = h('input', { id: id, type: 'number', min: pd.min, max: pd.max, step: pd.step, inputmode: 'decimal' });
         inp.value = val;
@@ -933,7 +1016,12 @@
         if (regCapUpdate && (pd.key === 'Cv' || pd.key === 'set')) regCapUpdate();
         if (isPipe || pd.key === 'd' || pd.key === 'V') editor.render();
         designChanged();
-        if (pd.key === 'grade') renderInspector();
+        // line pipe grades belong to steel pipe: a tube that is given one becomes the nearest pipe size
+        if (pd.key === 'grade' && C.isRated(item.params) && inStock('D')) {
+          var now = St.findPipe(Object.assign(C.defaults(type), item.params));
+          if (now && !now.nps) { St.setPipe(item.params, St.nearestPipe(Object.assign(C.defaults(type), item.params), item.sizes)); editor.render(); designChanged(); }
+        }
+        if (pd.key === 'grade' || type === 'relief') renderInspector();
       });
       ctl.appendChild(inp);
       if (pd.unit !== undefined) ctl.appendChild(h('span', { class: 'unit' }, esc(pd.unit)));
@@ -961,7 +1049,8 @@
       p.appendChild(capP);
     }
     if (type === 'relief') {
-      var Pr = Object.assign(C.defaults(type), item.params), re = C.reliefEquivalent(Pr.qr, Pr.set);
+      var Pr = Object.assign(C.defaults(type), item.params), qr = C.reliefQr(Pr), re = C.reliefEquivalent(qr, Pr.set);
+      p.appendChild(h('p', { class: 'small', id: 'reliefCap' }, '<strong>Rated capacity ' + fmt(qr, 0) + ' scfm of air</strong>' + (St.RELIEF[Pr.orf] ? ', from the orifice letter and the set pressure.' : '.')));
       p.appendChild(h('p', { class: 'small muted' }, 'Rated in scfm of air at 10 % overpressure (' + fmt(1.1 * Pr.set, 1) + ' psia inlet, ASME VIII): a flow area ' + rich('$C_dA=' + fmt(re.CdA, 4) + '\\ \\mathrm{in^2}$') +
         ' (Ø ' + fmt(re.d, 3) + ' in at ' + rich('$C_d=0.8$') + '). If its inlet climbs above ' + fmt(1.1 * Pr.set, 1) + ' psia for 0.2 s, the flow is past its rating and the mission fails.'));
     }
@@ -1333,7 +1422,7 @@
     var item = sel && (sel.kind === 'pipe' ? editor.pipe(sel.id) : editor.comp(sel.id));
     if (!item) { bar.hidden = true; return; }
     bar.hidden = false;
-    $('selName').textContent = sel.kind === 'pipe' ? 'Pipe (' + (item.params.D || C.defaults('pipe').D) + ' in, ' + (item.params.L || C.defaults('pipe').L) + ' ft)' : editor.displayName(item);
+    $('selName').textContent = sel.kind === 'pipe' ? 'Pipe (' + pipeSpec(Object.assign(C.defaults('pipe'), item.params)) + ')' : editor.displayName(item);
     $('selRotate').hidden = sel.kind === 'pipe' || !!item.locked || C.isSensor(item.type);
     $('selDelete').hidden = !!item.locked;
     $('selDelete').disabled = $('selRotate').disabled = S.running;

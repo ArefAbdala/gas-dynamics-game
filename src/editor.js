@@ -584,12 +584,12 @@
     var p = { id: this.newId('p'), a: a, b: b, params: Comp.defaults('pipe') };
     // a connector onto a placed pipe run is a short stub of the same bore
     var run = [this.comp(a.c), this.comp(b.c)].filter(function (c) { return c && c.type === 'line'; })[0];
-    if (run) { p.params.L = 0.3; p.params.D = run.params.D; p.params.eps = run.params.eps; p.params.K = 0; }
+    if (run) { p.params.L = 0.3; p.params.D = run.params.D; p.params.t = run.params.t; p.params.eps = run.params.eps; p.params.K = 0; }
     this.design.pipes.push(p);
     this.render();
     this.changed();
     this.select({ kind: 'pipe', id: p.id });
-    if (this.opts.onToast) this.opts.onToast('Pipe connected. Tap Edit to set its length and bore.');
+    if (this.opts.onToast) this.opts.onToast('Pipe connected. Tap Edit to set its length and size.');
     return true;
   };
 

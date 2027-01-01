@@ -31,18 +31,19 @@ test('the JSON missions load to the same missions src/missions.js defined in cod
   // Fingerprints of the 11 missions as the code defined them before the move to JSON (main at
   // 9ff9bf5), after loading (with the ratings objective added), "notes" left out. A mission
   // changed on purpose gets its new fingerprint here; the message shows it.
+  // All 11 changed when missions moved to off-the-shelf part sizes (tests/stock.test.js).
   const BEFORE = {
-    'first-flow': '705b579b50f6e237',
-    'steady-feed': '07ef27c6dbf7ae3f',
-    'topping-off': 'c096945ba129d4fd',
-    'pressurant': '3e19b8bb2a5aa7d9',
-    'fail-safe': 'ac963c47e39e7fe6',
-    'long-haul': 'f2bd6c7a738bb4d5',
-    'h2-fuel': '114edb0ca3dd20b4',
-    'code-line': 'fc9189d7d402410e',
-    'pneumatic-test': '0783ad247c44be51',
-    'purge-cart': 'c8197df4012c7e1b',
-    'strength-test': 'da26e904989f6ebd'
+    'first-flow': 'a2e5387a2d07669f',
+    'steady-feed': '93c9a13f417aaf52',
+    'topping-off': 'f9892086b3d9eb63',
+    'pressurant': '577ddb9498873dc0',
+    'fail-safe': 'fc326f5c68e2ab5d',
+    'long-haul': 'cb08fb972fad22f9',
+    'h2-fuel': '005de19d5bb8fd3f',
+    'code-line': 'dd9dde281825f52d',
+    'pneumatic-test': '0ab9e900e54e07b9',
+    'purge-cart': '61d4594225fe32ee',
+    'strength-test': 'ec657c780d08f2ce'
   };
   for (const [id, want] of Object.entries(BEFORE)) {
     const m = M.MISSIONS.find(x => x.id === id);
